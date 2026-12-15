@@ -6,6 +6,7 @@ import android.view.View
 import android.widget.LinearLayout
 
 internal fun MainActivity.buildHome(c: LinearLayout) {
+    val act = this
     val now = System.currentTimeMillis()
     val jd = Jalali.today()
     val dim = Jalali.daysInMonth(jd.jy, jd.jm)
@@ -108,21 +109,21 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         val btnReg = tv("ثبت", 12f, NC.WHITE, true).apply {
             gravity = Gravity.CENTER
             background = roundBg(Color.parseColor("#B51010"), Color.parseColor("#FF8080"), 12)
-            setPadding(0, dp(this@MainActivity, 7), 0, dp(this@MainActivity, 7))
+            setPadding(0, dp(act, 7), 0, dp(act, 7))
             setOnClickListener {
-                Repo.setSaved(this@MainActivity, pending.id)
-                Notifier.cancel(this@MainActivity, pending.id)
-                refresh()
+                Repo.setSaved(act, pending.id)
+                Notifier.cancel(act, pending.id)
+                act.refresh()
             }
         }
         val btnRej = tv("رد", 12f, NC.WHITE, true).apply {
             gravity = Gravity.CENTER
             background = roundBg(Color.TRANSPARENT, Color.parseColor("#FF8080"), 12)
-            setPadding(0, dp(this@MainActivity, 7), 0, dp(this@MainActivity, 7))
+            setPadding(0, dp(act, 7), 0, dp(act, 7))
             setOnClickListener {
-                Db.get(this@MainActivity).writableDatabase.delete("tx", "id=?", arrayOf(pending.id.toString()))
-                Notifier.cancel(this@MainActivity, pending.id)
-                refresh()
+                Db.get(act).writableDatabase.delete("tx", "id=?", arrayOf(pending.id.toString()))
+                Notifier.cancel(act, pending.id)
+                act.refresh()
             }
         }
         val lp1 = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -223,7 +224,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
 
     if (txs.isEmpty()) {
         logCard.addView(tv("هنوز تراکنشی ثبت نشده. از تب «دارایی» می‌تونی داده نمونه یا پیامک تست بزنی.", 12f, NC.MUTED).apply {
-            setPadding(0, dp(this@MainActivity, 12), 0, dp(this@MainActivity, 12))
+            setPadding(0, dp(act, 12), 0, dp(act, 12))
         })
     } else {
         for ((idx, t) in txs.take(4).withIndex()) {
