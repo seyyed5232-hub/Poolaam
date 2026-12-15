@@ -6,6 +6,7 @@ import android.view.Gravity
 import android.widget.LinearLayout
 
 internal fun MainActivity.buildReport(c: LinearLayout) {
+    val act = this
     val jd = Jalali.today()
     val head = LinearLayout(this)
     head.orientation = LinearLayout.HORIZONTAL
@@ -18,13 +19,13 @@ internal fun MainActivity.buildReport(c: LinearLayout) {
 
     val flt = IconView(this).apply { kind = "filter"; color = NC.WHITE; boxed = true }
     flt.setOnClickListener {
-        val accs = Repo.accounts(this@MainActivity)
+        val accs = Repo.accounts(act)
         val names = arrayOf("همه حساب‌ها") + accs.map { it.name }.toTypedArray()
-        AlertDialog.Builder(this@MainActivity)
+        AlertDialog.Builder(act)
             .setTitle("فیلتر حساب")
             .setItems(names) { _, i ->
                 reportAccFilter = if (i == 0) null else accs[i - 1].id
-                refresh()
+                act.refresh()
             }.show()
     }
     head.addView(flt, LinearLayout.LayoutParams(dp(this, 40), dp(this, 40)))
@@ -39,8 +40,8 @@ internal fun MainActivity.buildReport(c: LinearLayout) {
         val b = tv(m, 12f, if (active) Color.BLACK else NC.MUTED, active).apply {
             gravity = Gravity.CENTER
             if (active) background = roundBg(Color.WHITE, 0, 10)
-            setPadding(0, dp(this@MainActivity, 7), 0, dp(this@MainActivity, 7))
-            setOnClickListener { reportMode = m; refresh() }
+            setPadding(0, dp(act, 7), 0, dp(act, 7))
+            setOnClickListener { reportMode = m; act.refresh() }
         }
         segWrap.addView(b, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
     }
@@ -73,14 +74,14 @@ internal fun MainActivity.buildReport(c: LinearLayout) {
     chips.orientation = LinearLayout.HORIZONTAL
     chips.addView(tv("${Jalali.monthName(jd.jm)} ${jd.jy}", 11f, NC.WHITE).apply {
         background = roundBg(NC.CARD2, NC.STROKE, 10)
-        setPadding(dp(this@MainActivity, 8), dp(this@MainActivity, 5), dp(this@MainActivity, 8), dp(this@MainActivity, 5))
+        setPadding(dp(act, 8), dp(act, 5), dp(act, 8), dp(act, 5))
     })
     if (reportAccFilter != null) {
         val an = accs.firstOrNull { it.id == reportAccFilter }?.name ?: "حساب"
         chips.addView(tv("فقط $an ×", 11f, NC.WHITE).apply {
             background = roundBg(NC.CARD2, NC.STROKE, 10)
-            setPadding(dp(this@MainActivity, 8), dp(this@MainActivity, 5), dp(this@MainActivity, 8), dp(this@MainActivity, 5))
-            setOnClickListener { reportAccFilter = null; refresh() }
+            setPadding(dp(act, 8), dp(act, 5), dp(act, 8), dp(act, 5))
+            setOnClickListener { reportAccFilter = null; act.refresh() }
         })
     }
     chips.addView(tv("  ${txs.size} تراکنش", 11f, NC.MUTED))
