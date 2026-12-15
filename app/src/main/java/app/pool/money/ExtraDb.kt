@@ -24,18 +24,10 @@ object ExtraDb {
                 "first_due_ts INTEGER NOT NULL, interval_days INTEGER NOT NULL DEFAULT 30, " +
                 "active INTEGER NOT NULL DEFAULT 1)"
         )
-        d.execSQL(
-            "CREATE TABLE IF NOT EXISTS budgets (ym INTEGER PRIMARY KEY, amount INTEGER NOT NULL)"
-        )
-        d.execSQL(
-            "CREATE TABLE IF NOT EXISTS people (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, amount INTEGER NOT NULL)"
-        )
-        d.execSQL(
-            "CREATE TABLE IF NOT EXISTS assets (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, amount INTEGER NOT NULL)"
-        )
-        d.execSQL(
-            "CREATE TABLE IF NOT EXISTS tx_meta (tx_id INTEGER PRIMARY KEY, category TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '')"
-        )
+        d.execSQL("CREATE TABLE IF NOT EXISTS budgets (ym INTEGER PRIMARY KEY, amount INTEGER NOT NULL)")
+        d.execSQL("CREATE TABLE IF NOT EXISTS people (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, amount INTEGER NOT NULL)")
+        d.execSQL("CREATE TABLE IF NOT EXISTS assets (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, amount INTEGER NOT NULL)")
+        d.execSQL("CREATE TABLE IF NOT EXISTS tx_meta (tx_id INTEGER PRIMARY KEY, category TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '')")
     }
 
     fun insts(c: Context): List<Inst> {
@@ -138,10 +130,52 @@ object ExtraDb {
 
     fun seedDemo(c: Context) {
         ensure(c)
-        val base = Jalali.todayStart()
         val day = 86400000L
+        val base = Jalali.todayStart()
+
+        val accId = Repo.accounts(c).firstOrNull()?.id
+            ?: Repo.addAccount(c, "بانک تجارت", "demo-bank", "6037")
+
+        if (Repo.txs(c, 1).isEmpty()) {
+            val samples = listOf(
+                Triple(-340_000L, "out", "سوپرمارکت · خوراکی · پنیر و نان"),
+                Triple(6_000_000L, "in", "واریز حقوق"),
+                Triple(-95_000L, "out", "اسنپ · حمل‌ونقل"),
+                Triple(-180_000L, "out", "کافه و خوراکی"),
+                Triple(-65_000L, "out", "نانوایی"),
+                Triple(-420_000L, "out", "خرید هفتگی سوپرمارکت"),
+                Triple(-250_000L, "out", "قبض و شارژ"),
+                Triple(1_500_000L, "in", "واریز متفرقه"),
+                Triple(-1_200_000L, "out", "خرید ماه قبل"),
+                Triple(5_000_000L, "in", "حقوق ماه قبل"),
+                Triple(-800_000L, "out", "هزینه دو ماه قبل"),
+                Triple(-950_000L, "out", "هزینه چهار ماه قبل"),
+                Triple(4_500_000L, "in", "حقوق چهار ماه قبل")
+            )
+            val offsets = listOf(0, 0, 0, 1, 2, 4, 6, 10, 18, 35, 48, 85, 140)
+            for ((idx, item) in samples.withIndex()) {
+                val ts = base - offsets[idx] * day + (8 + (idx % 10)) * 3600000L + (idx * 7 % 60) * 60000L
+                Repo.insertTx(
+                    c,
+                    Tx(
+                        id = 0L,
+                        accountId = accId,
+                        ts = ts,
+                        type = item.second,
+                        amount = Math.abs(item.first),
+                        balance = null,
+                        fee = 0L,
+                        groupId = null,
+                        status = "saved",
+                        raw = item.third,
+                        note = item.third
+                    )
+                )
+            }
+        }
+
         if (insts(c).isEmpty()) {
-            addInst(c, "اسنپی", "لپ‌تاپ", 1_200_000, 6, base + 3 * day)
+            addInst(c, "اسنپ پی", "لپ‌تاپ", 1_200_000, 6, base + 3 * day)
             addInst(c, "دیجی‌پی", "هدفون", 650_000, 6, base + 6 * day)
             addInst(c, "تارا", "لباس", 400_000, 4, base + 11 * day)
         }
