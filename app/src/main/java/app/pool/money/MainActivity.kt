@@ -6,7 +6,6 @@ import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
-import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -14,16 +13,13 @@ import android.provider.Settings
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.TextView
 import android.widget.Toast
-import java.util.Locale
 
 class MainActivity : Activity() {
 
@@ -72,7 +68,7 @@ class MainActivity : Activity() {
         scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
 
-        // Bottom Navigation (Nothing OS pill)
+        // Bottom Navigation
         val navWrap = FrameLayout(this)
         navWrap.setPadding(pad, dp(this, 4), pad, dp(this, 12))
         val nav = LinearLayout(this)
@@ -127,7 +123,6 @@ class MainActivity : Activity() {
         val jd = Jalali.today()
         val dim = Jalali.daysInMonth(jd.jy, jd.jm)
 
-        // Header
         val header = LinearLayout(this)
         header.orientation = LinearLayout.HORIZONTAL
         header.gravity = Gravity.CENTER_VERTICAL
@@ -145,7 +140,6 @@ class MainActivity : Activity() {
         header.addView(searchBtn, LinearLayout.LayoutParams(dp(this, 40), dp(this, 40)))
         c.addView(header)
 
-        // 30-segment day bar
         val dayBar = SegBarView(this).apply {
             count = dim
             active = jd.jd
@@ -155,16 +149,14 @@ class MainActivity : Activity() {
         lpBar.topMargin = dp(this, 12); lpBar.bottomMargin = dp(this, 14)
         c.addView(dayBar, lpBar)
 
-        // Balance Card
         val txs = Repo.txs(this, 300)
         val accounts = Repo.accounts(this)
         val accBal = LinkedHashMap<Long, Long>()
         for (a in accounts) {
             var bal: Long? = txs.firstOrNull { it.accountId == a.id && it.balance != null }?.balance
             if (bal == null) {
-                val sum = txs.filter { it.accountId == a.id && it.status == "saved" }
+                bal = txs.filter { it.accountId == a.id && it.status == "saved" }
                     .sumOf { if (it.type == "in") it.amount else -it.amount }
-                bal = sum
             }
             accBal[a.id] = bal
         }
@@ -206,7 +198,7 @@ class MainActivity : Activity() {
         lpBal.bottomMargin = dp(this, 12)
         c.addView(balCard, lpBal)
 
-        // Middle 2-column row: New SMS (Red) + Budget (Dark)
+        // Middle Row
         val midRow = LinearLayout(this)
         midRow.orientation = LinearLayout.HORIZONTAL
 
@@ -244,6 +236,214 @@ class MainActivity : Activity() {
                 background = roundBg(Color.TRANSPARENT, Color.parseColor("#FF8080"), 12)
                 setPadding(0, dp(this@MainActivity, 7), 0, dp(this@MainActivity, 7))
                 setOnClickListener {
+                    Db.get(this@MainActivity).writableDatabase.delete("tx", "id=?", arrayOf(pending.id.toString()))
+                    Notifier.cancel(this@MainActivity, pending.id)
+                    refresh()
+                }
+            }
+            val lp1 = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            lp1.leftMargin = dp(this, 4); lp1.topMargin = dp(this, 10)
+            val lp2 = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            lp2.rightMargin = dp(this, 4); lp2.topMargin = dp(this, 10)
+            btns.addView(btnReg, lp1)
+            btns.addView(btnRej, lp2)
+            smsCard.addView(btns)
+        } else {
+            smsCard.addView(tv("پیامک در انتظار نیست", 13f, NC.WHITE, true))
+            smsCard.addView(tv("در پس‌زمینه گوش می‌ده", 11f, Color.parseColor("#FFD0D0")))
+        }
+        val lpSms = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+        lpSms.leftMargin = dp(this, 5)
+        midRow.addView(smsCard, lpSms)
+
+        val monthLo = Jalali.toMillis(jd.jy, jd.jm, 1)
+        val monthHi = Jalali.toMillis(jd.jy, jd.jm, dim, 23, 59) + 59999
+        val (_, expMonth) = Repo.totals(this, monthLo, monthHi, null)
+        val bLimit = ExtraDb.budget(this, jd.jy * 100 + jd.jm)
+        val pct = if (bLimit > 0) ((expMonth * 100) / bLimit).toInt() else 0
+
+        val bdgCard = LinearLayout(this)
+        bdgCard.orientation = LinearLayout.VERTICAL
+        bdgCard.background = roundBg(NC.CARD, NC.STROKE, 20)
+        bdgCard.setPadding(dp(this, 14), dp(this, 12), dp(this, 14), dp(this, 12))
+
+        val bdgTop = LinearLayout(this)
+        bdgTop.orientation = LinearLayout.HORIZONTAL
+        bdgTop.addView(tv("BDG", 10f, NC.MUTED), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        bdgTop.addView(tv("خرج ${Jalali.monthName(jd.jm)}", 11f, NC.MUTED))
+        bdgCard.addView(bdgTop)
+
+        bdgCard.addView(tv(Money.fmt(expMonth), 18f, NC.WHITE, true))
+        val bSeg = SegBarView(this).apply {
+            count = 7
+            active = (pct / 15).coerceIn(0, 7)
+        }
+        val lpBs = LinearLayout.LayoutParams(dp(this, 90), dp(this, 7))
+        lpBs.topMargin = dp(this, 8)
+        bdgCard.addView(bSeg, lpBs)
+        bdgCard.addView(tv("$pct% بودجه", 11f, NC.MUTED))
+
+        val lpBdg = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+        lpBdg.rightMargin = dp(this, 5)
+        midRow.addView(bdgCard, lpBdg)
+        c.addView(midRow)
+
+        // Next Installment
+        val insts = ExtraDb.insts(this)
+        val nextInst = insts.firstOrNull()
+        val insCard = LinearLayout(this)
+        insCard.orientation = LinearLayout.VERTICAL
+        insCard.background = roundBg(NC.CARD, NC.STROKE, 20)
+        insCard.setPadding(dp(this, 16), dp(this, 12), dp(this, 16), dp(this, 12))
+        insCard.setOnClickListener { tab = 2; refresh() }
+
+        val insTop = LinearLayout(this)
+        insTop.orientation = LinearLayout.HORIZONTAL
+        insTop.addView(tv("INS / 02", 10f, NC.MUTED), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        val dueDays = if (nextInst != null) ((nextInst.firstDueTs - Jalali.todayStart()) / 86400000L).toInt() else 0
+        insTop.addView(tv(if (nextInst != null) "قسط بعدی · $dueDays روز دیگر" else "قسط فعالی نیست", 11f, NC.MUTED))
+        insCard.addView(insTop)
+
+        if (nextInst != null) {
+            val row = LinearLayout(this)
+            row.orientation = LinearLayout.HORIZONTAL
+            row.gravity = Gravity.CENTER_VERTICAL
+            row.addView(tv("${nextInst.paidCount} از ${nextInst.totalCount}", 12f, NC.MUTED))
+            row.addView(tv("${nextInst.provider} · ${Money.fmt(nextInst.instAmount)}", 15f, NC.WHITE, true).apply {
+                gravity = Gravity.END
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            })
+            insCard.addView(row)
+
+            val seg = SegBarView(this).apply {
+                count = nextInst.totalCount
+                active = nextInst.paidCount
+            }
+            val lpS = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(this, 7))
+            lpS.topMargin = dp(this, 8)
+            insCard.addView(seg, lpS)
+        }
+        val lpIns = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        lpIns.topMargin = dp(this, 10); lpIns.bottomMargin = dp(this, 10)
+        c.addView(insCard, lpIns)
+
+        // Log
+        val logCard = LinearLayout(this)
+        logCard.orientation = LinearLayout.VERTICAL
+        logCard.background = roundBg(NC.CARD, NC.STROKE, 20)
+        logCard.setPadding(dp(this, 16), dp(this, 12), dp(this, 16), dp(this, 8))
+
+        val logTop = LinearLayout(this)
+        logTop.orientation = LinearLayout.HORIZONTAL
+        logTop.addView(tv("LOG", 10f, NC.MUTED), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        logTop.addView(tv("آخرین تراکنش‌ها", 11f, NC.MUTED))
+        logCard.addView(logTop)
+
+        if (txs.isEmpty()) {
+            logCard.addView(tv("هنوز تراکنشی ثبت نشده. از تب «دارایی» می‌تونی داده نمونه یا پیامک تست بزنی.", 12f, NC.MUTED).apply {
+                setPadding(0, dp(this@MainActivity, 12), 0, dp(this@MainActivity, 12))
+            })
+        } else {
+            for ((idx, t) in txs.take(4).withIndex()) {
+                val row = LinearLayout(this)
+                row.orientation = LinearLayout.HORIZONTAL
+                row.gravity = Gravity.CENTER_VERTICAL
+                row.setPadding(0, dp(this, 10), 0, dp(this, 10))
+
+                val info = LinearLayout(this)
+                info.orientation = LinearLayout.VERTICAL
+                val accName = accounts.firstOrNull { it.id == t.accountId }?.name ?: "حساب"
+                val title = if (t.groupId != null) "انتقال · $accName" else accName
+                info.addView(tv(title, 14f, NC.WHITE, true))
+                val sub = if (t.type == "in") "درآمد / واریز" else "برداشت / خرید"
+                info.addView(tv(sub, 11f, NC.MUTED))
+                row.addView(info, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+
+                val sign = if (t.type == "in") "+" else "-"
+                val amtColor = if (t.type == "in") NC.RED else NC.WHITE
+                row.addView(tv(sign + Money.fmt(t.amount), 14f, amtColor, true))
+
+                val icKind = if (t.type == "in") "arrow" else "basket"
+                val ic = IconView(this).apply {
+                    kind = icKind; color = NC.WHITE; boxed = true
+                }
+                val lpIc = LinearLayout.LayoutParams(dp(this, 38), dp(this, 38))
+                lpIc.leftMargin = dp(this, 10)
+                row.addView(ic, lpIc)
+
+                row.setOnClickListener { showTxDialog(t, accName) }
+                logCard.addView(row)
+
+                if (idx < minOf(3, txs.size - 1)) {
+                    val div = View(this)
+                    div.setBackgroundColor(NC.STROKE)
+                    logCard.addView(div, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(this, 1)))
+                }
+            }
+        }
+        c.addView(logCard)
+    }
+
+    // ==================== TAB 1: REPORT ====================
+    private fun buildReport(c: LinearLayout) {
+        val jd = Jalali.today()
+        val head = LinearLayout(this)
+        head.orientation = LinearLayout.HORIZONTAL
+        head.gravity = Gravity.CENTER_VERTICAL
+        val tCol = LinearLayout(this)
+        tCol.orientation = LinearLayout.VERTICAL
+        tCol.addView(tv("گزارش", 20f, NC.WHITE, true))
+        tCol.addView(tv("REPORT", 10f, NC.MUTED))
+        head.addView(tCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+
+        val flt = IconView(this).apply { kind = "filter"; color = NC.WHITE; boxed = true }
+        flt.setOnClickListener {
+            val accs = Repo.accounts(this)
+            val names = arrayOf("همه حساب‌ها") + accs.map { it.name }.toTypedArray()
+            AlertDialog.Builder(this)
+                .setTitle("فیلتر حساب")
+                .setItems(names) { _, i ->
+                    reportAccFilter = if (i == 0) null else accs[i - 1].id
+                    refresh()
+                }.show()
+        }
+        head.addView(flt, LinearLayout.LayoutParams(dp(this, 40), dp(this, 40)))
+        c.addView(head)
+
+        val segWrap = LinearLayout(this)
+        segWrap.orientation = LinearLayout.HORIZONTAL
+        segWrap.background = roundBg(NC.CARD, NC.STROKE, 14)
+        segWrap.setPadding(dp(this, 4), dp(this, 4), dp(this, 4), dp(this, 4))
+        for (m in listOf("هفته", "ماه", "سال")) {
+            val active = reportMode == m
+            val b = tv(m, 12f, if (active) Color.BLACK else NC.MUTED, active).apply {
+                gravity = Gravity.CENTER
+                if (active) background = roundBg(Color.WHITE, 0, 10)
+                setPadding(0, dp(this@MainActivity, 7), 0, dp(this@MainActivity, 7))
+                setOnClickListener { reportMode = m; refresh() }
+            }
+            segWrap.addView(b, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        val lpSeg = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        lpSeg.topMargin = dp(this, 12); lpSeg.bottomMargin = dp(this, 10)
+        c.addView(segWrap, lpSeg)
+
+        val dim = Jalali.daysInMonth(jd.jy, jd.jm)
+        val (lo, hi) = when (reportMode) {
+            "هفته" -> Pair(System.currentTimeMillis() - 7 * 86400000L, System.currentTimeMillis())
+            "سال" -> Pair(
+                Jalali.toMillis(jd.jy, 1, 1),
+                Jalali.toMillis(jd.jy, 12, Jalali.daysInMonth(jd.jy, 12), 23, 59) + 59999
+            )
+            else -> Pair(
+                Jalali.toMillis(jd.jy, jd.jm, 1),
+                Jalali.toMillis(jd.jy, jd.jm, dim, 23, 59) + 59999
+            )
+        }
+
+        val accs = Repo.accounts(this)
+        val filteredAcc = reportAccFilter?.let { listOf(it) }
+        val (inc, exp) = Repo.totals(this, lo, hi, setOnClickListener {
                     Db.get(this@MainActivity).writableDatabase.delete("tx", "id=?", arrayOf(pending.id.toString()))
                     Notifier.cancel(this@MainActivity, pending.id)
                     refresh()
