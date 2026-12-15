@@ -6,6 +6,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 
 internal fun MainActivity.buildInstallments(c: LinearLayout) {
+    val act = this
     val jd = Jalali.today()
     val dim = Jalali.daysInMonth(jd.jy, jd.jm)
 
@@ -17,7 +18,7 @@ internal fun MainActivity.buildInstallments(c: LinearLayout) {
     val plusWrap = FrameLayout(this).apply {
         background = roundBg(Color.WHITE, 0, 12)
         setOnClickListener { addInstDialog() }
-        addView(plus, FrameLayout.LayoutParams(dp(this@MainActivity, 22), dp(this@MainActivity, 22), Gravity.CENTER))
+        addView(plus, FrameLayout.LayoutParams(dp(act, 22), dp(act, 22), Gravity.CENTER))
     }
     head.addView(plusWrap, LinearLayout.LayoutParams(dp(this, 40), dp(this, 40)))
 
@@ -71,8 +72,8 @@ internal fun MainActivity.buildInstallments(c: LinearLayout) {
         val seedBtn = tv("بارگذاری اقساط نمونه (اسنپی، دیجی‌پی، تارا)", 13f, NC.WHITE, true).apply {
             gravity = Gravity.CENTER
             background = roundBg(NC.CARD2, NC.STROKE, 14)
-            setPadding(0, dp(this@MainActivity, 12), 0, dp(this@MainActivity, 12))
-            setOnClickListener { ExtraDb.seedDemo(this@MainActivity); refresh() }
+            setPadding(0, dp(act, 12), 0, dp(act, 12))
+            setOnClickListener { ExtraDb.seedDemo(act); act.refresh() }
         }
         c.addView(seedBtn)
     } else {
@@ -117,8 +118,8 @@ internal fun MainActivity.buildInstallments(c: LinearLayout) {
             val payBtn = tv("پرداخت شد", 12f, NC.WHITE, true).apply {
                 gravity = Gravity.CENTER
                 background = roundBg(NC.CARD2, NC.STROKE, 12)
-                setPadding(dp(this@MainActivity, 16), dp(this@MainActivity, 7), dp(this@MainActivity, 16), dp(this@MainActivity, 7))
-                setOnClickListener { ExtraDb.payInst(this@MainActivity, ins.id); refresh() }
+                setPadding(dp(act, 16), dp(act, 7), dp(act, 16), dp(act, 7))
+                setOnClickListener { ExtraDb.payInst(act, ins.id); act.refresh() }
             }
             val lpPay = LinearLayout.LayoutParams(dp(this, 100), LinearLayout.LayoutParams.WRAP_CONTENT)
             lpPay.topMargin = dp(this, 10)
