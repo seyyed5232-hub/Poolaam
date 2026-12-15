@@ -2,8 +2,6 @@ name: Build Pool APK
 
 on:
   workflow_dispatch:
-  push:
-    branches: [ main, master ]
 
 jobs:
   build:
@@ -32,7 +30,7 @@ jobs:
           FILE=$(find _base -maxdepth 3 -name "settings.gradle.kts" | head -n 1)
           if [ -n "$FILE" ]; then
             DIR=$(dirname "$FILE")
-            cp -rn "$DIR"/* . || true
+            cp -rn "$DIR"/. . || true
           fi
           ls -la
 
