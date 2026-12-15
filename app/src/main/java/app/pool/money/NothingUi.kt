@@ -1,243 +1,194 @@
 package app.pool.money
 
+import android.content.ContentValues
 import android.content.Context
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.RectF
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
-import android.util.TypedValue
-import android.view.Gravity
-import android.view.View
-import android.widget.LinearLayout
-import android.widget.TextView
 
-object NC {
-    val BG = Color.parseColor("#050505")
-    val CARD = Color.parseColor("#0E0E0E")
-    val CARD2 = Color.parseColor("#141414")
-    val STROKE = Color.parseColor("#242424")
-    val RED = Color.parseColor("#E51A1A")
-    val RED_DARK = Color.parseColor("#2A0B0B")
-    val WHITE = Color.WHITE
-    val MUTED = Color.parseColor("#888888")
-    val DIM = Color.parseColor("#3A3A3A")
-}
-
-fun dp(c: Context, v: Int): Int =
-    TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), c.resources.displayMetrics).toInt()
-
-fun roundBg(bg: Int, stroke: Int = 0, radiusDp: Int = 16, strokeDp: Int = 1): GradientDrawable {
-    val g = GradientDrawable()
-    g.shape = GradientDrawable.RECTANGLE
-    g.setColor(bg)
-    g.cornerRadius = radiusDp * 3f
-    if (stroke != 0) g.setStroke(strokeDp * 3, stroke)
-    return g
-}
-
-fun Context.tv(text: String, sp: Float, color: Int = NC.WHITE, bold: Boolean = false): TextView {
-    val t = TextView(this)
-    t.text = text
-    t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
-    t.setTextColor(color)
-    t.typeface = Typeface.create(Typeface.MONOSPACE, if (bold) Typeface.BOLD else Typeface.NORMAL)
-    return t
-}
-
-class DotMatrixView(c: Context) : View(c) {
-    var text: String = "0"
-        set(v) {
-            field = v
-            invalidate()
-        }
-    var dotColor: Int = Color.WHITE
-
-    private val patterns: Map<Char, Array<String>> = mapOf(
-        '0' to arrayOf("01110", "10001", "10001", "10001", "10001", "10001", "01110"),
-        '1' to arrayOf("00100", "01100", "00100", "00100", "00100", "00100", "01110"),
-        '2' to arrayOf("01110", "10001", "00001", "00010", "00100", "01000", "11111"),
-        '3' to arrayOf("11110", "00001", "00001", "01110", "00001", "00001", "11110"),
-        '4' to arrayOf("00010", "00110", "01010", "10010", "11111", "00010", "00010"),
-        '5' to arrayOf("11111", "10000", "11110", "00001", "00001", "10001", "01110"),
-        '6' to arrayOf("00110", "01000", "10000", "11110", "10001", "10001", "01110"),
-        '7' to arrayOf("11111", "00001", "00010", "00100", "01000", "01000", "01000"),
-        '8' to arrayOf("01110", "10001", "10001", "01110", "10001", "10001", "01110"),
-        '9' to arrayOf("01110", "10001", "10001", "01111", "00001", "00010", "01100"),
-        ',' to arrayOf("00000", "00000", "00000", "00000", "00100", "00100", "01000"),
-        '.' to arrayOf("00000", "00000", "00000", "00000", "00000", "00100", "00100"),
-        '-' to arrayOf("00000", "00000", "00000", "11111", "00000", "00000", "00000"),
-        '+' to arrayOf("00000", "00100", "00100", "11111", "00100", "00100", "00000")
+object ExtraDb {
+    data class Inst(
+        val id: Long, val provider: String, val title: String,
+        val totalAmount: Long, val paidCount: Int, val totalCount: Int,
+        val instAmount: Long, val firstDueTs: Long, val intervalDays: Int, val active: Boolean
     )
+    data class Person(val id: Long, val name: String, val amount: Long)
+    data class Asset(val id: Long, val kind: String, val amount: Long)
 
-    override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
-        val chars = text.map { ch ->
-            when (ch) {
-                in '\u06F0'..'\u06F9' -> '0' + (ch - '\u06F0')
-                in '\u0660'..'\u0669' -> '0' + (ch - '\u0660')
-                else -> ch
+    private fun db(c: Context) = Db.get(c).writableDatabase
+
+    fun ensure(c: Context) {
+        val d = db(c)
+        d.execSQL(
+            "CREATE TABLE IF NOT EXISTS installments (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, provider TEXT NOT NULL, title TEXT NOT NULL, " +
+                "total_amount INTEGER NOT NULL, paid_count INTEGER NOT NULL DEFAULT 0, " +
+                "total_count INTEGER NOT NULL, installment_amount INTEGER NOT NULL, " +
+                "first_due_ts INTEGER NOT NULL, interval_days INTEGER NOT NULL DEFAULT 30, " +
+                "active INTEGER NOT NULL DEFAULT 1)"
+        )
+        d.execSQL("CREATE TABLE IF NOT EXISTS budgets (ym INTEGER PRIMARY KEY, amount INTEGER NOT NULL)")
+        d.execSQL("CREATE TABLE IF NOT EXISTS people (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, amount INTEGER NOT NULL)")
+        d.execSQL("CREATE TABLE IF NOT EXISTS assets (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, amount INTEGER NOT NULL)")
+        d.execSQL("CREATE TABLE IF NOT EXISTS tx_meta (tx_id INTEGER PRIMARY KEY, category TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '')")
+    }
+
+    fun insts(c: Context): List<Inst> {
+        ensure(c)
+        val out = ArrayList<Inst>()
+        db(c).rawQuery(
+            "SELECT id,provider,title,total_amount,paid_count,total_count,installment_amount,first_due_ts,interval_days,active " +
+                "FROM installments WHERE active=1 ORDER BY first_due_ts ASC", null
+        ).use {
+            while (it.moveToNext()) {
+                out.add(
+                    Inst(
+                        it.getLong(0), it.getString(1), it.getString(2), it.getLong(3),
+                        it.getInt(4), it.getInt(5), it.getLong(6), it.getLong(7), it.getInt(8), it.getInt(9) == 1
+                    )
+                )
             }
         }
-        if (chars.isEmpty()) return
-        val w = width.toFloat()
-        val h = height.toFloat()
-        val gapCols = 1
-        val totalCols = chars.size * (5 + gapCols) - gapCols
-        val step = minOf(w / totalCols, h / 7f)
-        val dotR = step * 0.36f
-        val startX = (w - (totalCols * step)) / 2f + step / 2f
-        val startY = (h - (7 * step)) / 2f + step / 2f
+        return out
+    }
 
-        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = dotColor }
-        for ((ci, ch) in chars.withIndex()) {
-            val pat = patterns[ch] ?: continue
-            val ox = startX + ci * (5 + gapCols) * step
-            for (r in 0..6) {
-                val row = pat[r]
-                for (col in 0..4) {
-                    if (row[col] == '1') {
-                        canvas.drawCircle(ox + col * step, startY + r * step, dotR, p)
-                    }
-                }
+    fun addInst(
+        c: Context, provider: String, title: String, instAmount: Long,
+        totalCount: Int, firstDueTs: Long, intervalDays: Int = 30
+    ): Long {
+        ensure(c)
+        val cv = ContentValues().apply {
+            put("provider", provider)
+            put("title", title)
+            put("total_amount", instAmount * totalCount)
+            put("paid_count", 0)
+            put("total_count", totalCount)
+            put("installment_amount", instAmount)
+            put("first_due_ts", firstDueTs)
+            put("interval_days", intervalDays)
+            put("active", 1)
+        }
+        return db(c).insert("installments", null, cv)
+    }
+
+    fun payInst(c: Context, id: Long) {
+        ensure(c)
+        val d = db(c)
+        d.execSQL("UPDATE installments SET paid_count = paid_count + 1 WHERE id = ?", arrayOf<Any>(id))
+        d.execSQL("UPDATE installments SET active = 0 WHERE id = ? AND paid_count >= total_count", arrayOf<Any>(id))
+    }
+
+    fun budget(c: Context, ym: Int): Long {
+        ensure(c)
+        db(c).rawQuery("SELECT amount FROM budgets WHERE ym=$ym", null).use {
+            if (it.moveToFirst()) return it.getLong(0)
+        }
+        return 4_250_000L
+    }
+
+    fun setBudget(c: Context, ym: Int, amount: Long) {
+        ensure(c)
+        val cv = ContentValues().apply {
+            put("ym", ym)
+            put("amount", amount)
+        }
+        db(c).insertWithOnConflict("budgets", null, cv, android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    fun people(c: Context): List<Person> {
+        ensure(c)
+        val out = ArrayList<Person>()
+        db(c).rawQuery("SELECT id,name,amount FROM people ORDER BY id", null).use {
+            while (it.moveToNext()) out.add(Person(it.getLong(0), it.getString(1), it.getLong(2)))
+        }
+        return out
+    }
+
+    fun addPerson(c: Context, name: String, amount: Long) {
+        ensure(c)
+        val cv = ContentValues().apply {
+            put("name", name)
+            put("amount", amount)
+        }
+        db(c).insert("people", null, cv)
+    }
+
+    fun assets(c: Context): List<Asset> {
+        ensure(c)
+        val out = ArrayList<Asset>()
+        db(c).rawQuery("SELECT id,kind,amount FROM assets ORDER BY id", null).use {
+            while (it.moveToNext()) out.add(Asset(it.getLong(0), it.getString(1), it.getLong(2)))
+        }
+        return out
+    }
+
+    fun addAsset(c: Context, kind: String, amount: Long) {
+        ensure(c)
+        val cv = ContentValues().apply {
+            put("kind", kind)
+            put("amount", amount)
+        }
+        db(c).insert("assets", null, cv)
+    }
+
+    fun seedDemo(c: Context) {
+        ensure(c)
+        val now = System.currentTimeMillis()
+        val day = 86400000L
+        val base = Jalali.todayStart()
+
+        val accId = Repo.accounts(c).firstOrNull()?.id
+            ?: Repo.addAccount(c, "بانک تجارت", "demo-bank", "6037")
+
+        if (Repo.txs(c, 1).isEmpty()) {
+            val samples = listOf(
+                Triple(-340_000L, "out", "سوپرمارکت · خوراکی · پنیر و نان"),
+                Triple(6_000_000L, "in", "واریز حقوق"),
+                Triple(-95_000L, "out", "اسنپ · حمل‌ونقل"),
+                Triple(-180_000L, "out", "کافه و خوراکی"),
+                Triple(-65_000L, "out", "نانوایی"),
+                Triple(-420_000L, "out", "خرید هفتگی سوپرمارکت"),
+                Triple(-250_000L, "out", "قبض و شارژ"),
+                Triple(1_500_000L, "in", "واریز متفرقه"),
+                Triple(-1_200_000L, "out", "خرید ماه قبل"),
+                Triple(5_000_000L, "in", "حقوق ماه قبل"),
+                Triple(-800_000L, "out", "هزینه دو ماه قبل"),
+                Triple(-950_000L, "out", "هزینه چهار ماه قبل"),
+                Triple(4_500_000L, "in", "حقوق چهار ماه قبل")
+            )
+            val offsets = listOf(
+                0, 0, 0, 1, 2, 4, 6, 10, 18, 35, 48, 85, 140
+            )
+            for ((idx, item) in samples.withIndex()) {
+                val ts = base - offsets[idx] * day + (8 + (idx % 10)) * 3600000L + (idx * 7 % 60) * 60000L
+                Repo.insertTx(
+                    c,
+                    Tx(
+                        id = 0L,
+                        accountId = accId,
+                        ts = ts,
+                        type = item.second,
+                        amount = Math.abs(item.first),
+                        balance = null,
+                        fee = 0L,
+                        groupId = null,
+                        status = "saved",
+                        raw = item.third,
+                        note = item.third
+                    )
+                )
             }
+        }
+
+        if (insts(c).isEmpty()) {
+            addInst(c, "اسنپ پی", "لپ‌تاپ", 1_200_000, 6, base + 3 * day)
+            addInst(c, "دیجی‌پی", "هدفون", 650_000, 6, base + 6 * day)
+            addInst(c, "تارا", "لباس", 400_000, 4, base + 11 * day)
+        }
+        if (people(c).isEmpty()) {
+            addPerson(c, "علی", 500_000)
+            addPerson(c, "مریم", -200_000)
+        }
+        if (assets(c).isEmpty()) {
+            addAsset(c, "طلا", 12_000_000)
+            addAsset(c, "دلار", 8_500_000)
         }
     }
 }
-
-class SegBarView(c: Context) : View(c) {
-    var count: Int = 6
-    var active: Int = 4
-    var redSet: Set<Int> = emptySet()
-    var whiteSet: Set<Int> = emptySet()
-    var activeColor: Int = Color.WHITE
-
-    override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
-        if (count <= 0) return
-        val gap = dp(context, 3).toFloat()
-        val blockW = (width - gap * (count - 1)) / count
-        val h = height.toFloat()
-        val r = minOf(h / 2f, dp(context, 3).toFloat())
-        val p = Paint(Paint.ANTI_ALIAS_FLAG)
-
-        for (i in 0 until count) {
-            p.color = when {
-                redSet.contains(i) -> NC.RED
-                whiteSet.contains(i) -> Color.WHITE
-                i < active -> activeColor
-                else -> Color.parseColor("#2A2A2A")
-            }
-            val left = i * (blockW + gap)
-            val rect = RectF(left, 0f, left + blockW, h)
-            canvas.drawRoundRect(rect, r, r, p)
-        }
-    }
-}
-
-class IconView(c: Context) : View(c) {
-    var kind: String = "home"
-    var color: Int = Color.WHITE
-    var boxed: Boolean = false
-
-    override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
-        val w = width.toFloat()
-        val h = height.toFloat()
-        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = this@IconView.color
-            style = Paint.Style.STROKE
-            strokeWidth = dp(context, 1.6f.toInt()).toFloat().coerceAtLeast(3f)
-            strokeCap = Paint.Cap.ROUND
-            strokeJoin = Paint.Join.ROUND
-        }
-        val cx = w / 2f
-        val cy = h / 2f
-        val s = minOf(w, h) * 0.26f
-
-        if (boxed) {
-            val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.TRANSPARENT
-                style = Paint.Style.FILL
-            }
-            val rect = RectF(2f, 2f, w - 2f, h - 2f)
-            val g = roundBg(NC.CARD2, NC.STROKE, 12)
-            g.setBounds(rect.toRect())
-            g.draw(canvas)
-        }
-
-        when (kind) {
-            "home" -> {
-                val path = Path()
-                path.moveTo(cx, cy - s)
-                path.lineTo(cx + s, cy)
-                path.lineTo(cx + s * 0.7f, cy)
-                path.lineTo(cx + s * 0.7f, cy + s * 0.8f)
-                path.lineTo(cx - s * 0.7f, cy + s * 0.8f)
-                path.lineTo(cx - s * 0.7f, cy)
-                path.lineTo(cx - s, cy)
-                path.close()
-                canvas.drawPath(path, p)
-            }
-            "chart" -> {
-                canvas.drawLine(cx - s, cy + s, cx - s, cy - s * 0.2f, p)
-                canvas.drawLine(cx, cy + s, cx, cy - s, p)
-                canvas.drawLine(cx + s, cy + s, cx + s, cy - s * 0.5f, p)
-                canvas.drawLine(cx - s * 1.2f, cy + s, cx + s * 1.2f, cy + s, p)
-            }
-            "calendar" -> {
-                val r = RectF(cx - s, cy - s * 0.8f, cx + s, cy + s)
-                canvas.drawRoundRect(r, 4f, 4f, p)
-                canvas.drawLine(cx - s, cy - s * 0.2f, cx + s, cy - s * 0.2f, p)
-                canvas.drawLine(cx - s * 0.4f, cy - s * 1.2f, cx - s * 0.4f, cy - s * 0.6f, p)
-                canvas.drawLine(cx + s * 0.4f, cy - s * 1.2f, cx + s * 0.4f, cy - s * 0.6f, p)
-            }
-            "wallet" -> {
-                val r = RectF(cx - s, cy - s * 0.7f, cx + s, cy + s * 0.7f)
-                canvas.drawRoundRect(r, 5f, 5f, p)
-                canvas.drawLine(cx + s * 0.2f, cy, cx + s * 0.8f, cy, p)
-            }
-            "basket" -> {
-                val r = RectF(cx - s, cy - s * 0.4f, cx + s, cy + s * 0.8f)
-                canvas.drawRoundRect(r, 4f, 4f, p)
-                canvas.drawLine(cx - s * 0.5f, cy - s * 0.4f, cx, cy - s, p)
-                canvas.drawLine(cx + s * 0.5f, cy - s * 0.4f, cx, cy - s, p)
-            }
-            "car" -> {
-                val r = RectF(cx - s, cy - s * 0.2f, cx + s, cy + s * 0.5f)
-                canvas.drawRoundRect(r, 5f, 5f, p)
-                canvas.drawCircle(cx - s * 0.6f, cy + s * 0.5f, s * 0.25f, p)
-                canvas.drawCircle(cx + s * 0.6f, cy + s * 0.5f, s * 0.25f, p)
-            }
-            "arrow" -> {
-                canvas.drawLine(cx - s * 0.7f, cy - s * 0.7f, cx + s * 0.7f, cy + s * 0.7f, p)
-                canvas.drawLine(cx - s * 0.7f, cy - s * 0.7f, cx + s * 0.2f, cy - s * 0.7f, p)
-            }
-            "plus" -> {
-                canvas.drawLine(cx - s * 0.7f, cy, cx + s * 0.7f, cy, p)
-                canvas.drawLine(cx, cy - s * 0.7f, cx, cy + s * 0.7f, p)
-            }
-            "search" -> {
-                canvas.drawCircle(cx - s * 0.2f, cy - s * 0.2f, s * 0.65f, p)
-                canvas.drawLine(cx + s * 0.3f, cy + s * 0.3f, cx + s * 0.9f, cy + s * 0.9f, p)
-            }
-            "filter" -> {
-                canvas.drawLine(cx - s, cy - s * 0.6f, cx + s, cy - s * 0.6f, p)
-                canvas.drawLine(cx - s * 0.6f, cy, cx + s * 0.6f, cy, p)
-                canvas.drawLine(cx - s * 0.2f, cy + s * 0.6f, cx + s * 0.2f, cy + s * 0.6f, p)
-            }
-            else -> {
-                val r = RectF(cx - s * 0.8f, cy - s, cx + s * 0.8f, cy + s)
-                canvas.drawRoundRect(r, 4f, 4f, p)
-                canvas.drawLine(cx - s * 0.4f, cy - s * 0.3f, cx + s * 0.4f, cy - s * 0.3f, p)
-                canvas.drawLine(cx - s * 0.4f, cy + s * 0.2f, cx + s * 0.4f, cy + s * 0.2f, p)
-            }
-        }
-    }
-}
-
-private fun RectF.toRect() = android.graphics.Rect(
-    left.toInt(), top.toInt(), right.toInt(), bottom.toInt()
-)
