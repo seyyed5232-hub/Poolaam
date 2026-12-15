@@ -1,0 +1,157 @@
+package app.pool.money
+
+import android.content.ContentValues
+import android.content.Context
+
+object ExtraDb {
+    data class Inst(
+        val id: Long, val provider: String, val title: String,
+        val totalAmount: Long, val paidCount: Int, val totalCount: Int,
+        val instAmount: Long, val firstDueTs: Long, val intervalDays: Int, val active: Boolean
+    )
+    data class Person(val id: Long, val name: String, val amount: Long)
+    data class Asset(val id: Long, val kind: String, val amount: Long)
+
+    private fun db(c: Context) = Db.get(c).writableDatabase
+
+    fun ensure(c: Context) {
+        val d = db(c)
+        d.execSQL(
+            "CREATE TABLE IF NOT EXISTS installments (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, provider TEXT NOT NULL, title TEXT NOT NULL, " +
+                "total_amount INTEGER NOT NULL, paid_count INTEGER NOT NULL DEFAULT 0, " +
+                "total_count INTEGER NOT NULL, installment_amount INTEGER NOT NULL, " +
+                "first_due_ts INTEGER NOT NULL, interval_days INTEGER NOT NULL DEFAULT 30, " +
+                "active INTEGER NOT NULL DEFAULT 1)"
+        )
+        d.execSQL(
+            "CREATE TABLE IF NOT EXISTS budgets (ym INTEGER PRIMARY KEY, amount INTEGER NOT NULL)"
+        )
+        d.execSQL(
+            "CREATE TABLE IF NOT EXISTS people (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, amount INTEGER NOT NULL)"
+        )
+        d.execSQL(
+            "CREATE TABLE IF NOT EXISTS assets (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, amount INTEGER NOT NULL)"
+        )
+        d.execSQL(
+            "CREATE TABLE IF NOT EXISTS tx_meta (tx_id INTEGER PRIMARY KEY, category TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '')"
+        )
+    }
+
+    fun insts(c: Context): List<Inst> {
+        ensure(c)
+        val out = ArrayList<Inst>()
+        db(c).rawQuery(
+            "SELECT id,provider,title,total_amount,paid_count,total_count,installment_amount,first_due_ts,interval_days,active " +
+                "FROM installments WHERE active=1 ORDER BY first_due_ts ASC", null
+        ).use {
+            while (it.moveToNext()) {
+                out.add(
+                    Inst(
+                        it.getLong(0), it.getString(1), it.getString(2), it.getLong(3),
+                        it.getInt(4), it.getInt(5), it.getLong(6), it.getLong(7), it.getInt(8), it.getInt(9) == 1
+                    )
+                )
+            }
+        }
+        return out
+    }
+
+    fun addInst(
+        c: Context, provider: String, title: String, instAmount: Long,
+        totalCount: Int, firstDueTs: Long, intervalDays: Int = 30
+    ): Long {
+        ensure(c)
+        val cv = ContentValues().apply {
+            put("provider", provider)
+            put("title", title)
+            put("total_amount", instAmount * totalCount)
+            put("paid_count", 0)
+            put("total_count", totalCount)
+            put("installment_amount", instAmount)
+            put("first_due_ts", firstDueTs)
+            put("interval_days", intervalDays)
+            put("active", 1)
+        }
+        return db(c).insert("installments", null, cv)
+    }
+
+    fun payInst(c: Context, id: Long) {
+        ensure(c)
+        val d = db(c)
+        d.execSQL("UPDATE installments SET paid_count = paid_count + 1 WHERE id = ?", arrayOf<Any>(id))
+        d.execSQL("UPDATE installments SET active = 0 WHERE id = ? AND paid_count >= total_count", arrayOf<Any>(id))
+    }
+
+    fun budget(c: Context, ym: Int): Long {
+        ensure(c)
+        db(c).rawQuery("SELECT amount FROM budgets WHERE ym=$ym", null).use {
+            if (it.moveToFirst()) return it.getLong(0)
+        }
+        return 4_250_000L
+    }
+
+    fun setBudget(c: Context, ym: Int, amount: Long) {
+        ensure(c)
+        val cv = ContentValues().apply {
+            put("ym", ym)
+            put("amount", amount)
+        }
+        db(c).insertWithOnConflict("budgets", null, cv, android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    fun people(c: Context): List<Person> {
+        ensure(c)
+        val out = ArrayList<Person>()
+        db(c).rawQuery("SELECT id,name,amount FROM people ORDER BY id", null).use {
+            while (it.moveToNext()) out.add(Person(it.getLong(0), it.getString(1), it.getLong(2)))
+        }
+        return out
+    }
+
+    fun addPerson(c: Context, name: String, amount: Long) {
+        ensure(c)
+        val cv = ContentValues().apply {
+            put("name", name)
+            put("amount", amount)
+        }
+        db(c).insert("people", null, cv)
+    }
+
+    fun assets(c: Context): List<Asset> {
+        ensure(c)
+        val out = ArrayList<Asset>()
+        db(c).rawQuery("SELECT id,kind,amount FROM assets ORDER BY id", null).use {
+            while (it.moveToNext()) out.add(Asset(it.getLong(0), it.getString(1), it.getLong(2)))
+        }
+        return out
+    }
+
+    fun addAsset(c: Context, kind: String, amount: Long) {
+        ensure(c)
+        val cv = ContentValues().apply {
+            put("kind", kind)
+            put("amount", amount)
+        }
+        db(c).insert("assets", null, cv)
+    }
+
+    fun seedDemo(c: Context) {
+        ensure(c)
+        val base = Jalali.todayStart()
+        val day = 86400000L
+        if (insts(c).isEmpty()) {
+            addInst(c, "اسنپی", "لپ‌تاپ", 1_200_000, 6, base + 3 * day)
+            addInst(c, "دیجی‌پی", "هدفون", 650_000, 6, base + 6 * day)
+            addInst(c, "تارا", "لباس", 400_000, 4, base + 11 * day)
+        }
+        if (people(c).isEmpty()) {
+            addPerson(c, "علی", 500_000)
+            addPerson(c, "مریم", -200_000)
+        }
+        if (assets(c).isEmpty()) {
+            addAsset(c, "طلا", 12_000_000)
+            addAsset(c, "دلار", 8_500_000)
+        }
+    }
+}
