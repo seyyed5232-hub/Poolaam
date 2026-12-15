@@ -18,13 +18,13 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     val dateCol = LinearLayout(this)
     dateCol.orientation = LinearLayout.VERTICAL
     dateCol.addView(tv("${jd.jd} ${Jalali.monthName(jd.jm)} ${jd.jy}", 18f, NC.WHITE, true))
-    dateCol.addView(tv("${Jalali.weekdayShort(now)} · DAY ${jd.jd}/$dim", 11f, NC.MUTED))
+    dateCol.addView(tv("${Jalali.weekdayShort(now)} · ${Jalali.formatTime(now)} · DAY ${jd.jd}/$dim", 11f, NC.MUTED))
     header.addView(dateCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
     val searchBtn = IconView(this).apply {
         kind = "search"; color = NC.WHITE; boxed = true
     }
-    searchBtn.setOnClickListener { tab = 3; refresh() }
+    searchBtn.setOnClickListener { tab = 3; refresh(true); act.updateNav(true) }
     header.addView(searchBtn, LinearLayout.LayoutParams(dp(this, 40), dp(this, 40)))
     c.addView(header)
 
@@ -90,13 +90,23 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     val pending = txs.firstOrNull { it.status == "pending" }
     val smsCard = LinearLayout(this)
     smsCard.orientation = LinearLayout.VERTICAL
-    smsCard.background = roundBg(NC.RED, 0, 20)
-    smsCard.setPadding(dp(this, 14), dp(this, 12), dp(this, 14), dp(this, 12))
+    if (pending != null) {
+        smsCard.background = roundBg(NC.RED, 0, 20)
+        smsCard.setPadding(dp(this, 14), dp(this, 12), dp(this, 14), dp(this, 12))
+    } else {
+        smsCard.background = roundBg(NC.CARD, NC.STROKE, 20)
+        smsCard.setPadding(dp(this, 14), dp(this, 12), dp(this, 14), dp(this, 12))
+    }
 
     val smsTop = LinearLayout(this)
     smsTop.orientation = LinearLayout.HORIZONTAL
-    smsTop.addView(tv("NEW", 10f, Color.parseColor("#FFD0D0")), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-    smsTop.addView(tv("• پیامک جدید", 11f, NC.WHITE, true))
+    if (pending != null) {
+        smsTop.addView(tv("NEW", 10f, Color.parseColor("#FFD0D0")), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        smsTop.addView(tv("• پیامک جدید", 11f, NC.WHITE, true))
+    } else {
+        smsTop.addView(tv("SMS / OK", 10f, NC.MUTED), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        smsTop.addView(tv("پیامک ثبت‌شده", 11f, NC.MUTED))
+    }
     smsCard.addView(smsTop)
 
     if (pending != null) {
@@ -113,7 +123,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             setOnClickListener {
                 Repo.setSaved(act, pending.id)
                 Notifier.cancel(act, pending.id)
-                act.refresh()
+                act.refresh(true)
             }
         }
         val btnRej = tv("رد", 12f, NC.WHITE, true).apply {
@@ -123,7 +133,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             setOnClickListener {
                 Db.get(act).writableDatabase.delete("tx", "id=?", arrayOf(pending.id.toString()))
                 Notifier.cancel(act, pending.id)
-                act.refresh()
+                act.refresh(true)
             }
         }
         val lp1 = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -134,8 +144,15 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         btns.addView(btnRej, lp2)
         smsCard.addView(btns)
     } else {
-        smsCard.addView(tv("پیامک در انتظار نیست", 13f, NC.WHITE, true))
-        smsCard.addView(tv("در پس‌زمینه گوش می‌ده", 11f, Color.parseColor("#FFD0D0")))
+        val lastSaved = txs.firstOrNull { it.status == "saved" }
+        if (lastSaved != null) {
+            val sign = if (lastSaved.type == "in") "+" else "-"
+            smsCard.addView(tv("آخرین ثبت: $sign${Money.fmt(lastSaved.amount)}", 14f, NC.WHITE, true))
+            smsCard.addView(tv(Jalali.formatTime(lastSaved.ts), 11f, NC.MUTED))
+        } else {
+            smsCard.addView(tv("پیامک در انتظار نیست", 13f, NC.WHITE, true))
+            smsCard.addView(tv("در پس‌زمینه گوش می‌ده", 11f, NC.MUTED))
+        }
     }
     val lpSms = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
     lpSms.leftMargin = dp(this, 5)
@@ -179,7 +196,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     insCard.orientation = LinearLayout.VERTICAL
     insCard.background = roundBg(NC.CARD, NC.STROKE, 20)
     insCard.setPadding(dp(this, 16), dp(this, 12), dp(this, 16), dp(this, 12))
-    insCard.setOnClickListener { tab = 2; refresh() }
+    insCard.setOnClickListener { tab = 2; refresh(true); act.updateNav(true) }
 
     val insTop = LinearLayout(this)
     insTop.orientation = LinearLayout.HORIZONTAL
@@ -223,11 +240,11 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     logCard.addView(logTop)
 
     if (txs.isEmpty()) {
-        logCard.addView(tv("هنوز تراکنشی ثبت نشده. از تب «دارایی» می‌تونی داده نمونه یا پیامک تست بزنی.", 12f, NC.MUTED).apply {
+        logCard.addView(tv("هنوز تراکنشی ثبت نشده. از تب «دارایی» داده نمونه یا پیامک تست بزن.", 12f, NC.MUTED).apply {
             setPadding(0, dp(act, 12), 0, dp(act, 12))
         })
     } else {
-        for ((idx, t) in txs.take(4).withIndex()) {
+        for ((idx, t) in txs.take(5).withIndex()) {
             val row = LinearLayout(this)
             row.orientation = LinearLayout.HORIZONTAL
             row.gravity = Gravity.CENTER_VERTICAL
@@ -236,9 +253,9 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             val info = LinearLayout(this)
             info.orientation = LinearLayout.VERTICAL
             val accName = accounts.firstOrNull { it.id == t.accountId }?.name ?: "حساب"
-            val title = if (t.groupId != null) "انتقال · $accName" else accName
+            val title = if (t.note.isNotBlank()) t.note else if (t.groupId != null) "انتقال · $accName" else accName
             info.addView(tv(title, 14f, NC.WHITE, true))
-            val sub = if (t.type == "in") "درآمد / واریز" else "برداشت / خرید"
+            val sub = "${Jalali.formatShort(t.ts)} · ${Jalali.formatTime(t.ts)}"
             info.addView(tv(sub, 11f, NC.MUTED))
             row.addView(info, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
@@ -257,7 +274,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             row.setOnClickListener { showTxDialog(t, accName) }
             logCard.addView(row)
 
-            if (idx < minOf(3, txs.size - 1)) {
+            if (idx < minOf(4, txs.size - 1)) {
                 val div = View(this)
                 div.setBackgroundColor(NC.STROKE)
                 logCard.addView(div, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(this, 1)))
