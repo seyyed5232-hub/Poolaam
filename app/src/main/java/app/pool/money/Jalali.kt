@@ -83,6 +83,7 @@ object Jalali {
     fun today(): JDate = fromMillis(System.currentTimeMillis())
     fun todayStart(): Long = toMillis(today().jy, today().jm, today().jd)
     fun monthName(jm: Int): String = monthNames.getOrElse(jm) { "" }
+
     fun weekdayShort(ts: Long): String {
         val cal = Calendar.getInstance()
         cal.timeInMillis = ts
@@ -102,13 +103,23 @@ object Jalali {
         return "${d.jd} ${monthName(d.jm)} ${d.jy}"
     }
 
+    fun formatTime(ts: Long): String {
+        val cal = Calendar.getInstance()
+        cal.timeInMillis = ts
+        return String.format(java.util.Locale.US, "%02d:%02d", cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE))
+    }
+
+    fun formatDateTime(ts: Long): String = "${formatShort(ts)} · ${formatTime(ts)}"
+
     fun formatIso(ts: Long): String {
         val d = fromMillis(ts)
-        return String.format(java.util.Locale.US, "%04d/%02d/%02d", d.jy, d.jm, d.jd)
+        return String.format(java.util.Locale.US, "%04d/%02d/%02d %02d:%02d", d.jy, d.jm, d.jd,
+            Calendar.getInstance().apply { timeInMillis = ts }.get(Calendar.HOUR_OF_DAY),
+            Calendar.getInstance().apply { timeInMillis = ts }.get(Calendar.MINUTE))
     }
 
     fun parseIso(s: String): Long? {
-        val p = s.trim().split("/")
+        val p = s.trim().split(" ")[0].split("/")
         if (p.size != 3) return null
         val jy = p[0].toIntOrNull() ?: return null
         val jm = p[1].toIntOrNull() ?: return null
