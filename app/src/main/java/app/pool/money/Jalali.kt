@@ -106,16 +106,23 @@ object Jalali {
     fun formatTime(ts: Long): String {
         val cal = Calendar.getInstance()
         cal.timeInMillis = ts
-        return String.format(java.util.Locale.US, "%02d:%02d", cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE))
+        return String.format(
+            java.util.Locale.US, "%02d:%02d",
+            cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE)
+        )
     }
 
     fun formatDateTime(ts: Long): String = "${formatShort(ts)} · ${formatTime(ts)}"
 
     fun formatIso(ts: Long): String {
         val d = fromMillis(ts)
-        return String.format(java.util.Locale.US, "%04d/%02d/%02d %02d:%02d", d.jy, d.jm, d.jd,
-            Calendar.getInstance().apply { timeInMillis = ts }.get(Calendar.HOUR_OF_DAY),
-            Calendar.getInstance().apply { timeInMillis = ts }.get(Calendar.MINUTE))
+        val cal = Calendar.getInstance()
+        cal.timeInMillis = ts
+        return String.format(
+            java.util.Locale.US, "%04d/%02d/%02d %02d:%02d",
+            d.jy, d.jm, d.jd,
+            cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE)
+        )
     }
 
     fun parseIso(s: String): Long? {
