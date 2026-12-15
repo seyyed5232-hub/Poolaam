@@ -23,17 +23,16 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Extract source if needed
+      - name: Prepare source from base zip
         run: |
-          if [ ! -f "settings.gradle.kts" ] && [ -f "pool-src.zip" ]; then
-            unzip -o pool-src.zip
+          rm -rf _base && mkdir -p _base
+          if [ -f "pool-src.zip" ]; then
+            unzip -q -o pool-src.zip -d _base
           fi
-          if [ ! -f "settings.gradle.kts" ]; then
-            FILE=$(find . -maxdepth 3 -name "settings.gradle.kts" | head -n 1)
-            if [ -n "$FILE" ]; then
-              DIR=$(dirname "$FILE")
-              cp -r "$DIR"/* .
-            fi
+          FILE=$(find _base -maxdepth 3 -name "settings.gradle.kts" | head -n 1)
+          if [ -n "$FILE" ]; then
+            DIR=$(dirname "$FILE")
+            cp -rn "$DIR"/* . || true
           fi
           ls -la
 
