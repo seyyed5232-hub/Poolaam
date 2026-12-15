@@ -12,6 +12,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 
 internal fun MainActivity.buildMore(c: LinearLayout) {
+    val act = this
     val head = LinearLayout(this)
     head.orientation = LinearLayout.HORIZONTAL
     head.gravity = Gravity.CENTER_VERTICAL
@@ -43,8 +44,8 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
     val searchBtn = tv("جستجو کن", 13f, Color.BLACK, true).apply {
         gravity = Gravity.CENTER
         background = roundBg(Color.WHITE, 0, 12)
-        setPadding(0, dp(this@MainActivity, 9), 0, dp(this@MainActivity, 9))
-        setOnClickListener { refresh() }
+        setPadding(0, dp(act, 9), 0, dp(act, 9))
+        setOnClickListener { act.refresh() }
     }
     c.addView(searchBtn)
 
@@ -61,7 +62,7 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
         val resBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = roundBg(NC.CARD, NC.STROKE, 16)
-            setPadding(dp(this@MainActivity, 12), dp(this@MainActivity, 10), dp(this@MainActivity, 12), dp(this@MainActivity, 10))
+            setPadding(dp(act, 12), dp(act, 10), dp(act, 12), dp(act, 10))
         }
         resBox.addView(tv("نتیجه جستجو: ${found.size} مورد", 11f, NC.MUTED))
         for (t in found.take(10)) {
@@ -91,7 +92,7 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
     assetBox.addView(aTop)
     if (assets.isEmpty()) {
         assetBox.addView(tv("دارایی ثبت نشده", 12f, NC.MUTED).apply {
-            setPadding(0, dp(this@MainActivity, 8), 0, 0)
+            setPadding(0, dp(act, 8), 0, 0)
         })
     } else {
         for (a in assets) {
@@ -115,11 +116,11 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
     fun addTool(label: String, action: () -> Unit) {
         val b = tv(label, 13f, NC.WHITE, true).apply {
             background = roundBg(NC.CARD2, NC.STROKE, 12)
-            setPadding(dp(this@MainActivity, 12), dp(this@MainActivity, 10), dp(this@MainActivity, 12), dp(this@MainActivity, 10))
+            setPadding(dp(act, 12), dp(act, 10), dp(act, 12), dp(act, 10))
             setOnClickListener { action() }
         }
         val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-        lp.topMargin = dp(this@MainActivity, 6); lp.bottomMargin = dp(this@MainActivity, 6)
+        lp.topMargin = dp(act, 6); lp.bottomMargin = dp(act, 6)
         tools.addView(b, lp)
     }
 
@@ -134,21 +135,21 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
     addTool("تست انتقال بین دو حساب") {
         testAcc("تست A", "test-a")
         testAcc("تست B", "test-b")
-        Ingest.handle(this, "test-a", "برداشت: 611,000 ریال\nمانده: 1,258,260 ریال")
-        Ingest.handle(this, "test-b", "+600,000\nمانده: 9,344,520")
-        refresh()
+        Ingest.handle(act, "test-a", "برداشت: 611,000 ریال\nمانده: 1,258,260 ریال")
+        Ingest.handle(act, "test-b", "+600,000\nمانده: 9,344,520")
+        act.refresh()
     }
     addTool("بارگذاری داده‌های نمونه (اقساط/اشخاص/دارایی)") {
-        ExtraDb.seedDemo(this)
-        refresh()
+        ExtraDb.seedDemo(act)
+        act.refresh()
     }
     addTool("تنظیم سقف بودجه ماهانه") { setBudgetDialog() }
     addTool("پاک‌کردن همه تراکنش‌ها") {
-        AlertDialog.Builder(this)
+        AlertDialog.Builder(act)
             .setMessage("همه تراکنش‌ها پاک بشن؟ حساب‌ها می‌مونن.")
             .setPositiveButton("پاک کن") { _, _ ->
-                Repo.deleteAllTx(this)
-                refresh()
+                Repo.deleteAllTx(act)
+                act.refresh()
             }
             .setNegativeButton("لغو", null)
             .show()
