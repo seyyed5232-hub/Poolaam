@@ -103,7 +103,7 @@ class MainActivity : Activity() {
         navWrap.gravity = Gravity.CENTER_VERTICAL
         navWrap.layoutDirection = View.LAYOUT_DIRECTION_RTL
         navWrap.setBackgroundColor(NC.BG)
-        navWrap.setPadding(dp(this, 8), dp(this, 6), dp(this, 8), dp(this, 10))
+        navWrap.setPadding(dp(this, 8), dp(this, 8), dp(this, 8), dp(this, 12))
 
         val labels = arrayOf("خانه", "گزارش", "اقساط", "کیف")
         val icons = arrayOf("home", "chart", "calendar", "wallet")
@@ -118,23 +118,23 @@ class MainActivity : Activity() {
             line.setBackgroundColor(NC.RED)
             item.addView(
                 line,
-                LinearLayout.LayoutParams(dp(this, 16), dp(this, 2)).apply {
-                    bottomMargin = dp(this@MainActivity, 6)
+                LinearLayout.LayoutParams(dp(this, 18), dp(this, 2)).apply {
+                    bottomMargin = dp(this@MainActivity, 8)
                 }
             )
 
             val ic = IconView(this)
             ic.kind = icons[i]
-            item.addView(ic, LinearLayout.LayoutParams(dp(this, 22), dp(this, 22)))
+            item.addView(ic, LinearLayout.LayoutParams(dp(this, 24), dp(this, 24)))
 
-            val tx = tv(labels[i], 11f, NC.WHITE, false)
+            val tx = txt(labels[i], 12f, NC.WHITE, 500)
             tx.gravity = Gravity.CENTER
             item.addView(
                 tx,
                 LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { topMargin = dp(this@MainActivity, 4) }
+                ).apply { topMargin = dp(this@MainActivity, 5) }
             )
 
             item.setOnClickListener {
@@ -214,8 +214,8 @@ class MainActivity : Activity() {
         box.gravity = Gravity.CENTER
         box.background = cardBg()
         box.setPadding(dp(this, 12), dp(this, 14), dp(this, 12), dp(this, 14))
-        box.addView(txt(title, 11f, NC.MUTED, 400))
-        box.addView(mono(Money.fmt(value), 18f, NC.WHITE, false).apply {
+        box.addView(txt(title, 12f, NC.MUTED, 400))
+        box.addView(mono(Money.fmt(value), 19f, NC.WHITE, false).apply {
             setPadding(0, dp(this@MainActivity, 6), 0, 0)
         })
         return box
