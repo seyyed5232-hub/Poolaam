@@ -116,15 +116,14 @@ private class ProgressDotsView(c: Context) : View(c) {
         super.onDraw(canvas)
         if (total <= 0) return
         val gap = dpf(context, 5f)
-        val r = dpf(context, 3f).coerceAtLeast(2.5f)
-        val totalW = total * (r * 2) + (total - 1) * gap
-        var x = (width - totalW) / 2f + r
-        val cy = height / 2f
+        val side = dpf(context, 6f).coerceAtLeast(5f)
+        var x = 0f
+        val top = (height - side) / 2f
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         for (i in 0 until total) {
             p.color = if (i < active) activeColor else Color.parseColor("#2a2a2a")
-            canvas.drawCircle(x, cy, r, p)
-            x += r * 2 + gap
+            canvas.drawRect(x, top, x + side, top + side, p)
+            x += side + gap
         }
     }
 }
@@ -376,7 +375,6 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     ))
     c.addView(topWrap)
 
-    // Pending queue deduplicated by groupId for transfers
     val rawPending = allTxs.filter { it.status == "pending" }
     val groupedPending = LinkedHashMap<Long, Tx>()
     for (t in rawPending.sortedBy { it.id }) {
@@ -647,6 +645,38 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         c.postDelayed({ act.refresh(false) }, remain + 50)
     }
 
+    val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = fontText(500)
+        textSize = spf(act, 13f)
+    }
+    var maxDueW = 0f
+    for (d in 1..7) {
+        val w = labelPaint.measureText("$d روز دیگر")
+        if (w > maxDueW) maxDueW = w
+    }
+    val todayW = labelPaint.measureText("امروز")
+    if (todayW > maxDueW) maxDueW = todayW
+    val fixedDueW = maxOf(maxDueW, dp(act, 50).toFloat()).toInt()
+
+    fun formatDueLabel(days: Int): String {
+        if (days <= 0) return "امروز"
+        val prefix = "$days روز دیگ"
+        var best = prefix + "ر"
+        var bestDiff = kotlin.math.abs(labelPaint.measureText(best) - maxDueW)
+        var count = 0
+        while (count < 8) {
+            count++
+            val cand = prefix + "ـ".repeat(count) + "ر"
+            val diff = kotlin.math.abs(labelPaint.measureText(cand) - maxDueW)
+            if (diff < bestDiff) {
+                bestDiff = diff
+                best = cand
+            }
+            if (labelPaint.measureText(cand) >= maxDueW) break
+        }
+        return best
+    }
+
     val insts = ExtraDb.insts(this)
     val nextInst = insts.firstOrNull()
     if (nextInst != null) {
@@ -677,10 +707,15 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             val daysCol = LinearLayout(this)
             daysCol.orientation = LinearLayout.VERTICAL
             daysCol.gravity = Gravity.LEFT
-            val dueLabel = if (dueDays <= 0) "امروز" else "$dueDays روز دیگر"
-            daysCol.addView(txt(dueLabel, 13f, if (dueDays <= 3) NC.RED else NC.MUTED, 500).apply {
+            val dueLabel = formatDueLabel(dueDays)
+            val dueTv = txt(dueLabel, 13f, if (dueDays <= 3) NC.RED else NC.MUTED, 500).apply {
                 gravity = Gravity.LEFT
-            })
+                isSingleLine = true
+            }
+            daysCol.addView(dueTv, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ))
             val redCount = when {
                 dueDays <= 0 -> 5
                 dueDays >= 5 -> 5
@@ -691,10 +726,14 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
                 active = redCount
                 activeColor = NC.RED
             }
-            daysCol.addView(dots, LinearLayout.LayoutParams(dp(act, 70), dp(act, 14)).apply {
-                topMargin = dp(act, 10)
-            })
-            insCard.addView(daysCol)
+            daysCol.addView(dots, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(act, 14)
+            ).apply { topMargin = dp(act, 10) })
+            insCard.addView(daysCol, LinearLayout.LayoutParams(
+                fixedDueW,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ))
 
             c.addView(insCard, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
