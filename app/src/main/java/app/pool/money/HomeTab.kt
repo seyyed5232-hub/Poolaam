@@ -1,68 +1,212 @@
 package app.pool.money
 
+import android.animation.ValueAnimator
+import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.text.TextUtils
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ScrollView
 
-private var heroPageState = 0
+private var selectedAccId: Long? = null
 private var smsCatState = "خوراکی"
+private var animateHeroNext = false
+private var lastRailIndex = 0
 
-private class TimelineRailView(c: android.content.Context) : View(c) {
+private fun spf(c: Context, v: Float): Float =
+    TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, v, c.resources.displayMetrics)
+
+private class TimelineRailView(c: Context) : View(c) {
     var isFirst = false
     var isLast = false
+    var filled = false
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val cx = width / 2f
-        val cy = dp(context, 17).toFloat()
+        val cy = dpf(context, 17f)
 
         val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#262626")
-            strokeWidth = dp(context, 1).toFloat().coerceAtLeast(1.5f)
+            color = Color.parseColor("#222222")
+            strokeWidth = dpf(context, 1f).coerceAtLeast(1.5f)
         }
         if (!isFirst) canvas.drawLine(cx, 0f, cx, cy, linePaint)
         if (!isLast) canvas.drawLine(cx, cy, cx, height.toFloat(), linePaint)
 
-        val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#666666")
-            style = Paint.Style.STROKE
-            strokeWidth = dpf(context, 1.5f).coerceAtLeast(2f)
+        if (filled) {
+            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.parseColor("#333333")
+                style = Paint.Style.FILL
+            }
+            canvas.drawCircle(cx, cy, dpf(context, 2.5f), p)
+        } else {
+            val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.parseColor("#666666")
+                style = Paint.Style.STROKE
+                strokeWidth = dpf(context, 1.5f).coerceAtLeast(2f)
+            }
+            canvas.drawCircle(cx, cy, dpf(context, 4.5f), ring)
         }
-        canvas.drawCircle(cx, cy, dpf(context, 4.5f).coerceAtLeast(4f), ringPaint)
     }
 }
 
-private class ProgressDotsView(c: android.content.Context) : View(c) {
+private class ProgressDotsView(c: Context) : View(c) {
     var total = 5
     var active = 0
-    var activeColor: Int = NC.RED
+    var activeColor: Int = NC.WHITE
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         if (total <= 0) return
-        val gap = dp(context, 5).toFloat()
-        val r = dp(context, 3).toFloat().coerceAtLeast(2.5f)
+        val gap = dpf(context, 5f)
+        val r = dpf(context, 3f).coerceAtLeast(2.5f)
         val totalW = total * (r * 2) + (total - 1) * gap
         var x = (width - totalW) / 2f + r
         val cy = height / 2f
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         for (i in 0 until total) {
-            p.color = if (i < active) activeColor else Color.parseColor("#333333")
+            p.color = if (i < active) activeColor else Color.parseColor("#2a2a2a")
             canvas.drawCircle(x, cy, r, p)
             x += r * 2 + gap
         }
     }
 }
 
+private class AccountsRailView(c: Context) : View(c) {
+    var labels: List<String> = emptyList()
+    var selected: Int = 0
+    var initialSelected: Int = 0
+    var onSelect: ((Int) -> Unit)? = null
+
+    private val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#2a2a2a")
+        strokeWidth = dpf(c, 1f).coerceAtLeast(1f)
+    }
+    private val majorTickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#555555")
+        strokeWidth = dpf(c, 1f).coerceAtLeast(1f)
+    }
+    private val indicatorPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = NC.RED
+        strokeWidth = dpf(c, 2f).coerceAtLeast(2f)
+    }
+    private val labelActive = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = NC.WHITE
+        textSize = spf(c, 13f)
+        textAlign = Paint.Align.CENTER
+        typeface = c.fontText(500)
+    }
+    private val labelInactive = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#5d5d5d")
+        textSize = spf(c, 13f)
+        textAlign = Paint.Align.CENTER
+        typeface = c.fontText(400)
+    }
+
+    private var stopX = FloatArray(0)
+    private var indicatorX = 0f
+    private var animator: ValueAnimator? = null
+
+    private val lineY = dpf(c, 14f)
+    private val labelBaselineY = dpf(c, 48f)
+    private val margin = dpf(c, 18f)
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        computeStops(w.toFloat())
+        val init = initialSelected.coerceIn(0, (labels.size - 1).coerceAtLeast(0))
+        indicatorX = stopX.getOrElse(init) { w / 2f }
+        if (selected != init && stopX.isNotEmpty()) {
+            val target = stopX.getOrElse(selected) { indicatorX }
+            animator?.cancel()
+            animator = ValueAnimator.ofFloat(indicatorX, target).apply {
+                duration = 250
+                addUpdateListener {
+                    indicatorX = it.animatedValue as Float
+                    invalidate()
+                }
+                start()
+            }
+        }
+    }
+
+    private fun computeStops(w: Float) {
+        val n = labels.size
+        if (n == 0) { stopX = FloatArray(0); return }
+        val usable = (w - 2 * margin).coerceAtLeast(1f)
+        stopX = FloatArray(n) { i ->
+            if (n == 1) w - margin
+            else w - margin - i * usable / (n - 1)
+        }
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val w = width.toFloat()
+        if (labels.isEmpty() || w <= 0) return
+
+        val tickStep = dpf(context, 8f).coerceAtLeast(6f)
+        var x = margin
+        while (x <= w - margin + 0.5f) {
+            val isMajor = stopX.any { Math.abs(it - x) < tickStep / 3f }
+            val paint = if (isMajor) majorTickPaint else tickPaint
+            val half = if (isMajor) dpf(context, 8.5f) else dpf(context, 4f)
+            canvas.drawLine(x, lineY - half, x, lineY + half, paint)
+            x += tickStep
+        }
+
+        canvas.drawLine(
+            indicatorX, lineY - dpf(context, 12.5f),
+            indicatorX, lineY + dpf(context, 12.5f),
+            indicatorPaint
+        )
+
+        val spacing = if (labels.size > 1) (w - 2 * margin) / (labels.size - 1) else w - 2 * margin
+        val maxW = spacing * 0.9f
+        for (i in labels.indices) {
+            val paint = if (i == selected) labelActive else labelInactive
+            val tx = stopX.getOrElse(i) { w / 2f }
+            val text = ellipsize(labels[i], paint, maxW)
+            canvas.drawText(text, tx, labelBaselineY, paint)
+        }
+    }
+
+    private fun ellipsize(s: String, paint: Paint, maxWidth: Float): String {
+        if (paint.measureText(s) <= maxWidth) return s
+        var t = s
+        while (t.length > 1 && paint.measureText("$t…") > maxWidth) {
+            t = t.dropLast(1)
+        }
+        return "$t…"
+    }
+
+    override fun onTouchEvent(ev: MotionEvent): Boolean {
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> return true
+            MotionEvent.ACTION_UP -> {
+                var best = 0
+                var bestDist = Float.MAX_VALUE
+                for (i in stopX.indices) {
+                    val d = Math.abs(stopX[i] - ev.x)
+                    if (d < bestDist) { bestDist = d; best = i }
+                }
+                if (best != selected) onSelect?.invoke(best)
+                return true
+            }
+        }
+        return true
+    }
+}
+
 internal fun MainActivity.buildHome(c: LinearLayout) {
     val act = this
     val jd = Jalali.today()
-    val dim = Jalali.daysInMonth(jd.jy, jd.jm)
     val now = System.currentTimeMillis()
     val hour = java.util.Calendar.getInstance().apply { timeInMillis = now }.get(java.util.Calendar.HOUR_OF_DAY)
     val greeting = when {
@@ -75,7 +219,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     val dotBg = DottedBgView(this)
     topWrap.addView(
         dotBg,
-        FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(act, 230))
+        FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(act, 240))
     )
 
     val topContent = LinearLayout(this)
@@ -92,18 +236,14 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     val dateCol = LinearLayout(this)
     dateCol.orientation = LinearLayout.VERTICAL
     dateCol.gravity = Gravity.RIGHT
-    val weekFa = Jalali.weekdayFa(now)
-    dateCol.addView(txt("$weekFa ${jd.jd} ${Jalali.monthName(jd.jm)}", 14f, NC.MUTED, 400).apply {
+    dateCol.addView(txt("${Jalali.weekdayFa(now)} ${jd.jd} ${Jalali.monthName(jd.jm)}", 13f, NC.MUTED, 400).apply {
         gravity = Gravity.RIGHT
     })
-    dateCol.addView(txt(greeting, 24f, NC.WHITE, 300).apply {
+    dateCol.addView(txt(greeting, 22f, NC.WHITE, 300).apply {
         gravity = Gravity.RIGHT
         setPadding(0, dp(act, 2), 0, 0)
     })
-    header.addView(
-        dateCol,
-        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-    )
+    header.addView(dateCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
     val searchTile = FrameLayout(this).apply {
         background = tileBg()
@@ -117,182 +257,72 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         kind = "search"
         color = NC.WHITE
     }
-    searchTile.addView(
-        searchIc,
-        FrameLayout.LayoutParams(dp(act, 22), dp(act, 22), Gravity.CENTER)
-    )
+    searchTile.addView(searchIc, FrameLayout.LayoutParams(dp(act, 22), dp(act, 22), Gravity.CENTER))
     header.addView(searchTile, LinearLayout.LayoutParams(dp(act, 44), dp(act, 44)))
     topContent.addView(header)
 
     // Data
-    val txs = Repo.txs(this, 400)
-    val accounts = Repo.accounts(this)
+    val allAccounts = Repo.accounts(this).filterNot { it.name.startsWith("تست") }
+    val validIds = allAccounts.map { it.id }.toSet()
+    val txs = Repo.txs(this, 400).filter { it.accountId in validIds }
+    if (selectedAccId != null && allAccounts.none { it.id == selectedAccId }) selectedAccId = null
+
     val accBal = LinkedHashMap<Long, Long>()
-    for (a in accounts) {
+    for (a in allAccounts) {
         val latest = txs.firstOrNull { it.accountId == a.id && it.balance != null }?.balance
         val bal: Long = latest ?: txs.filter { it.accountId == a.id && it.status == "saved" }
             .sumOf { if (it.type == "in") it.amount else -it.amount }
         accBal[a.id] = bal
     }
 
-    val heroPagesCount = if (accounts.isEmpty()) 1 else accounts.size
-    if (heroPageState < 0 || heroPageState >= heroPagesCount) heroPageState = 0
+    // Hero (3 lines, fade on account change)
+    val selAcc = if (selectedAccId == null) null else allAccounts.firstOrNull { it.id == selectedAccId }
+    val heroName = if (selAcc == null) "کیفت" else selAcc.name.removePrefix("بانک ").trim().ifEmpty { selAcc.name }
+    val heroBal = if (selAcc == null) accBal.values.sum() else (accBal[selAcc.id] ?: 0L)
 
-    // Hero swipeable container
-    val heroHost = FrameLayout(this).apply { isClickable = true }
-    val heroLp = LinearLayout.LayoutParams(
-        LinearLayout.LayoutParams.MATCH_PARENT,
-        dp(act, 136)
-    ).apply { topMargin = dp(act, 12) }
-    topContent.addView(heroHost, heroLp)
+    val heroWrap = LinearLayout(this)
+    heroWrap.orientation = LinearLayout.VERTICAL
+    heroWrap.layoutDirection = View.LAYOUT_DIRECTION_RTL
+    heroWrap.gravity = Gravity.RIGHT
+    heroWrap.setPadding(dp(act, 10), dp(act, 10), dp(act, 10), dp(act, 6))
 
-    // Dots row
-    val dotsRow = LinearLayout(this)
-    dotsRow.orientation = LinearLayout.HORIZONTAL
-    dotsRow.gravity = Gravity.CENTER
-
-    for (i in 0 until heroPagesCount) {
-        val d = View(this)
-        val lp = LinearLayout.LayoutParams(
-            dp(act, if (i == heroPageState) 18 else 4),
-            dp(act, 4)
-        ).apply {
-            leftMargin = dp(act, 3)
-            rightMargin = dp(act, 3)
-        }
-        d.background = roundBg(
-            if (i == heroPageState) NC.WHITE else Color.parseColor("#333333"),
-            0,
-            2
-        )
-        dotsRow.addView(d, lp)
+    val line1 = txt("الان توی $heroName", 16f, NC.MUTED, 300).apply {
+        gravity = Gravity.RIGHT
+        isSingleLine = true
+        ellipsize = TextUtils.TruncateAt.END
     }
-
-    fun updateDots() {
-        for (j in 0 until heroPagesCount) {
-            val v = dotsRow.getChildAt(j) ?: continue
-            val params = v.layoutParams as LinearLayout.LayoutParams
-            params.width = dp(act, if (j == heroPageState) 18 else 4)
-            v.layoutParams = params
-            v.background = roundBg(
-                if (j == heroPageState) NC.WHITE else Color.parseColor("#333333"),
-                0,
-                2
-            )
-        }
-    }
-
-    fun makeHeroPage(index: Int): LinearLayout {
-        val acc = accounts.getOrNull(index)
-        val rawName = acc?.name ?: "کیف"
-        val shortName = rawName.removePrefix("بانک ").trim().ifEmpty { rawName }
-        val bal = acc?.let { accBal[it.id] } ?: 0L
-        val line1 = if (acc == null) "هنوز حسابی ثبت نشده" else "الان توی $shortName"
-        val big = Money.fmt(bal)
-        val line2 = "تومان داری"
-        val sub = when {
-            acc == null -> "از تب کیف حساب اضافه کن"
-            acc.hint.isNotBlank() -> "کارت ${acc.hint}"
-            accounts.size > 1 -> "حساب ${index + 1} از ${accounts.size}"
-            else -> "حساب اصلی"
-        }
-
-        val box = LinearLayout(act)
-        box.orientation = LinearLayout.VERTICAL
-        box.layoutDirection = View.LAYOUT_DIRECTION_RTL
-        box.gravity = Gravity.RIGHT
-        box.setPadding(dp(act, 10), dp(act, 8), dp(act, 10), dp(act, 6))
-
-        box.addView(txt(line1, 16f, NC.MUTED, 300).apply { gravity = Gravity.RIGHT })
-        box.addView(hero(big, 46f, NC.WHITE).apply {
-            gravity = Gravity.RIGHT
-            setPadding(0, dp(act, 2), 0, dp(act, 2))
-        })
-        box.addView(txt(line2, 16f, NC.WHITE, 300).apply { gravity = Gravity.RIGHT })
-        box.addView(txt(sub, 13f, NC.MUTED, 400).apply {
-            gravity = Gravity.RIGHT
-            setPadding(0, dp(act, 4), 0, 0)
-        })
-        return box
-    }
-
-    fun showHeroPage(newIndex: Int, animate: Boolean) {
-        val target = ((newIndex % heroPagesCount) + heroPagesCount) % heroPagesCount
-        if (animate && target == heroPageState && heroHost.childCount > 0) return
-        heroPageState = target
-        heroHost.removeAllViews()
-        heroHost.addView(
-            makeHeroPage(heroPageState),
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            )
-        )
-        updateDots()
-        if (animate) {
-            heroHost.alpha = 0.35f
-            heroHost.animate().alpha(1f).setDuration(140).start()
-        }
-    }
-
-    for (i in 0 until heroPagesCount) {
-        dotsRow.getChildAt(i)?.setOnClickListener {
-            showHeroPage(i, true)
-        }
-    }
-
-    showHeroPage(heroPageState, false)
-
-    // Swipe detection with parent intercept blocked
-    var downX = 0f
-    var downY = 0f
-    heroHost.setOnTouchListener { _, ev ->
-        when (ev.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                downX = ev.x
-                downY = ev.y
-                heroHost.parent?.requestDisallowInterceptTouchEvent(true)
-                true
-            }
-            MotionEvent.ACTION_MOVE -> true
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                val dx = ev.x - downX
-                val dy = ev.y - downY
-                val threshold = dp(act, 20).toFloat()
-                if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) >= threshold) {
-                    if (dx < 0) {
-                        showHeroPage(heroPageState - 1, true)
-                    } else {
-                        showHeroPage(heroPageState + 1, true)
-                    }
-                }
-                heroHost.parent?.requestDisallowInterceptTouchEvent(false)
-                true
-            }
-            else -> true
-        }
-    }
+    heroWrap.addView(line1, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+    heroWrap.addView(hero(Money.fmt(heroBal), 52f, NC.WHITE).apply {
+        gravity = Gravity.RIGHT
+        setPadding(0, dp(act, 2), 0, dp(act, 2))
+    })
+    heroWrap.addView(txt("تومان داری", 16f, NC.WHITE, 300).apply {
+        gravity = Gravity.RIGHT
+    })
 
     topContent.addView(
-        dotsRow,
-        LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(act, 14)).apply {
-            topMargin = dp(act, 4)
+        heroWrap,
+        LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = dp(act, 10)
         }
     )
+
+    if (animateHeroNext) {
+        animateHeroNext = false
+        heroWrap.alpha = 0f
+        heroWrap.animate().alpha(1f).setDuration(150).start()
+    }
 
     topWrap.addView(
         topContent,
-        FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.WRAP_CONTENT
-        )
+        FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT)
     )
     c.addView(topWrap)
 
-    // Pending SMS card: #101010 background, only 7dp dot red
+    // Pending SMS card
     val pending = txs.firstOrNull { it.status == "pending" }
     if (pending != null) {
-        val accName = accounts.firstOrNull { it.id == pending.accountId }?.name ?: "بانک"
+        val accName = allAccounts.firstOrNull { it.id == pending.accountId }?.name ?: "بانک"
         val smsCard = LinearLayout(this)
         smsCard.orientation = LinearLayout.VERTICAL
         smsCard.layoutDirection = View.LAYOUT_DIRECTION_RTL
@@ -306,11 +336,9 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         val redDot = View(this)
         redDot.background = roundBg(NC.RED, 0, 4)
         smsTop.addView(redDot, LinearLayout.LayoutParams(dp(act, 7), dp(act, 7)))
-        smsTop.addView(
-            txt("پیامک جدید از $accName", 13f, NC.MUTED, 400).apply {
-                setPadding(dp(act, 8), 0, 0, 0)
-            }
-        )
+        smsTop.addView(txt("پیامک جدید از $accName", 13f, NC.MUTED, 400).apply {
+            setPadding(dp(act, 8), 0, 0, 0)
+        })
         smsCard.addView(smsTop)
 
         val amtRow = LinearLayout(this)
@@ -320,24 +348,19 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         amtRow.setPadding(0, dp(act, 10), 0, dp(act, 8))
 
         val sign = if (pending.type == "in") "+" else "-"
-        val pendingAmt = mono("$sign${Money.fmt(pending.amount)}", 26f, NC.WHITE, false).apply {
+        amtRow.addView(mono("$sign${Money.fmt(pending.amount)}", 26f, NC.WHITE, false).apply {
             layoutDirection = View.LAYOUT_DIRECTION_LTR
             textDirection = View.TEXT_DIRECTION_LTR
-        }
-        amtRow.addView(pendingAmt)
-
+        })
         val balText = if (pending.balance != null) "مانده ${Money.fmt(pending.balance)}" else ""
-        amtRow.addView(
-            txt(balText, 12f, NC.MUTED, 400).apply {
-                gravity = Gravity.LEFT
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                    leftMargin = dp(act, 8)
-                }
+        amtRow.addView(txt(balText, 12f, NC.MUTED, 400).apply {
+            gravity = Gravity.LEFT
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                leftMargin = dp(act, 8)
             }
-        )
+        })
         smsCard.addView(amtRow)
 
-        // Chips: selected gray, unselected #1a1a1a, register white
         val chipsRow = LinearLayout(this)
         chipsRow.orientation = LinearLayout.HORIZONTAL
         chipsRow.gravity = Gravity.CENTER_VERTICAL
@@ -345,21 +368,19 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         val cats = listOf("خوراکی", "حمل‌ونقل", "خانه")
         for (cat in cats) {
             val selected = (smsCatState == cat)
-            val chip = txt(cat, 12f, NC.WHITE, 500).apply {
+            val chip = txt(cat, 12f, if (selected) Color.BLACK else NC.WHITE, 500).apply {
                 isSingleLine = true
                 gravity = Gravity.CENTER
-                background = if (selected) roundBg(Color.parseColor("#333333"), 0, 10)
-                else roundBg(Color.parseColor("#1A1A1A"), 0, 10)
+                background = if (selected) roundBg(NC.WHITE, 0, 10) else roundBg(Color.parseColor("#1a1a1a"), 0, 10)
                 setPadding(dp(act, 12), dp(act, 6), dp(act, 12), dp(act, 6))
                 setOnClickListener {
                     smsCatState = cat
                     act.refresh(false)
                 }
             }
-            val lp = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { leftMargin = dp(act, 6) }
+            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                leftMargin = dp(act, 6)
+            }
             chipsRow.addView(chip, lp)
         }
 
@@ -379,220 +400,255 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
                 act.refresh(true)
             }
         }
-        val btnLp = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { rightMargin = dp(act, 12) }
+        val btnLp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            rightMargin = dp(act, 12)
+        }
         chipsRow.addView(regBtn, btnLp)
         smsCard.addView(chipsRow)
 
-        val lpSms = LinearLayout.LayoutParams(
+        c.addView(smsCard, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(act, 14) }
-        c.addView(smsCard, lpSms)
+        ).apply { bottomMargin = dp(act, 14) })
     }
 
-    // Next installment card
+    // Next installment (only when close)
     val insts = ExtraDb.insts(this)
     val nextInst = insts.firstOrNull()
     if (nextInst != null) {
-        val insCard = LinearLayout(this)
-        insCard.orientation = LinearLayout.HORIZONTAL
-        insCard.gravity = Gravity.CENTER_VERTICAL
-        insCard.layoutDirection = View.LAYOUT_DIRECTION_RTL
-        insCard.background = cardBg()
-        insCard.setPadding(dp(act, 16), dp(act, 14), dp(act, 16), dp(act, 14))
-        insCard.setOnClickListener {
-            tab = 2
-            act.refresh(true)
-            act.updateNav(true)
-        }
+        val dueDays = ((nextInst.firstDueTs - Jalali.todayStart()) / 86400000L).toInt()
+        if (dueDays <= 7) {
+            val insCard = LinearLayout(this)
+            insCard.orientation = LinearLayout.HORIZONTAL
+            insCard.gravity = Gravity.CENTER_VERTICAL
+            insCard.layoutDirection = View.LAYOUT_DIRECTION_RTL
+            insCard.background = cardBg()
+            insCard.setPadding(dp(act, 16), dp(act, 14), dp(act, 16), dp(act, 14))
+            insCard.setOnClickListener {
+                tab = 2
+                act.refresh(true)
+                act.updateNav(true)
+            }
 
-        val insInfo = LinearLayout(this)
-        insInfo.orientation = LinearLayout.VERTICAL
-        insInfo.layoutDirection = View.LAYOUT_DIRECTION_RTL
-        insInfo.addView(txt("قسط بعدی", 13f, NC.MUTED, 400).apply { gravity = Gravity.RIGHT })
-        insInfo.addView(
-            txt("${nextInst.provider} · ${Money.fmt(nextInst.instAmount)}", 16f, NC.WHITE, 500).apply {
+            val insInfo = LinearLayout(this)
+            insInfo.orientation = LinearLayout.VERTICAL
+            insInfo.layoutDirection = View.LAYOUT_DIRECTION_RTL
+            insInfo.addView(txt("قسط بعدی", 13f, NC.MUTED, 400).apply { gravity = Gravity.RIGHT })
+            insInfo.addView(txt("${nextInst.provider} · ${Money.fmt(nextInst.instAmount)}", 15f, NC.WHITE, 500).apply {
                 gravity = Gravity.RIGHT
                 setPadding(0, dp(act, 4), 0, 0)
-            }
-        )
-        insCard.addView(insInfo, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            })
+            insCard.addView(insInfo, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
-        val dueDays = ((nextInst.firstDueTs - Jalali.todayStart()) / 86400000L).toInt()
-        val daysCol = LinearLayout(this)
-        daysCol.orientation = LinearLayout.VERTICAL
-        daysCol.gravity = Gravity.LEFT
-        val dueLabel = when {
-            dueDays <= 0 -> "امروز"
-            else -> "$dueDays روز دیگر"
-        }
-        daysCol.addView(
-            txt(dueLabel, 13f, if (dueDays <= 3) NC.RED else NC.WHITE, 500).apply {
+            val daysCol = LinearLayout(this)
+            daysCol.orientation = LinearLayout.VERTICAL
+            daysCol.gravity = Gravity.LEFT
+            val dueLabel = if (dueDays <= 0) "امروز" else "$dueDays روز دیگر"
+            daysCol.addView(txt(dueLabel, 13f, if (dueDays <= 3) NC.RED else NC.MUTED, 500).apply {
                 gravity = Gravity.LEFT
+            })
+            val dots = ProgressDotsView(this).apply {
+                total = nextInst.totalCount
+                active = nextInst.paidCount
+                activeColor = NC.WHITE
             }
-        )
-        val redCount = when {
-            dueDays <= 0 -> 5
-            dueDays >= 5 -> 5
-            else -> dueDays
-        }
-        val dots = ProgressDotsView(this).apply {
-            total = 5
-            active = redCount
-            activeColor = NC.RED
-        }
-        daysCol.addView(dots, LinearLayout.LayoutParams(dp(act, 70), dp(act, 14)).apply {
-            topMargin = dp(act, 10)
-        })
-        insCard.addView(daysCol)
+            daysCol.addView(dots, LinearLayout.LayoutParams(dp(act, 70), dp(act, 14)).apply {
+                topMargin = dp(act, 10)
+            })
+            insCard.addView(daysCol)
 
-        c.addView(insCard, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(act, 18) })
+            c.addView(insCard, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(act, 18) })
+        }
     }
 
-    // Timeline transactions
-    val savedTxs = txs.filter { it.status == "saved" }
-    if (savedTxs.isEmpty()) {
-        c.addView(
-            txt("هنوز تراکنشی ثبت نشده. از تب «کیف» داده نمونه یا پیامک تست بزن.", 13f, NC.MUTED, 400).apply {
-                setPadding(0, dp(act, 16), 0, dp(act, 16))
+    // Timeline with empty days
+    val saved = txs.filter { it.status == "saved" && (selectedAccId == null || it.accountId == selectedAccId) }
+    val todayStart = Jalali.todayStart()
+    val earliestTs = saved.minOfOrNull { it.ts }
+    var startDay = todayStart - 6 * 86400000L
+    if (earliestTs != null) {
+        val d = Jalali.fromMillis(earliestTs)
+        val eStart = Jalali.toMillis(d.jy, d.jm, d.jd)
+        if (eStart < startDay) startDay = eStart
+    }
+    startDay = Math.max(startDay, todayStart - 30 * 86400000L)
+
+    val days = ArrayList<Long>()
+    var dd = todayStart
+    while (dd >= startDay) {
+        days.add(dd)
+        dd -= 86400000L
+    }
+
+    val rows = ArrayList<Pair<Long, Tx?>>()
+    for (day in days) {
+        val dayTxs = saved.filter { it.ts in day until (day + 86400000L) }.sortedByDescending { it.ts }
+        if (dayTxs.isEmpty()) rows.add(day to null)
+        else for (t in dayTxs) rows.add(day to t)
+    }
+
+    fun catOf(t: Tx): String {
+        val parts = t.note.split("·").map { it.trim() }
+        if (parts.size >= 2) {
+            val cat = parts[1]
+            val itemsRaw = if (parts.size >= 3) parts[2] else ""
+            val itemsFmt = if (itemsRaw.isNotBlank()) {
+                val arr = itemsRaw.split("،").map { it.trim() }.filter { it.isNotEmpty() }
+                if (arr.size > 2) "${arr.take(2).joinToString("، ")} و ${arr.size - 2} مورد دیگه"
+                else itemsRaw
+            } else ""
+            return if (itemsFmt.isNotBlank()) "$cat · $itemsFmt" else cat
+        }
+        return when {
+            t.type == "in" -> "درآمد"
+            t.groupId != null -> "انتقال"
+            else -> ""
+        }
+    }
+
+    fun titleOf(t: Tx): String {
+        if (t.groupId != null) return "انتقال"
+        val parts = t.note.split("·").map { it.trim() }
+        if (parts.isNotEmpty() && parts[0].isNotBlank()) return parts[0]
+        return when {
+            t.type == "in" -> "واریز"
+            else -> allAccounts.firstOrNull { it.id == t.accountId }?.name ?: "تراکنش"
+        }
+    }
+
+    var lastDay = -1L
+    for ((idx, pair) in rows.withIndex()) {
+        val (day, tx) = pair
+        if (day != lastDay) {
+            lastDay = day
+            val dayTitle = when (day) {
+                todayStart -> "امروز"
+                todayStart - 86400000L -> "دیروز"
+                else -> {
+                    val d = Jalali.fromMillis(day)
+                    "${Jalali.weekdayFa(day)} ${d.jd} ${Jalali.monthName(d.jm)}"
+                }
             }
-        )
-        val spacerEmpty = View(this)
-        c.addView(spacerEmpty, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(act, 96)))
-        return
-    }
-
-    val grouped = savedTxs.groupBy { t ->
-        val d = Jalali.fromMillis(t.ts)
-        val startOfDay = Jalali.toMillis(d.jy, d.jm, d.jd)
-        val today = Jalali.todayStart()
-        when (startOfDay) {
-            today -> "امروز"
-            today - 86400000L -> "دیروز"
-            else -> "${d.jd} ${Jalali.monthName(d.jm)}"
-        }
-    }
-
-    for ((dayTitle, list) in grouped) {
-        c.addView(
-            txt(dayTitle, 14f, NC.MUTED, 400).apply {
+            c.addView(txt(dayTitle, 13f, NC.MUTED, 400).apply {
                 gravity = Gravity.RIGHT
                 setPadding(0, dp(act, 10), 0, dp(act, 8))
+            })
+        }
+
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.gravity = Gravity.TOP
+        row.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        row.minimumHeight = dp(act, if (tx == null) 36 else 46)
+
+        val rail = TimelineRailView(this).apply {
+            isFirst = (idx == 0)
+            isLast = (idx == rows.size - 1)
+            filled = (tx == null)
+        }
+        row.addView(rail, LinearLayout.LayoutParams(dp(act, 24), LinearLayout.LayoutParams.MATCH_PARENT))
+
+        if (tx == null) {
+            val emptyTv = txt("بدون تراکنش", 13f, NC.MUTED, 400).apply {
+                gravity = Gravity.RIGHT
+                setPadding(dp(act, 6), dp(act, 8), dp(act, 4), dp(act, 8))
             }
-        )
-        val dayBox = LinearLayout(this)
-        dayBox.orientation = LinearLayout.VERTICAL
-        dayBox.layoutDirection = View.LAYOUT_DIRECTION_RTL
-
-        for ((idx, t) in list.withIndex()) {
-            val row = LinearLayout(this)
-            row.orientation = LinearLayout.HORIZONTAL
-            row.gravity = Gravity.TOP
-            row.layoutDirection = View.LAYOUT_DIRECTION_RTL
-
-            val rail = TimelineRailView(this).apply {
-                isFirst = (idx == 0)
-                isLast = (idx == list.size - 1)
-            }
-            row.addView(
-                rail,
-                LinearLayout.LayoutParams(dp(act, 24), LinearLayout.LayoutParams.MATCH_PARENT)
-            )
-
+            row.addView(emptyTv, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        } else {
             val textCol = LinearLayout(this)
             textCol.orientation = LinearLayout.VERTICAL
             textCol.layoutDirection = View.LAYOUT_DIRECTION_RTL
             textCol.setPadding(dp(act, 6), dp(act, 8), dp(act, 4), dp(act, 8))
-
-            val accName = accounts.firstOrNull { it.id == t.accountId }?.name ?: "حساب"
-            val note = t.note.trim()
-            val parts = if (note.isNotBlank()) note.split("·").map { it.trim() } else emptyList()
-
-            val title: String
-            val subtitle: String
-            val timeStr = Jalali.formatTime(t.ts)
-
-            if (parts.size >= 2) {
-                title = parts[0]
-                val cat = parts[1]
-                val itemsRaw = if (parts.size >= 3) parts[2] else ""
-                val itemsFormatted = if (itemsRaw.isNotBlank()) {
-                    val arr = itemsRaw.split("،").map { it.trim() }.filter { it.isNotEmpty() }
-                    if (arr.size > 2) "${arr.take(2).joinToString("، ")} و ${arr.size - 2} مورد دیگه"
-                    else itemsRaw
-                } else ""
-                val subList = ArrayList<String>()
-                subList.add(cat)
-                if (itemsFormatted.isNotBlank()) subList.add(itemsFormatted)
-                subList.add(timeStr)
-                subtitle = subList.joinToString(" · ")
-            } else {
-                if (t.type == "in") {
-                    title = if (note.isNotBlank()) note else "واریز"
-                    subtitle = "درآمد · $timeStr"
-                } else if (t.groupId != null) {
-                    title = "انتقال · $accName"
-                    subtitle = "انتقال · $timeStr"
-                } else {
-                    title = if (note.isNotBlank()) note else accName
-                    subtitle = "$accName · $timeStr"
-                }
-            }
 
             val topLine = LinearLayout(this)
             topLine.orientation = LinearLayout.HORIZONTAL
             topLine.gravity = Gravity.CENTER_VERTICAL
             topLine.layoutDirection = View.LAYOUT_DIRECTION_RTL
 
-            val titleTv = txt(title, 16f, NC.WHITE, 500).apply {
-                gravity = Gravity.RIGHT
-            }
-            topLine.addView(
-                titleTv,
-                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            )
+            val titleTv = txt(titleOf(tx), 15f, NC.WHITE, 500).apply { gravity = Gravity.RIGHT }
+            topLine.addView(titleTv, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
-            val sign = if (t.type == "in") "+" else "-"
-            val amtView = mono("$sign${Money.fmt(t.amount)}", 16f, NC.WHITE, t.type == "in").apply {
+            val sign = if (tx.type == "in") "+" else "-"
+            val amtView = mono("$sign${Money.fmt(tx.amount)}", 15f, NC.WHITE, tx.type == "in").apply {
                 layoutDirection = View.LAYOUT_DIRECTION_LTR
                 textDirection = View.TEXT_DIRECTION_LTR
             }
             topLine.addView(amtView)
 
-            textCol.addView(
-                topLine,
-                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-            )
+            textCol.addView(topLine, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ))
 
-            val subTv = txt(subtitle, 13f, NC.MUTED, 400).apply {
-                gravity = Gravity.RIGHT
+            val cat = catOf(tx)
+            val time = Jalali.formatTime(tx.ts)
+            val accName = allAccounts.firstOrNull { it.id == tx.accountId }?.name ?: "حساب"
+            val sub = if (selectedAccId == null) {
+                listOf(cat, accName, time).filter { it.isNotBlank() }.joinToString(" · ")
+            } else {
+                val bal = tx.balance?.let { Money.fmt(it) } ?: "—"
+                listOf(cat, time, "مانده $bal").filter { it.isNotBlank() }.joinToString(" · ")
             }
-            textCol.addView(
-                subTv,
-                LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { topMargin = dp(act, 4) }
-            )
+            val subTv = txt(sub, 12f, NC.MUTED, 400).apply { gravity = Gravity.RIGHT }
+            textCol.addView(subTv, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(act, 3) })
 
-            row.addView(
-                textCol,
-                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            )
+            row.addView(textCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
-            row.setOnClickListener { act.showTxDialog(t, accName) }
-            dayBox.addView(row)
+            val accForDialog = allAccounts.firstOrNull { it.id == tx.accountId }?.name ?: "حساب"
+            row.setOnClickListener { act.showTxDialog(tx, accForDialog) }
         }
-        c.addView(dayBox)
+        c.addView(row)
     }
 
-    // Bottom spacer so last item doesn't go under navigation
-    val spacer = View(this)
-    c.addView(spacer, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(act, 96)))
+    // Bottom spacer
+    c.addView(View(this), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(act, 140)))
+
+    // Accounts rail (fixed above navigation)
+    val railLabels = ArrayList<String>()
+    railLabels.add("همه")
+    for (a in allAccounts) railLabels.add(a.name)
+    val selIndex = if (selectedAccId == null) 0 else {
+        val i = allAccounts.indexOfFirst { it.id == selectedAccId }
+        if (i >= 0) i + 1 else 0
+    }
+    val initialRail = lastRailIndex.coerceIn(0, (railLabels.size - 1).coerceAtLeast(0))
+    val railView = AccountsRailView(this).apply {
+        labels = railLabels
+        selected = selIndex
+        initialSelected = initialRail
+        onSelect = { idx ->
+            selectedAccId = if (idx == 0) null else allAccounts[idx - 1].id
+            animateHeroNext = true
+            act.refresh(false)
+        }
+    }
+    lastRailIndex = selIndex
+
+    val railWrap = LinearLayout(this)
+    railWrap.orientation = LinearLayout.VERTICAL
+    railWrap.setBackgroundColor(Color.BLACK)
+    railWrap.tag = "acc_rail"
+    val divider = View(this)
+    divider.setBackgroundColor(NC.STROKE)
+    railWrap.addView(divider, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(act, 1)))
+    railWrap.addView(railView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(act, 66)))
+
+    c.post {
+        val scroll = c.parent as? ScrollView ?: return@post
+        val host = scroll.parent as? FrameLayout ?: return@post
+        for (i in host.childCount - 1 downTo 0) {
+            if (host.getChildAt(i).tag == "acc_rail") host.removeViewAt(i)
+        }
+        host.addView(railWrap, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM
+        ))
+    }
 }
