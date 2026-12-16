@@ -1,6 +1,7 @@
 package app.pool.money
 
 import android.animation.ValueAnimator
+import android.app.Dialog
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Canvas
@@ -24,7 +25,7 @@ import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.app.Dialog
+import android.widget.TextView
 
 private fun bottomSheetBg(bg: Int, radiusDp: Int = 22): GradientDrawable {
     val d = android.content.res.Resources.getSystem().displayMetrics.density
@@ -40,9 +41,7 @@ private fun ensureMemoCol(c: Context) {
     try {
         val d = Db.get(c).writableDatabase
         d.execSQL("CREATE TABLE IF NOT EXISTS tx_meta (tx_id INTEGER PRIMARY KEY, category TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '')")
-        try {
-            d.execSQL("ALTER TABLE tx_meta ADD COLUMN memo TEXT NOT NULL DEFAULT ''")
-        } catch (_: Exception) {}
+        try { d.execSQL("ALTER TABLE tx_meta ADD COLUMN memo TEXT NOT NULL DEFAULT ''") } catch (_: Exception) {}
     } catch (_: Exception) {}
 }
 
@@ -56,12 +55,11 @@ private fun getMemo(c: Context, txId: Long): String {
 
 private fun setMemo(c: Context, txId: Long, memo: String) {
     ensureMemoCol(c)
-    val d = Db.get(c).writableDatabase
     val cv = ContentValues().apply {
         put("tx_id", txId)
         put("memo", memo)
     }
-    d.insertWithOnConflict("tx_meta", null, cv, android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE)
+    Db.get(c).writableDatabase.insertWithOnConflict("tx_meta", null, cv, android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE)
 }
 
 private fun catIconKind(cat: String): String {
@@ -142,9 +140,7 @@ private class SwipeSheetLayout(c: Context) : LinearLayout(c) {
                 val dy = ev.rawY - downY
                 val dx = ev.rawX - downX
                 val atTop = (scrollRef?.scrollY ?: 0) <= 0
-                if (!dragging && dy > touchSlop && dy > Math.abs(dx) && atTop) {
-                    dragging = true
-                }
+                if (!dragging && dy > touchSlop && dy > Math.abs(dx) && atTop) dragging = true
                 if (dragging) {
                     dragDy = dy.coerceAtLeast(0f)
                     translationY = dragDy
@@ -198,14 +194,14 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
     body.orientation = LinearLayout.VERTICAL
     body.layoutDirection = View.LAYOUT_DIRECTION_RTL
 
-    val note = t.note.trim()
-    val parts = splitParts(note)
+    var currentNote = t.note.trim()
+    var currentParts = splitParts(currentNote)
     val accObj = Repo.accounts(this).firstOrNull { it.id == t.accountId }
     val accNameFull = accObj?.name ?: accName
 
     val title = when {
         t.groupId != null -> "انتقال بین حساب‌ها"
-        parts.isNotEmpty() && parts[0].isNotBlank() -> parts[0]
+        currentParts.isNotEmpty() && currentParts[0].isNotBlank() -> currentParts[0]
         t.type == "in" -> "واریز"
         else -> accNameFull
     }
@@ -216,7 +212,6 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
         else -> "برداشت"
     }
 
-    // Header
     val headerRow = LinearLayout(this)
     headerRow.orientation = LinearLayout.HORIZONTAL
     headerRow.gravity = Gravity.CENTER_VERTICAL
@@ -231,7 +226,6 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
         LinearLayout.LayoutParams.WRAP_CONTENT
     ).apply { topMargin = dp(act, 6) })
 
-    // Amount
     val amtRow = LinearLayout(this)
     amtRow.orientation = LinearLayout.HORIZONTAL
     amtRow.gravity = Gravity.CENTER_VERTICAL
@@ -247,45 +241,60 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
     })
     body.addView(amtRow)
 
-    // Date + Time in same Persian font and aligned together
     val jd = Jalali.fromMillis(t.ts)
     val dtText = "${Jalali.weekdayFa(t.ts)} ${jd.jd} ${Jalali.monthName(jd.jm)} ${jd.jy} · ${Jalali.formatTime(t.ts)}"
     val dtRow = LinearLayout(this)
     dtRow.orientation = LinearLayout.HORIZONTAL
     dtRow.gravity = Gravity.CENTER_VERTICAL
     dtRow.layoutDirection = View.LAYOUT_DIRECTION_RTL
-    dtRow.addView(txt(dtText, 13f, NC.MUTED, 400).apply {
-        gravity = Gravity.RIGHT
-    })
+    dtRow.addView(txt(dtText, 13f, NC.MUTED, 400).apply { gravity = Gravity.RIGHT })
     body.addView(dtRow, LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT,
         LinearLayout.LayoutParams.WRAP_CONTENT
     ).apply { bottomMargin = dp(act, 14) })
 
-    // Quick category chips
+    var catValueTv: TextView? = null
+    var catIconView: IconView? = null
+
     if (t.groupId == null) {
         val chipsRow = LinearLayout(this)
         chipsRow.orientation = LinearLayout.HORIZONTAL
         chipsRow.gravity = Gravity.CENTER_VERTICAL
         chipsRow.layoutDirection = View.LAYOUT_DIRECTION_RTL
         val quickCats = listOf("خوراکی", "حمل‌ونقل", "خانه")
-        val currentCat = parts.getOrNull(1) ?: if (t.type == "in") "درآمد" else ""
+        val currentCat = currentParts.getOrNull(1) ?: if (t.type == "in") "درآمد" else ""
+        val chipMap = LinkedHashMap<String, TextView>()
+
+        fun styleChip(v: TextView, selected: Boolean) {
+            v.setTextColor(if (selected) Color.BLACK else NC.WHITE)
+            v.background = if (selected) roundBg(NC.WHITE, 0, 10)
+            else roundBg(Color.parseColor("#1A1A1A"), 0, 10)
+        }
+
         for (cat in quickCats) {
-            val selected = currentCat == cat
-            val chip = txt(cat, 12f, if (selected) Color.BLACK else NC.WHITE, 500).apply {
+            val chip = txt(cat, 12f, NC.WHITE, 500).apply {
                 isSingleLine = true
                 gravity = Gravity.CENTER
-                background = if (selected) roundBg(NC.WHITE, 0, 10) else roundBg(Color.parseColor("#1A1A1A"), 0, 10)
                 setPadding(dp(act, 12), dp(act, 6), dp(act, 12), dp(act, 6))
+                styleChip(this, currentCat == cat)
                 setOnClickListener {
-                    val newNote = replaceCategory(t.note, title, cat)
+                    val newNote = replaceCategory(currentNote, title, cat)
                     val cv = ContentValues().apply { put("note", newNote) }
                     Db.get(act).writableDatabase.update("tx", cv, "id=?", arrayOf(t.id.toString()))
-                    dlg.dismiss()
-                    act.showTxDetailsSheet(t.copy(note = newNote), accName)
+                    currentNote = newNote
+                    currentParts = splitParts(newNote)
+                    for ((cName, v) in chipMap) {
+                        styleChip(v, cName == cat)
+                        v.alpha = 0.78f
+                        v.animate().alpha(1f).setDuration(120).start()
+                    }
+                    catValueTv?.text = cat
+                    catIconView?.kind = catIconKind(cat)
+                    catIconView?.invalidate()
                     act.refresh(false)
                 }
             }
+            chipMap[cat] = chip
             chipsRow.addView(chip, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -297,7 +306,6 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
         ).apply { bottomMargin = dp(act, 14) })
     }
 
-    // Info card
     val infoCard = LinearLayout(this)
     infoCard.orientation = LinearLayout.VERTICAL
     infoCard.layoutDirection = View.LAYOUT_DIRECTION_RTL
@@ -310,7 +318,12 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
         infoCard.addView(v, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(act, 1)))
     }
 
-    fun valueRow(label: String, valueText: String, monoValue: Boolean = false, iconKind: String? = null, chip: Boolean = false): LinearLayout {
+    fun valueRow(
+        label: String,
+        valueText: String,
+        monoValue: Boolean = false,
+        chip: Boolean = false
+    ): LinearLayout {
         val r = LinearLayout(act)
         r.orientation = LinearLayout.HORIZONTAL
         r.gravity = Gravity.CENTER_VERTICAL
@@ -318,7 +331,6 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
         r.setPadding(0, dp(act, 9), 0, dp(act, 9))
         r.addView(txt(label, 13f, NC.MUTED, 400))
         r.addView(View(act), LinearLayout.LayoutParams(0, dp(act, 1), 1f))
-
         if (chip) {
             val chipWrap = LinearLayout(act)
             chipWrap.orientation = LinearLayout.HORIZONTAL
@@ -336,26 +348,16 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
             valueWrap.orientation = LinearLayout.HORIZONTAL
             valueWrap.gravity = Gravity.CENTER_VERTICAL
             valueWrap.layoutDirection = View.LAYOUT_DIRECTION_LTR
-            val tv = if (monoValue) mono(valueText, 13f, NC.WHITE, false) else txt(valueText, 13f, NC.WHITE, 500)
+            val tv = if (monoValue) mono(valueText, 13f, NC.WHITE, false)
+            else txt(valueText, 13f, NC.WHITE, 500)
             valueWrap.addView(tv)
-            if (iconKind != null) {
-                val ic = IconView(act).apply {
-                    kind = iconKind
-                    color = NC.WHITE
-                }
-                valueWrap.addView(ic, LinearLayout.LayoutParams(dp(act, 15), dp(act, 15)).apply {
-                    leftMargin = dp(act, 6)
-                })
-            }
             r.addView(valueWrap)
         }
         return r
     }
 
-    // Account row with chip + card icon
     infoCard.addView(valueRow("حساب", accNameFull, chip = true))
 
-    // Transfer info
     if (t.groupId != null) {
         addDivider()
         val peer = Repo.txs(act, 500).firstOrNull { it.groupId == t.groupId && it.id != t.id }
@@ -367,24 +369,45 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
         infoCard.addView(valueRow("انتقال", "از $fromName به $toName"))
     }
 
-    // Balance after
     addDivider()
     val balVal = t.balance?.let { "${Money.fmt(it)} تومان" } ?: "نامشخص"
     infoCard.addView(valueRow("موجودی بعد از تراکنش", balVal, monoValue = t.balance != null))
 
-    // Fee
     if (t.fee > 0) {
         addDivider()
         infoCard.addView(valueRow("کارمزد", "${Money.fmt(t.fee)} تومان", monoValue = true))
     }
 
-    // Category + icon aligned exactly under previous values
     if (t.groupId == null) {
         addDivider()
-        val catName = parts.getOrNull(1) ?: if (t.type == "in") "درآمد" else "سایر"
-        infoCard.addView(valueRow("دسته‌بندی", catName, iconKind = catIconKind(catName)))
+        val initialCat = currentParts.getOrNull(1) ?: if (t.type == "in") "درآمد" else "سایر"
+        val catRow = LinearLayout(this)
+        catRow.orientation = LinearLayout.HORIZONTAL
+        catRow.gravity = Gravity.CENTER_VERTICAL
+        catRow.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        catRow.setPadding(0, dp(act, 9), 0, dp(act, 9))
+        catRow.addView(txt("دسته‌بندی", 13f, NC.MUTED, 400))
+        catRow.addView(View(act), LinearLayout.LayoutParams(0, dp(act, 1), 1f))
 
-        val itemsRaw = parts.getOrNull(2) ?: ""
+        val valueWrap = LinearLayout(this)
+        valueWrap.orientation = LinearLayout.HORIZONTAL
+        valueWrap.gravity = Gravity.CENTER_VERTICAL
+        valueWrap.layoutDirection = View.LAYOUT_DIRECTION_LTR
+        val tv = txt(initialCat, 13f, NC.WHITE, 500)
+        val ic = IconView(this).apply {
+            kind = catIconKind(initialCat)
+            color = NC.WHITE
+        }
+        valueWrap.addView(tv)
+        valueWrap.addView(ic, LinearLayout.LayoutParams(dp(act, 15), dp(act, 15)).apply {
+            leftMargin = dp(act, 6)
+        })
+        catValueTv = tv
+        catIconView = ic
+        catRow.addView(valueWrap)
+        infoCard.addView(catRow)
+
+        val itemsRaw = currentParts.getOrNull(2) ?: ""
         if (itemsRaw.isNotBlank()) {
             addDivider()
             val subCol = LinearLayout(this)
@@ -392,6 +415,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
             subCol.layoutDirection = View.LAYOUT_DIRECTION_RTL
             subCol.setPadding(0, dp(act, 9), 0, dp(act, 9))
             subCol.addView(txt("جزئیات خرید", 13f, NC.MUTED, 400))
+
             val hs = HorizontalScrollView(this)
             hs.isHorizontalScrollBarEnabled = false
             hs.layoutDirection = View.LAYOUT_DIRECTION_RTL
@@ -399,7 +423,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
             chips.orientation = LinearLayout.HORIZONTAL
             chips.layoutDirection = View.LAYOUT_DIRECTION_RTL
             chips.setPadding(0, dp(act, 8), 0, 0)
-            val arr = itemsRaw.split("،", ",").map { it.trim() }.filter { it.isNotEmpty() }
+            val arr = itemsRaw.split(Regex("[،,]|\\s+و\\s+")).map { it.trim() }.filter { it.isNotEmpty() }
             for (item in arr) {
                 val c = txt(item, 12f, NC.WHITE, 400).apply {
                     isSingleLine = true
@@ -425,22 +449,22 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
         LinearLayout.LayoutParams.WRAP_CONTENT
     ).apply { bottomMargin = dp(act, 14) })
 
-    // Inline Description / Memo (top-aligned)
-    val memo = getMemo(act, t.id)
+    // Inline Description / Memo with confirm button
+    var savedMemo = getMemo(act, t.id)
     body.addView(txt("توضیحات", 12f, NC.MUTED, 400).apply {
         setPadding(0, 0, 0, dp(act, 6))
     })
 
     val memoBox = LinearLayout(this)
     memoBox.orientation = LinearLayout.HORIZONTAL
-    memoBox.gravity = Gravity.TOP or Gravity.RIGHT
+    memoBox.gravity = Gravity.TOP
     memoBox.layoutDirection = View.LAYOUT_DIRECTION_RTL
     memoBox.background = roundBg(Color.parseColor("#141414"), 0, 12)
     memoBox.setPadding(dp(act, 12), dp(act, 6), dp(act, 12), dp(act, 6))
 
     val memoEdit = EditText(this)
     memoEdit.background = null
-    memoEdit.setText(memo)
+    memoEdit.setText(savedMemo)
     memoEdit.setTextColor(NC.WHITE)
     memoEdit.setHintTextColor(NC.MUTED)
     memoEdit.hint = "افزودن توضیحات..."
@@ -453,14 +477,25 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
     memoEdit.setPadding(0, dp(act, 8), 0, dp(act, 4))
     memoEdit.layoutParams = LinearLayout.LayoutParams(0, dp(act, 36), 1f)
 
+    val confirmMemoBtn = txt("تایید", 12f, Color.BLACK, 500).apply {
+        isSingleLine = true
+        gravity = Gravity.CENTER
+        background = roundBg(NC.WHITE, 0, 10)
+        setPadding(dp(act, 12), dp(act, 6), dp(act, 12), dp(act, 6))
+        visibility = View.GONE
+        alpha = 0f
+    }
+
     val editHint = txt("ویرایش", 12f, NC.WHITE, 500).apply {
         isSingleLine = true
-        setPadding(dp(act, 8), dp(act, 8), 0, 0)
-        visibility = if (memo.isNotBlank()) View.VISIBLE else View.GONE
+        setPadding(dp(act, 8), dp(act, 8), 0, dp(act, 8))
+        visibility = if (savedMemo.isNotBlank()) View.VISIBLE else View.GONE
     }
 
     memoBox.addView(memoEdit)
+    memoBox.addView(confirmMemoBtn)
     memoBox.addView(editHint)
+
     body.addView(memoBox, LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT,
         LinearLayout.LayoutParams.WRAP_CONTENT
@@ -475,28 +510,83 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
         ValueAnimator.ofInt(from, to).apply {
             duration = 180
             addUpdateListener { anim ->
-                val h = anim.animatedValue as Int
                 val lp = memoEdit.layoutParams
-                lp.height = h
+                lp.height = anim.animatedValue as Int
                 memoEdit.layoutParams = lp
             }
             start()
         }
     }
 
+    var memoDirty = false
+
+    fun showConfirm(show: Boolean) {
+        if (show) {
+            editHint.visibility = View.GONE
+            if (confirmMemoBtn.visibility != View.VISIBLE) {
+                confirmMemoBtn.visibility = View.VISIBLE
+                confirmMemoBtn.alpha = 0f
+            }
+            if (confirmMemoBtn.alpha < 1f) {
+                confirmMemoBtn.animate().alpha(1f).setDuration(150).start()
+            }
+        } else {
+            if (confirmMemoBtn.visibility == View.VISIBLE) {
+                confirmMemoBtn.animate().alpha(0f).setDuration(120).withEndAction {
+                    confirmMemoBtn.visibility = View.GONE
+                    if (savedMemo.isNotBlank()) editHint.visibility = View.VISIBLE
+                }.start()
+            } else {
+                editHint.visibility = if (savedMemo.isNotBlank()) View.VISIBLE else View.GONE
+            }
+        }
+    }
+
+    fun hideKeyboard() {
+        val imm = act.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        imm.hideSoftInputFromWindow(memoEdit.windowToken, 0)
+    }
+
+    confirmMemoBtn.setOnClickListener {
+        val text = memoEdit.text.toString().trim()
+        setMemo(act, t.id, text)
+        savedMemo = text
+        memoDirty = false
+        memoEdit.clearFocus()
+        hideKeyboard()
+        expandMemo(false)
+        showConfirm(false)
+        editHint.visibility = if (text.isNotBlank()) View.VISIBLE else View.GONE
+        act.refresh(false)
+    }
+
     memoEdit.setOnFocusChangeListener { _, hasFocus ->
         if (hasFocus) {
             expandMemo(true)
             editHint.visibility = View.GONE
+            val currentText = memoEdit.text.toString().trim()
+            showConfirm(memoDirty && currentText.isNotBlank())
         } else {
             expandMemo(false)
-            setMemo(act, t.id, memoEdit.text.toString().trim())
-            editHint.visibility = if (memoEdit.text.toString().isNotBlank()) View.VISIBLE else View.GONE
+            val currentText = memoEdit.text.toString().trim()
+            if (memoDirty && currentText.isNotBlank()) {
+                showConfirm(true)
+            } else {
+                showConfirm(false)
+                editHint.visibility = if (savedMemo.isNotBlank()) View.VISIBLE else View.GONE
+            }
         }
     }
 
     memoEdit.setOnClickListener {
         memoEdit.requestFocus()
+        val imm = act.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        imm.showSoftInput(memoEdit, InputMethodManager.SHOW_IMPLICIT)
+    }
+
+    memoBox.setOnClickListener {
+        memoEdit.requestFocus()
+        memoEdit.setSelection(memoEdit.text.length)
         val imm = act.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
         imm.showSoftInput(memoEdit, InputMethodManager.SHOW_IMPLICIT)
     }
@@ -512,8 +602,13 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
         override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
         override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
         override fun afterTextChanged(s: Editable?) {
-            if (!memoEdit.hasFocus()) {
-                editHint.visibility = if ((s?.toString() ?: "").isNotBlank()) View.VISIBLE else View.GONE
+            val current = s?.toString()?.trim() ?: ""
+            memoDirty = current != savedMemo
+            if (current.isNotBlank() && (memoEdit.hasFocus() || memoDirty)) {
+                showConfirm(true)
+            } else {
+                if (current.isBlank()) editHint.visibility = View.GONE
+                showConfirm(false)
             }
         }
     })
@@ -524,7 +619,6 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
         LinearLayout.LayoutParams.WRAP_CONTENT
     ))
 
-    // Pending status
     if (t.status == "pending") {
         val pendingRow = LinearLayout(this)
         pendingRow.orientation = LinearLayout.HORIZONTAL
@@ -532,7 +626,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
         pendingRow.layoutDirection = View.LAYOUT_DIRECTION_RTL
         pendingRow.setPadding(0, dp(act, 2), 0, dp(act, 10))
         val dot = View(act)
-        dot.background = roundBg(NC.RED, 0, 3)
+        dot.background = roundBg(NC.RED, 0, 1)
         pendingRow.addView(dot, LinearLayout.LayoutParams(dp(act, 6), dp(act, 6)))
         pendingRow.addView(txt("ثبت‌نشده", 12f, NC.MUTED, 400).apply {
             setPadding(dp(act, 6), 0, 0, 0)
@@ -556,7 +650,6 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
         ))
     }
 
-    // Edit + Delete row
     val actionsRow = LinearLayout(this)
     actionsRow.orientation = LinearLayout.HORIZONTAL
     actionsRow.gravity = Gravity.CENTER_VERTICAL
@@ -570,7 +663,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
         setOnClickListener {
             act.showNothingInput(
                 "ویرایش اطلاعات تراکنش",
-                initial = t.note,
+                initial = currentNote,
                 hint = "عنوان · دسته · زیرمجموعه‌ها"
             ) { newNote ->
                 val cv = ContentValues().apply { put("note", newNote) }
@@ -612,7 +705,6 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
         LinearLayout.LayoutParams.WRAP_CONTENT
     ).apply { bottomMargin = dp(act, 10) })
 
-    // Close button
     val closeBtn = txt("بستن", 14f, Color.BLACK, 500).apply {
         isSingleLine = true
         gravity = Gravity.CENTER
@@ -626,7 +718,6 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
     ))
 
     dlg.setOnDismissListener {
-        setMemo(act, t.id, memoEdit.text.toString().trim())
         act.refresh(false)
     }
 
