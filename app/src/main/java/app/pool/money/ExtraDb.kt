@@ -164,9 +164,9 @@ object ExtraDb {
                 balance = null,
                 fee = fee,
                 groupId = groupId,
-                status = "saved",
+                status = "pending",
                 raw = "انتقال بین حساب‌ها",
-                note = "انتقال به ${a2.name}"
+                note = ""
             )
         )
         Repo.insertTx(
@@ -180,9 +180,9 @@ object ExtraDb {
                 balance = null,
                 fee = 0L,
                 groupId = groupId,
-                status = "saved",
+                status = "pending",
                 raw = "انتقال بین حساب‌ها",
-                note = "انتقال از ${a1.name}"
+                note = ""
             )
         )
         return groupId
@@ -231,8 +231,6 @@ object ExtraDb {
                     )
                 )
             }
-            // Demo transfer between accounts (yesterday)
-            addDemoTransfer(c, base - day + 11 * 3600000L)
         }
 
         if (insts(c).isEmpty()) {
