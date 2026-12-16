@@ -74,10 +74,7 @@ private object Fonts {
     fun vazir(c: Context): Typeface? {
         if (!triedVazir) {
             triedVazir = true
-            vazir = find(
-                c,
-                arrayOf("vazirmatn_regular", "vazirmatn", "vazirmatn_light", "vazirmatn_medium")
-            )
+            vazir = find(c, arrayOf("vazirmatn_regular", "vazirmatn", "vazirmatn_light", "vazirmatn_medium"))
         }
         return vazir
     }
@@ -85,10 +82,7 @@ private object Fonts {
     fun mono(c: Context): Typeface? {
         if (!triedMono) {
             triedMono = true
-            mono = find(
-                c,
-                arrayOf("space_mono_regular", "space_mono", "spacemono_regular", "spacemono")
-            )
+            mono = find(c, arrayOf("space_mono_regular", "space_mono", "spacemono_regular", "spacemono"))
         }
         return mono
     }
@@ -96,10 +90,7 @@ private object Fonts {
     fun hero(c: Context): Typeface? {
         if (!triedHero) {
             triedHero = true
-            hero = find(
-                c,
-                arrayOf("space_grotesk_light", "space_grotesk_regular", "space_grotesk", "spacegrotesk")
-            )
+            hero = find(c, arrayOf("space_grotesk_light", "space_grotesk_regular", "space_grotesk", "spacegrotesk"))
         }
         return hero
     }
@@ -481,4 +472,6 @@ class IconView(c: Context) : View(c) {
                 canvas.drawArc(outer, 200f, 140f, false, p)
                 val mid = RectF(cx - s * 0.5f, cy - s * 0.5f, cx + s * 0.5f, cy + s * 0.5f)
                 canvas.drawArc(mid, 210f, 120f, false, p)
-                val inner = RectF(cx - s * 0.25f, cy - s * 0.25f, cx + s * 0.
+                val inner = RectF(cx - s * 0.25f, cy - s * 0.25f, cx + s * 0.25f, cy + s * 0.25f)
+                canvas.drawArc(inner, 220f, 100f, false, p)
+                canvas.drawLine(cx, cy - s * 0.1f, cx, cy
