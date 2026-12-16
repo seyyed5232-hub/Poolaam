@@ -405,27 +405,7 @@ class MainActivity : Activity() {
     }
 
     internal fun showTxDialog(t: Tx, accName: String) {
-        val kind = when {
-            t.groupId != null && t.type == "out" -> "انتقال (خروجی)"
-            t.groupId != null -> "انتقال (ورودی)"
-            t.type == "in" -> "واریز"
-            else -> "برداشت"
-        }
-        val sb = StringBuilder()
-        sb.append("حساب: ").append(accName).append('\n')
-        sb.append("نوع: ").append(kind).append('\n')
-        sb.append("مبلغ: ").append(Money.fmt(t.amount)).append(" تومان\n")
-        sb.append("زمان: ").append(Jalali.formatDateTime(t.ts)).append('\n')
-        sb.append("موجودی بعد: ")
-            .append(t.balance?.let { Money.fmt(it) + " تومان" } ?: "نامشخص")
-            .append('\n')
-        if (t.fee > 0) sb.append("کارمزد: ").append(Money.fmt(t.fee)).append(" تومان\n")
-        sb.append("\n").append(t.raw)
-        AlertDialog.Builder(this)
-            .setTitle("جزئیات تراکنش")
-            .setMessage(sb.toString())
-            .setPositiveButton("باشه", null)
-            .show()
+        showTxDetailsSheet(t, accName)
     }
 
     internal fun shortMoney(n: Long): String {
