@@ -39,9 +39,9 @@ private class TimelineRailView(c: android.content.Context) : View(c) {
 }
 
 private class ProgressDotsView(c: android.content.Context) : View(c) {
-    var total = 6
+    var total = 5
     var active = 0
-    var activeColor: Int = NC.WHITE
+    var activeColor: Int = NC.RED
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
@@ -135,20 +135,11 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             .sumOf { if (it.type == "in") it.amount else -it.amount }
         accBal[a.id] = bal
     }
-    val totalBal = accBal.values.sum()
 
-    val todayLo = Jalali.todayStart()
-    val todayHi = todayLo + 86400000L - 1
-    val (_, todayExp) = Repo.totals(this, todayLo, todayHi, null)
-    val monthLo = Jalali.toMillis(jd.jy, jd.jm, 1)
-    val monthHi = Jalali.toMillis(jd.jy, jd.jm, dim, 23, 59) + 59999
-    val (_, monthExp) = Repo.totals(this, monthLo, monthHi, null)
-    val bLimit = ExtraDb.budget(this, jd.jy * 100 + jd.jm)
-    val pct = if (bLimit > 0) ((monthExp * 100) / bLimit).toInt() else 0
-    val daysLeft = (dim - jd.jd).coerceAtLeast(0)
-    val avgDaily = monthExp / jd.jd.coerceAtLeast(1)
+    val heroPagesCount = if (accounts.isEmpty()) 1 else accounts.size
+    if (heroPageState < 0 || heroPageState >= heroPagesCount) heroPageState = 0
 
-    // Hero swipeable container (touch swipe + smooth page swap, no scroll-snap bugs)
+    // Hero swipeable container
     val heroHost = FrameLayout(this)
     val heroLp = LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT,
@@ -156,31 +147,60 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     ).apply { topMargin = dp(act, 12) }
     topContent.addView(heroHost, heroLp)
 
-    fun makeHeroPage(index: Int): LinearLayout {
-        val line1: String
-        val big: String
-        val line2: String
-        val sub: String
-        when (index) {
-            0 -> {
-                line1 = "الان توی کیفت"
-                big = Money.fmt(totalBal)
-                line2 = "تومان داری"
-                sub = "${accounts.size} حساب"
-            }
-            1 -> {
-                line1 = "امروز تا حالا"
-                big = Money.fmt(todayExp)
-                line2 = "تومان خرج کردی"
-                sub = "معمولا روزی ${Money.fmt(avgDaily)} خرج می‌کنی"
-            }
-            else -> {
-                line1 = "این ماه"
-                big = Money.fmt(monthExp)
-                line2 = "تومان خرج کردی"
-                sub = "$pct% از بودجه · $daysLeft روز مونده"
-            }
+    // Dots row (dynamic count = heroPagesCount)
+    val dotsRow = LinearLayout(this)
+    dotsRow.orientation = LinearLayout.HORIZONTAL
+    dotsRow.gravity = Gravity.CENTER
+
+    for (i in 0 until heroPagesCount) {
+        val d = View(this)
+        val lp = LinearLayout.LayoutParams(
+            dp(act, if (i == heroPageState) 18 else 4),
+            dp(act, 4)
+        ).apply {
+            leftMargin = dp(act, 3)
+            rightMargin = dp(act, 3)
         }
+        d.background = roundBg(
+            if (i == heroPageState) NC.WHITE else Color.parseColor("#333333"),
+            0,
+            2
+        )
+        d.setOnClickListener {
+            showHeroPage(i, true)
+        }
+        dotsRow.addView(d, lp)
+    }
+
+    fun updateDots() {
+        for (j in 0 until heroPagesCount) {
+            val v = dotsRow.getChildAt(j) ?: continue
+            val params = v.layoutParams as LinearLayout.LayoutParams
+            params.width = dp(act, if (j == heroPageState) 18 else 4)
+            v.layoutParams = params
+            v.background = roundBg(
+                if (j == heroPageState) NC.WHITE else Color.parseColor("#333333"),
+                0,
+                2
+            )
+        }
+    }
+
+    fun makeHeroPage(index: Int): LinearLayout {
+        val acc = accounts.getOrNull(index)
+        val rawName = acc?.name ?: "کیف"
+        val shortName = rawName.removePrefix("بانک ").trim().ifEmpty { rawName }
+        val bal = acc?.let { accBal[it.id] } ?: 0L
+        val line1 = if (acc == null) "هنوز حسابی ثبت نشده" else "الان توی $shortName"
+        val big = Money.fmt(bal)
+        val line2 = "تومان داری"
+        val sub = when {
+            acc == null -> "از تب کیف حساب اضافه کن"
+            acc.hint.isNotBlank() -> "کارت ${acc.hint}"
+            accounts.size > 1 -> "حساب ${index + 1} از ${accounts.size}"
+            else -> "حساب اصلی"
+        }
+
         val box = LinearLayout(act)
         box.orientation = LinearLayout.VERTICAL
         box.layoutDirection = View.LAYOUT_DIRECTION_RTL
@@ -200,26 +220,8 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         return box
     }
 
-    val dotsRow = LinearLayout(this)
-    dotsRow.orientation = LinearLayout.HORIZONTAL
-    dotsRow.gravity = Gravity.CENTER
-
-    fun updateDots() {
-        for (j in 0..2) {
-            val v = dotsRow.getChildAt(j) ?: continue
-            val params = v.layoutParams as LinearLayout.LayoutParams
-            params.width = dp(act, if (j == heroPageState) 18 else 4)
-            v.layoutParams = params
-            v.background = roundBg(
-                if (j == heroPageState) NC.WHITE else Color.parseColor("#333333"),
-                0,
-                2
-            )
-        }
-    }
-
     fun showHeroPage(newIndex: Int, animate: Boolean) {
-        val target = ((newIndex % 3) + 3) % 3
+        val target = ((newIndex % heroPagesCount) + heroPagesCount) % heroPagesCount
         if (animate && target == heroPageState && heroHost.childCount > 0) return
         heroPageState = target
         heroHost.removeAllViews()
@@ -239,7 +241,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
 
     showHeroPage(heroPageState, false)
 
-    // Swipe detection on heroHost
+    // Swipe detection (fixed direction: dragging left -> next index, dragging right -> prev)
     var downX = 0f
     heroHost.setOnTouchListener { _, ev ->
         when (ev.action) {
@@ -251,34 +253,14 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
                 val dx = ev.x - downX
                 val threshold = dp(act, 28).toFloat()
                 if (dx < -threshold) {
-                    showHeroPage(heroPageState + 1, true)
-                } else if (dx > threshold) {
                     showHeroPage(heroPageState - 1, true)
+                } else if (dx > threshold) {
+                    showHeroPage(heroPageState + 1, true)
                 }
                 true
             }
             else -> true
         }
-    }
-
-    for (i in 0..2) {
-        val d = View(this)
-        val lp = LinearLayout.LayoutParams(
-            dp(act, if (i == heroPageState) 18 else 4),
-            dp(act, 4)
-        ).apply {
-            leftMargin = dp(act, 3)
-            rightMargin = dp(act, 3)
-        }
-        d.background = roundBg(
-            if (i == heroPageState) NC.WHITE else Color.parseColor("#333333"),
-            0,
-            2
-        )
-        d.setOnClickListener {
-            if (heroPageState != i) showHeroPage(i, true)
-        }
-        dotsRow.addView(d, lp)
     }
 
     topContent.addView(
@@ -297,7 +279,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     )
     c.addView(topWrap)
 
-    // Pending SMS card (RED while pending, dark/white after)
+    // Pending SMS card
     val pending = txs.firstOrNull { it.status == "pending" }
     if (pending != null) {
         val accName = accounts.firstOrNull { it.id == pending.accountId }?.name ?: "بانک"
@@ -340,7 +322,6 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         )
         smsCard.addView(amtRow)
 
-        // Chips row: selected chip DARK, unselected translucent, register button WHITE
         val chipsRow = LinearLayout(this)
         chipsRow.orientation = LinearLayout.HORIZONTAL
         chipsRow.gravity = Gravity.CENTER_VERTICAL
@@ -401,7 +382,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         c.addView(smsCard, lpSms)
     }
 
-    // Next installment card (dots reflect days remaining, not paid count)
+    // Next installment card: always 5 dots, red proportional to remaining days
     val insts = ExtraDb.insts(this)
     val nextInst = insts.firstOrNull()
     if (nextInst != null) {
@@ -442,10 +423,15 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
                 gravity = Gravity.LEFT
             }
         )
+        val redCount = when {
+            dueDays <= 0 -> 5
+            dueDays >= 5 -> 5
+            else -> dueDays
+        }
         val dots = ProgressDotsView(this).apply {
-            total = 6
-            active = dueDays.coerceIn(0, 6)
-            activeColor = if (dueDays <= 3) NC.RED else NC.WHITE
+            total = 5
+            active = redCount
+            activeColor = NC.RED
         }
         daysCol.addView(dots, LinearLayout.LayoutParams(dp(act, 70), dp(act, 14)).apply {
             topMargin = dp(act, 10)
@@ -458,7 +444,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         ).apply { bottomMargin = dp(act, 18) })
     }
 
-    // Timeline transactions (Exact layout per image)
+    // Timeline transactions
     val savedTxs = txs.filter { it.status == "saved" }
     if (savedTxs.isEmpty()) {
         c.addView(
@@ -497,7 +483,6 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             row.gravity = Gravity.TOP
             row.layoutDirection = View.LAYOUT_DIRECTION_RTL
 
-            // 1. Rail on RIGHT (aligned with title line)
             val rail = TimelineRailView(this).apply {
                 isFirst = (idx == 0)
                 isLast = (idx == list.size - 1)
@@ -508,7 +493,6 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
                 LinearLayout.LayoutParams(dp(act, 24), LinearLayout.LayoutParams.MATCH_PARENT)
             )
 
-            // 2. Text column to the LEFT of rail
             val textCol = LinearLayout(this)
             textCol.orientation = LinearLayout.VERTICAL
             textCol.layoutDirection = View.LAYOUT_DIRECTION_RTL
@@ -549,7 +533,6 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
                 }
             }
 
-            // Top line: Title (weight 1, right) + Amount (left)
             val topLine = LinearLayout(this)
             topLine.orientation = LinearLayout.HORIZONTAL
             topLine.gravity = Gravity.CENTER_VERTICAL
@@ -572,7 +555,6 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
                 LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
             )
 
-            // Bottom line: Subtitle (muted, right aligned, no balance)
             val subTv = txt(subtitle, 13f, NC.MUTED, 400).apply {
                 gravity = Gravity.RIGHT
             }
