@@ -40,10 +40,10 @@ private class HeroDottedBgView(c: Context) : View(c) {
         if (w <= 0 || h <= 0) return
         var y = sp / 2f
         while (y < h) {
-            val fy = (1f - y / h).coerceIn(0f, 1f) // top bright -> bottom dim
+            val fy = (1f - y / h).coerceIn(0f, 1f)
             var x = sp / 2f
             while (x < w) {
-                val fx = (1f - x / w).coerceIn(0f, 1f) // left bright -> right dim
+                val fx = (1f - x / w).coerceIn(0f, 1f)
                 val factor = (0.20f + 0.80f * fx) * (0.25f + 0.75f * fy)
                 p.alpha = (46f * factor).toInt().coerceIn(0, 64)
                 canvas.drawCircle(x, y, r, p)
@@ -284,10 +284,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
 
     val topWrap = FrameLayout(this)
     val dotBg = HeroDottedBgView(this)
-    topWrap.addView(
-        dotBg,
-        FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(act, 240))
-    )
+    topWrap.addView(dotBg, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(act, 240)))
 
     val topContent = LinearLayout(this)
     topContent.orientation = LinearLayout.VERTICAL
@@ -319,10 +316,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             act.updateNav(true)
         }
     }
-    val searchIc = IconView(this).apply {
-        kind = "search"
-        color = NC.WHITE
-    }
+    val searchIc = IconView(this).apply { kind = "search"; color = NC.WHITE }
     searchTile.addView(searchIc, FrameLayout.LayoutParams(dp(act, 22), dp(act, 22), Gravity.CENTER))
     header.addView(searchTile, LinearLayout.LayoutParams(dp(act, 44), dp(act, 44)))
     topContent.addView(header)
@@ -363,16 +357,12 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         gravity = Gravity.RIGHT
         setPadding(0, dp(act, 2), 0, dp(act, 2))
     })
-    heroWrap.addView(txt("تومان داری", 16f, NC.WHITE, 300).apply {
-        gravity = Gravity.RIGHT
-    })
+    heroWrap.addView(txt("تومان داری", 16f, NC.WHITE, 300).apply { gravity = Gravity.RIGHT })
 
-    topContent.addView(
-        heroWrap,
-        LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-            topMargin = dp(act, 10)
-        }
-    )
+    topContent.addView(heroWrap, LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT,
+        LinearLayout.LayoutParams.WRAP_CONTENT
+    ).apply { topMargin = dp(act, 10) })
 
     if (animateHeroNext) {
         animateHeroNext = false
@@ -380,13 +370,26 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         heroWrap.animate().alpha(1f).setDuration(150).start()
     }
 
-    topWrap.addView(
-        topContent,
-        FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT)
-    )
+    topWrap.addView(topContent, FrameLayout.LayoutParams(
+        FrameLayout.LayoutParams.MATCH_PARENT,
+        FrameLayout.LayoutParams.WRAP_CONTENT
+    ))
     c.addView(topWrap)
 
-    val pendingList = allTxs.filter { it.status == "pending" }.sortedBy { it.id }
+    // Pending queue deduplicated by groupId for transfers
+    val rawPending = allTxs.filter { it.status == "pending" }
+    val groupedPending = LinkedHashMap<Long, Tx>()
+    for (t in rawPending.sortedBy { it.id }) {
+        if (t.groupId != null) {
+            val existing = groupedPending[t.groupId!!]
+            if (existing == null || (existing.type != "out" && t.type == "out")) {
+                groupedPending[t.groupId!!] = t
+            }
+        } else {
+            groupedPending[-t.id] = t
+        }
+    }
+    val pendingList = groupedPending.values.sortedBy { it.id }
     val pendingIds = pendingList.map { it.id }
     pendingOrder.removeAll { it !in pendingIds }
     for (id in pendingIds) if (id !in pendingOrder) pendingOrder.add(id)
@@ -400,6 +403,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
 
     if (curPending != null) {
         val accName = rawAccounts.firstOrNull { it.id == curPending.accountId }?.name ?: "بانک"
+        val isTransfer = curPending.groupId != null
         val stackWrap = FrameLayout(this)
         stackWrap.clipChildren = false
         stackWrap.clipToPadding = false
@@ -434,6 +438,9 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         smsCard.layoutDirection = View.LAYOUT_DIRECTION_RTL
         smsCard.background = cardBg()
         smsCard.setPadding(dp(act, 16), dp(act, 14), dp(act, 16), dp(act, 14))
+        smsCard.setOnClickListener {
+            act.showTxDetailsSheet(curPending, accName)
+        }
 
         val smsTop = LinearLayout(this)
         smsTop.orientation = LinearLayout.HORIZONTAL
@@ -450,7 +457,8 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         titleWrap.addView(redSquare, LinearLayout.LayoutParams(dp(act, 7), dp(act, 7)).apply {
             leftMargin = dp(act, 8)
         })
-        titleWrap.addView(txt("پیامک جدید از $accName", 13f, NC.MUTED, 400))
+        val headText = if (isTransfer) "انتقال جدید بین حساب‌ها" else "پیامک جدید از $accName"
+        titleWrap.addView(txt(headText, 13f, NC.MUTED, 400))
 
         smsTop.addView(titleWrap, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
@@ -505,23 +513,25 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         chipsRow.gravity = Gravity.CENTER_VERTICAL
         chipsRow.layoutDirection = View.LAYOUT_DIRECTION_RTL
 
-        val cats = listOf("خوراکی", "حمل‌ونقل", "خانه")
-        for (cat in cats) {
-            val selected = (smsCatState == cat)
-            val chip = txt(cat, 12f, if (selected) Color.BLACK else NC.WHITE, 500).apply {
-                isSingleLine = true
-                gravity = Gravity.CENTER
-                background = if (selected) roundBg(NC.WHITE, 0, 10) else roundBg(Color.parseColor("#1a1a1a"), 0, 10)
-                setPadding(dp(act, 12), dp(act, 6), dp(act, 12), dp(act, 6))
-                setOnClickListener {
-                    smsCatState = cat
-                    act.refresh(false)
+        if (!isTransfer) {
+            val cats = listOf("خوراکی", "حمل‌ونقل", "خانه")
+            for (cat in cats) {
+                val selected = (smsCatState == cat)
+                val chip = txt(cat, 12f, if (selected) Color.BLACK else NC.WHITE, 500).apply {
+                    isSingleLine = true
+                    gravity = Gravity.CENTER
+                    background = if (selected) roundBg(NC.WHITE, 0, 10) else roundBg(Color.parseColor("#1a1a1a"), 0, 10)
+                    setPadding(dp(act, 12), dp(act, 6), dp(act, 12), dp(act, 6))
+                    setOnClickListener {
+                        smsCatState = cat
+                        act.refresh(false)
+                    }
                 }
+                chipsRow.addView(chip, LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { leftMargin = dp(act, 5) })
             }
-            chipsRow.addView(chip, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { leftMargin = dp(act, 5) })
         }
 
         val laterBtn = txt("بعداً", 12f, Color.parseColor("#aaaaaa"), 500).apply {
@@ -549,7 +559,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             setPadding(dp(act, 16), dp(act, 7), dp(act, 16), dp(act, 7))
             setOnClickListener {
                 Repo.setSaved(act, curPending.id)
-                if (curPending.note.isBlank()) {
+                if (!isTransfer && curPending.note.isBlank()) {
                     val db = Db.get(act).writableDatabase
                     val cv = android.content.ContentValues().apply { put("note", smsCatState) }
                     db.update("tx", cv, "id=?", arrayOf(curPending.id.toString()))
@@ -576,10 +586,15 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         smsCard.setOnLongClickListener {
             act.showNothingConfirm(
                 "نادیده گرفتن پیامک",
-                message = "این پیامک تراکنش نیست و حذف بشه؟",
+                message = "این مورد حذف بشه؟",
                 positive = "بله"
             ) {
-                Db.get(act).writableDatabase.delete("tx", "id=?", arrayOf(curPending.id.toString()))
+                val db = Db.get(act).writableDatabase
+                if (curPending.groupId != null) {
+                    db.delete("tx", "group_id=?", arrayOf(curPending.groupId.toString()))
+                } else {
+                    db.delete("tx", "id=?", arrayOf(curPending.id.toString()))
+                }
                 Notifier.cancel(act, curPending.id)
                 pendingOrder.remove(curPending.id)
                 if (pendingOrder.isEmpty()) {
@@ -878,7 +893,6 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     railWrap.setBackgroundColor(Color.TRANSPARENT)
     railWrap.tag = "acc_rail"
 
-    // Soft gradient fade above the rail
     val fade = View(this)
     val gd = GradientDrawable(
         GradientDrawable.Orientation.TOP_BOTTOM,
@@ -890,10 +904,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         )
     )
     fade.background = gd
-    railWrap.addView(
-        fade,
-        LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(act, 40))
-    )
+    railWrap.addView(fade, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(act, 40)))
 
     val railInner = LinearLayout(this)
     railInner.orientation = LinearLayout.VERTICAL
@@ -902,13 +913,10 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         railView,
         LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(act, 66))
     )
-    railWrap.addView(
-        railInner,
-        LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        )
-    )
+    railWrap.addView(railInner, LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT,
+        LinearLayout.LayoutParams.WRAP_CONTENT
+    ))
 
     c.post {
         val scroll = c.parent as? ScrollView ?: return@post
