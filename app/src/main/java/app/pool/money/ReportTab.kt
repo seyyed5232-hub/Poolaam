@@ -1,6 +1,5 @@
 package app.pool.money
 
-import android.app.AlertDialog
 import android.graphics.Color
 import android.view.Gravity
 import android.widget.LinearLayout
@@ -13,39 +12,44 @@ internal fun MainActivity.buildReport(c: LinearLayout) {
     head.gravity = Gravity.CENTER_VERTICAL
     val tCol = LinearLayout(this)
     tCol.orientation = LinearLayout.VERTICAL
-    tCol.addView(tv("گزارش", 20f, NC.WHITE, true))
-    tCol.addView(tv("REPORT", 10f, NC.MUTED))
+    tCol.addView(txt("گزارش", 20f, NC.WHITE, 300))
+    tCol.addView(txt("REPORT", 10f, NC.MUTED, 400))
     head.addView(tCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
-    val flt = IconView(this).apply { kind = "filter"; color = NC.WHITE; boxed = true }
+    val flt = IconView(this).apply {
+        kind = "filter"
+        color = NC.WHITE
+        boxed = true
+    }
     flt.setOnClickListener {
         val accs = Repo.accounts(act)
-        val names = arrayOf("همه حساب‌ها") + accs.map { it.name }.toTypedArray()
-        AlertDialog.Builder(act)
-            .setTitle("فیلتر حساب")
-            .setItems(names) { _, i ->
-                reportAccFilter = if (i == 0) null else accs[i - 1].id
-                act.refresh(true)
-            }.show()
+        val names = listOf("همه حساب‌ها") + accs.map { it.name }
+        act.showNothingList("فیلتر حساب", names) { i ->
+            reportAccFilter = if (i == 0) null else accs[i - 1].id
+            act.refresh(true)
+        }
     }
     head.addView(flt, LinearLayout.LayoutParams(dp(this, 40), dp(this, 40)))
     c.addView(head)
 
     val segWrap = LinearLayout(this)
     segWrap.orientation = LinearLayout.HORIZONTAL
-    segWrap.background = roundBg(NC.CARD, NC.STROKE, 14)
+    segWrap.background = roundBg(NC.CARD, 0, 14)
     segWrap.setPadding(dp(this, 4), dp(this, 4), dp(this, 4), dp(this, 4))
     for (m in listOf("هفته", "ماه", "سال")) {
         val active = reportMode == m
-        val b = tv(m, 12f, if (active) Color.BLACK else NC.MUTED, active).apply {
+        val b = txt(m, 12f, if (active) Color.BLACK else NC.MUTED, 500).apply {
             gravity = Gravity.CENTER
-            if (active) background = roundBg(Color.WHITE, 0, 10)
+            if (active) background = roundBg(NC.WHITE, 0, 10)
             setPadding(0, dp(act, 7), 0, dp(act, 7))
             setOnClickListener { reportMode = m; act.refresh(true) }
         }
         segWrap.addView(b, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
     }
-    val lpSeg = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+    val lpSeg = LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT,
+        LinearLayout.LayoutParams.WRAP_CONTENT
+    )
     lpSeg.topMargin = dp(this, 12); lpSeg.bottomMargin = dp(this, 10)
     c.addView(segWrap, lpSeg)
 
@@ -82,19 +86,19 @@ internal fun MainActivity.buildReport(c: LinearLayout) {
 
     val chips = LinearLayout(this)
     chips.orientation = LinearLayout.HORIZONTAL
-    chips.addView(tv(periodLabel, 11f, NC.WHITE).apply {
-        background = roundBg(NC.CARD2, NC.STROKE, 10)
+    chips.addView(txt(periodLabel, 11f, NC.WHITE, 500).apply {
+        background = roundBg(NC.CARD2, 0, 10)
         setPadding(dp(act, 8), dp(act, 5), dp(act, 8), dp(act, 5))
     })
     if (reportAccFilter != null) {
         val an = accs.firstOrNull { it.id == reportAccFilter }?.name ?: "حساب"
-        chips.addView(tv("  فقط $an ×", 11f, NC.WHITE).apply {
-            background = roundBg(NC.CARD2, NC.STROKE, 10)
+        chips.addView(txt("  فقط $an ×", 11f, NC.WHITE, 500).apply {
+            background = roundBg(NC.CARD2, 0, 10)
             setPadding(dp(act, 8), dp(act, 5), dp(act, 8), dp(act, 5))
             setOnClickListener { reportAccFilter = null; act.refresh(true) }
         })
     }
-    chips.addView(tv("  ${filtered.size} تراکنش", 11f, NC.MUTED))
+    chips.addView(txt("  ${filtered.size} تراکنش", 11f, NC.MUTED, 400))
     c.addView(chips)
 
     val row = LinearLayout(this)
@@ -109,9 +113,9 @@ internal fun MainActivity.buildReport(c: LinearLayout) {
 
     val chartCard = LinearLayout(this)
     chartCard.orientation = LinearLayout.VERTICAL
-    chartCard.background = roundBg(NC.CARD, NC.STROKE, 18)
+    chartCard.background = cardBg()
     chartCard.setPadding(dp(this, 14), dp(this, 12), dp(this, 14), dp(this, 12))
-    chartCard.addView(tv("نمودار خرج · $periodLabel", 11f, NC.MUTED))
+    chartCard.addView(txt("نمودار خرج · $periodLabel", 11f, NC.MUTED, 400))
 
     val values: List<Long>
     val caption: String
@@ -139,14 +143,17 @@ internal fun MainActivity.buildReport(c: LinearLayout) {
     val chart = MiniBarChartView(this).apply {
         this.values = values
         highlightIndex = values.indexOfLast { it > 0 }
-        accent = Color.WHITE
+        accent = NC.WHITE
     }
     val lpChart = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(this, 80))
     lpChart.topMargin = dp(this, 10); lpChart.bottomMargin = dp(this, 6)
     chartCard.addView(chart, lpChart)
-    chartCard.addView(tv(caption, 10f, NC.MUTED))
+    chartCard.addView(txt(caption, 10f, NC.MUTED, 400))
 
-    val lpChartCard = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+    val lpChartCard = LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT,
+        LinearLayout.LayoutParams.WRAP_CONTENT
+    )
     lpChartCard.bottomMargin = dp(this, 10)
     c.addView(chartCard, lpChartCard)
 
@@ -156,7 +163,7 @@ internal fun MainActivity.buildReport(c: LinearLayout) {
     }
     val totalOut = group.values.flatten().sumOf { it.amount }.coerceAtLeast(1L)
     if (group.isEmpty()) {
-        c.addView(tv("در این بازه خرجی ثبت نشده", 12f, NC.MUTED).apply {
+        c.addView(txt("در این بازه خرجی ثبت نشده", 12f, NC.MUTED, 400).apply {
             setPadding(dp(act, 4), dp(act, 8), 0, dp(act, 8))
         })
     } else {
@@ -164,12 +171,12 @@ internal fun MainActivity.buildReport(c: LinearLayout) {
             val sum = list.sumOf { it.amount }
             val box = LinearLayout(this)
             box.orientation = LinearLayout.VERTICAL
-            box.background = roundBg(NC.CARD, NC.STROKE, 16)
+            box.background = cardBg()
             box.setPadding(dp(this, 14), dp(this, 10), dp(this, 14), dp(this, 10))
             val tr = LinearLayout(this)
             tr.orientation = LinearLayout.HORIZONTAL
-            tr.addView(tv(name, 13f, NC.WHITE, true), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            tr.addView(tv(Money.fmt(sum), 13f, NC.WHITE))
+            tr.addView(txt(name, 13f, NC.WHITE, 500), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            tr.addView(mono(Money.fmt(sum), 13f, NC.WHITE, false))
             box.addView(tr)
             val bars = SegBarView(this).apply {
                 count = 10; active = ((sum * 10) / totalOut).toInt().coerceIn(1, 10)
@@ -177,7 +184,10 @@ internal fun MainActivity.buildReport(c: LinearLayout) {
             val lpB = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(this, 6))
             lpB.topMargin = dp(this, 8)
             box.addView(bars, lpB)
-            val lpBox = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            val lpBox = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
             lpBox.bottomMargin = dp(this, 8)
             c.addView(box, lpBox)
         }
