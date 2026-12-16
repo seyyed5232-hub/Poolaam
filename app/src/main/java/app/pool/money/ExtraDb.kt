@@ -27,7 +27,7 @@ object ExtraDb {
         d.execSQL("CREATE TABLE IF NOT EXISTS budgets (ym INTEGER PRIMARY KEY, amount INTEGER NOT NULL)")
         d.execSQL("CREATE TABLE IF NOT EXISTS people (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, amount INTEGER NOT NULL)")
         d.execSQL("CREATE TABLE IF NOT EXISTS assets (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, amount INTEGER NOT NULL)")
-        d.execSQL("CREATE TABLE IF NOT EXISTS tx_meta (tx_id INTEGER PRIMARY KEY, category TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '')")
+        d.execSQL("CREATE TABLE IF NOT EXISTS tx_meta (tx_id INTEGER PRIMARY KEY, category TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '', memo TEXT NOT NULL DEFAULT '')")
     }
 
     fun insts(c: Context): List<Inst> {
@@ -128,13 +128,66 @@ object ExtraDb {
         db(c).insert("assets", null, cv)
     }
 
+    fun ensureTwoAccounts(c: Context): Pair<Account, Account> {
+        val accounts = Repo.accounts(c).filterNot {
+            it.name.startsWith("تست A") || it.name.startsWith("تست B")
+        }
+        val first = accounts.getOrNull(0) ?: Repo.accounts(c).firstOrNull()
+            ?: Account(Repo.addAccount(c, "بانک تجارت", "demo-bank1", "6037"), "بانک تجارت", "demo-bank1", "6037")
+        val second = accounts.getOrNull(1)
+            ?: Account(Repo.addAccount(c, "بانک پاسارگاد", "demo-bank2", "4417"), "بانک پاسارگاد", "demo-bank2", "4417")
+        return Pair(first, second)
+    }
+
+    fun addDemoTransfer(c: Context, ts: Long = System.currentTimeMillis()): Long {
+        ensure(c)
+        val (a1, a2) = ensureTwoAccounts(c)
+        val groupId = ts
+        val fee = 5_000L
+        val inAmt = 2_000_000L
+        val outAmt = inAmt + fee
+
+        Repo.insertTx(
+            c,
+            Tx(
+                id = 0L,
+                accountId = a1.id,
+                ts = ts,
+                type = "out",
+                amount = outAmt,
+                balance = null,
+                fee = fee,
+                groupId = groupId,
+                status = "saved",
+                raw = "انتقال بین حساب‌ها",
+                note = "انتقال به ${a2.name}"
+            )
+        )
+        Repo.insertTx(
+            c,
+            Tx(
+                id = 0L,
+                accountId = a2.id,
+                ts = ts + 20_000L,
+                type = "in",
+                amount = inAmt,
+                balance = null,
+                fee = 0L,
+                groupId = groupId,
+                status = "saved",
+                raw = "انتقال بین حساب‌ها",
+                note = "انتقال از ${a1.name}"
+            )
+        )
+        return groupId
+    }
+
     fun seedDemo(c: Context) {
         ensure(c)
         val day = 86400000L
         val base = Jalali.todayStart()
 
-        val accId = Repo.accounts(c).firstOrNull()?.id
-            ?: Repo.addAccount(c, "بانک تجارت", "demo-bank", "6037")
+        val (acc1, acc2) = ensureTwoAccounts(c)
 
         if (Repo.txs(c, 1).isEmpty()) {
             val samples = listOf(
@@ -159,7 +212,7 @@ object ExtraDb {
                     c,
                     Tx(
                         id = 0L,
-                        accountId = accId,
+                        accountId = acc1.id,
                         ts = ts,
                         type = item.second,
                         amount = Math.abs(item.first),
@@ -172,6 +225,8 @@ object ExtraDb {
                     )
                 )
             }
+            // Demo transfer between two accounts (yesterday)
+            addDemoTransfer(c, base - day + 11 * 3600000L)
         }
 
         if (insts(c).isEmpty()) {
