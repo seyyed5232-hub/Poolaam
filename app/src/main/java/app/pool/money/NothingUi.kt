@@ -39,7 +39,7 @@ fun roundBg(bg: Int, stroke: Int = 0, radiusDp: Int = 16): GradientDrawable {
     g.shape = GradientDrawable.RECTANGLE
     g.setColor(bg)
     g.cornerRadius = radiusDp * d
-    if (stroke != 0) g.setStroke((d).toInt().coerceAtLeast(1), stroke)
+    if (stroke != 0) g.setStroke(d.toInt().coerceAtLeast(1), stroke)
     return g
 }
 
@@ -49,116 +49,184 @@ fun chipBg(selected: Boolean): GradientDrawable =
     if (selected) roundBg(NC.WHITE, 0, 10) else roundBg(NC.CHIP, 0, 10)
 
 private object Fonts {
-    private var t1 = false; private var v: Typeface? = null
-    private var t2 = false; private var m: Typeface? = null
-    private var t3 = false; private var h: Typeface? = null
+    private var loadedVazir = false
+    private var vazirLight: Typeface? = null
+    private var vazirRegular: Typeface? = null
+    private var vazirMedium: Typeface? = null
 
-    private fun find(c: Context, names: Array<String>): Typeface? {
-        for (n in names) {
-            val id = c.resources.getIdentifier(n, "font", c.packageName)
-            if (id != 0) try { return c.resources.getFont(id) } catch (_: Exception) {}
+    private var loadedMono = false
+    private var monoRegular: Typeface? = null
+    private var monoBold: Typeface? = null
+
+    private var loadedHero = false
+    private var heroLight: Typeface? = null
+
+    private fun find(c: Context, name: String): Typeface? {
+        val id = c.resources.getIdentifier(name, "font", c.packageName)
+        if (id != 0) {
+            try {
+                return c.resources.getFont(id)
+            } catch (_: Exception) {
+            }
         }
         return null
     }
 
-    fun vazir(c: Context): Typeface? {
-        if (!t1) { t1 = true; v = find(c, arrayOf("vazirmatn_regular", "vazirmatn", "vazirmatn_light", "vazirmatn_medium")) }
-        return v
+    private fun loadVazir(c: Context) {
+        if (loadedVazir) return
+        loadedVazir = true
+        vazirLight = find(c, "vazirmatn_light")
+        vazirRegular = find(c, "vazirmatn_regular")
+        vazirMedium = find(c, "vazirmatn_medium")
     }
-    fun mono(c: Context): Typeface? {
-        if (!t2) { t2 = true; m = find(c, arrayOf("space_mono_regular", "space_mono", "spacemono_regular", "spacemono")) }
-        return m
+
+    fun vazir(c: Context, weight: Int): Typeface? {
+        loadVazir(c)
+        return when {
+            weight <= 300 -> vazirLight ?: vazirRegular
+            weight >= 500 -> vazirMedium ?: vazirRegular
+            else -> vazirRegular ?: vazirLight ?: vazirMedium
+        }
     }
+
+    fun mono(c: Context, bold: Boolean): Typeface? {
+        if (!loadedMono) {
+            loadedMono = true
+            monoRegular = find(c, "space_mono_regular")
+            monoBold = find(c, "space_mono_bold")
+        }
+        return if (bold) (monoBold ?: monoRegular) else (monoRegular ?: monoBold)
+    }
+
     fun hero(c: Context): Typeface? {
-        if (!t3) { t3 = true; h = find(c, arrayOf("space_grotesk_light", "space_grotesk_regular", "space_grotesk", "spacegrotesk")) }
-        return h
+        if (!loadedHero) {
+            loadedHero = true
+            heroLight = find(c, "space_grotesk_light")
+                ?: find(c, "space_grotesk_regular")
+        }
+        return heroLight
     }
 }
 
 fun Context.fontText(weight: Int = 400): Typeface {
-    val c = Fonts.vazir(this); if (c != null) return c
-    val f = when { weight <= 300 -> "sans-serif-light"; weight >= 500 -> "sans-serif-medium"; else -> "sans-serif" }
-    return Typeface.create(f, Typeface.NORMAL)
+    val custom = Fonts.vazir(this, weight)
+    if (custom != null) return custom
+    val family = when {
+        weight <= 300 -> "sans-serif-light"
+        weight >= 500 -> "sans-serif-medium"
+        else -> "sans-serif"
+    }
+    return Typeface.create(family, Typeface.NORMAL)
 }
 
 fun Context.fontMono(bold: Boolean = false): Typeface {
-    val c = Fonts.mono(this); if (c != null) return c
+    val custom = Fonts.mono(this, bold)
+    if (custom != null) return custom
     return Typeface.create("monospace", if (bold) Typeface.BOLD else Typeface.NORMAL)
 }
 
 fun Context.fontHero(): Typeface {
-    val c = Fonts.hero(this); if (c != null) return c
+    val custom = Fonts.hero(this)
+    if (custom != null) return custom
     return Typeface.create("sans-serif-light", Typeface.NORMAL)
 }
 
 fun Context.tv(text: String, sp: Float, color: Int = NC.WHITE, bold: Boolean = false): TextView {
     val t = TextView(this)
-    t.text = text; t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp); t.setTextColor(color)
-    val b = fontText(if (bold) 500 else 400)
-    t.typeface = if (bold && Fonts.vazir(this) == null) Typeface.create(b, Typeface.BOLD) else b
+    t.text = text
+    t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
+    t.setTextColor(color)
+    val weight = if (bold) 500 else 400
+    val custom = Fonts.vazir(this, weight)
+    t.typeface = if (custom != null) {
+        custom
+    } else {
+        val base = fontText(weight)
+        if (bold) Typeface.create(base, Typeface.BOLD) else base
+    }
     return t
 }
 
 fun Context.txt(text: String, sp: Float, color: Int = NC.WHITE, weight: Int = 400): TextView {
     val t = TextView(this)
-    t.text = text; t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp); t.setTextColor(color)
-    val b = fontText(weight)
-    t.typeface = if (weight >= 600) Typeface.create(b, Typeface.BOLD) else b
+    t.text = text
+    t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
+    t.setTextColor(color)
+    val custom = Fonts.vazir(this, weight)
+    t.typeface = if (custom != null) {
+        custom
+    } else {
+        val base = fontText(weight)
+        if (weight >= 600) Typeface.create(base, Typeface.BOLD) else base
+    }
     return t
 }
 
 fun Context.mono(text: String, sp: Float, color: Int = NC.WHITE, bold: Boolean = false): TextView {
     val t = TextView(this)
-    t.text = text; t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp); t.setTextColor(color)
+    t.text = text
+    t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
+    t.setTextColor(color)
     t.typeface = fontMono(bold)
     return t
 }
 
 fun Context.hero(text: String, sp: Float = 52f, color: Int = NC.WHITE): TextView {
     val t = TextView(this)
-    t.text = text; t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp); t.setTextColor(color)
-    t.typeface = fontHero(); t.letterSpacing = -0.02f
+    t.text = text
+    t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
+    t.setTextColor(color)
+    t.typeface = fontHero()
+    t.letterSpacing = -0.02f
     return t
 }
 
 class DottedBgView(c: Context) : View(c) {
-    private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
-    private val sp = dp(c, 9).toFloat().coerceAtLeast(6f)
-    private val r = dpf(c, 1.1f).coerceAtLeast(1.2f)
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+    private val spacing = dp(c, 9).toFloat().coerceAtLeast(6f)
+    private val radius = dpf(c, 1.1f).coerceAtLeast(1.2f)
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        val w = width.toFloat(); val h = height.toFloat()
+        val w = width.toFloat()
+        val h = height.toFloat()
         if (w <= 0 || h <= 0) return
-        var y = sp / 2f
+        var y = spacing / 2f
         while (y < h) {
-            p.alpha = (18f * (1f - y / h)).toInt().coerceIn(0, 18)
-            var x = sp / 2f
-            while (x < w) { canvas.drawCircle(x, y, r, p); x += sp }
-            y += sp
+            paint.alpha = (18f * (1f - y / h)).toInt().coerceIn(0, 18)
+            var x = spacing / 2f
+            while (x < w) {
+                canvas.drawCircle(x, y, radius, paint)
+                x += spacing
+            }
+            y += spacing
         }
     }
 }
 
 class DotMatrixView(c: Context) : View(c) {
     var text: String = "0"
-        set(v) { field = v; invalidate() }
+        set(v) {
+            field = v
+            invalidate()
+        }
     var dotColor: Int = Color.WHITE
-    private val pats: Map<Char, Array<String>> = mapOf(
-        '0' to arrayOf("01110","10001","10001","10001","10001","10001","01110"),
-        '1' to arrayOf("00100","01100","00100","00100","00100","00100","01110"),
-        '2' to arrayOf("01110","10001","00001","00010","00100","01000","11111"),
-        '3' to arrayOf("11110","00001","00001","01110","00001","00001","11110"),
-        '4' to arrayOf("00010","00110","01010","10010","11111","00010","00010"),
-        '5' to arrayOf("11111","10000","11110","00001","00001","10001","01110"),
-        '6' to arrayOf("00110","01000","10000","11110","10001","10001","01110"),
-        '7' to arrayOf("11111","00001","00010","00100","01000","01000","01000"),
-        '8' to arrayOf("01110","10001","10001","01110","10001","10001","01110"),
-        '9' to arrayOf("01110","10001","10001","01111","00001","00010","01100"),
-        ',' to arrayOf("00000","00000","00000","00000","00100","00100","01000"),
-        '.' to arrayOf("00000","00000","00000","00000","00000","00100","00100"),
-        '-' to arrayOf("00000","00000","00000","11111","00000","00000","00000"),
-        '+' to arrayOf("00000","00100","00100","11111","00100","00100","00000")
+
+    private val patterns: Map<Char, Array<String>> = mapOf(
+        '0' to arrayOf("01110", "10001", "10001", "10001", "10001", "10001", "01110"),
+        '1' to arrayOf("00100", "01100", "00100", "00100", "00100", "00100", "01110"),
+        '2' to arrayOf("01110", "10001", "00001", "00010", "00100", "01000", "11111"),
+        '3' to arrayOf("11110", "00001", "00001", "01110", "00001", "00001", "11110"),
+        '4' to arrayOf("00010", "00110", "01010", "10010", "11111", "00010", "00010"),
+        '5' to arrayOf("11111", "10000", "11110", "00001", "00001", "10001", "01110"),
+        '6' to arrayOf("00110", "01000", "10000", "11110", "10001", "10001", "01110"),
+        '7' to arrayOf("11111", "00001", "00010", "00100", "01000", "01000", "01000"),
+        '8' to arrayOf("01110", "10001", "10001", "01110", "10001", "10001", "01110"),
+        '9' to arrayOf("01110", "10001", "10001", "01111", "00001", "00010", "01100"),
+        ',' to arrayOf("00000", "00000", "00000", "00000", "00100", "00100", "01000"),
+        '.' to arrayOf("00000", "00000", "00000", "00000", "00000", "00100", "00100"),
+        '-' to arrayOf("00000", "00000", "00000", "11111", "00000", "00000", "00000"),
+        '+' to arrayOf("00000", "00100", "00100", "11111", "00100", "00100", "00000")
     )
 
     override fun onDraw(canvas: Canvas) {
@@ -171,7 +239,8 @@ class DotMatrixView(c: Context) : View(c) {
             }
         }
         if (chars.isEmpty()) return
-        val w = width.toFloat(); val h = height.toFloat()
+        val w = width.toFloat()
+        val h = height.toFloat()
         val total = chars.size * 6 - 1
         val step = minOf(w / total, h / 7f)
         val r = step * 0.36f
@@ -179,7 +248,7 @@ class DotMatrixView(c: Context) : View(c) {
         val sy = (h - 7 * step) / 2f + step / 2f
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = dotColor }
         for ((ci, ch) in chars.withIndex()) {
-            val pat = pats[ch] ?: continue
+            val pat = patterns[ch] ?: continue
             val ox = sx + ci * 6 * step
             for (row in 0..6) for (col in 0..4) {
                 if (pat[row][col] == '1') canvas.drawCircle(ox + col * step, sy + row * step, r, p)
@@ -224,7 +293,8 @@ class MiniBarChartView(c: Context) : View(c) {
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         if (values.isEmpty()) return
-        val w = width.toFloat(); val h = height.toFloat()
+        val w = width.toFloat()
+        val h = height.toFloat()
         val n = values.size
         val gap = dpf(context, 3f)
         val bw = minOf(((w - gap * (n - 1)) / n).coerceAtLeast(2f), dpf(context, 5f).coerceAtLeast(2f))
@@ -250,10 +320,12 @@ class IconView(c: Context) : View(c) {
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        val w = width.toFloat(); val h = height.toFloat()
+        val w = width.toFloat()
+        val h = height.toFloat()
         if (boxed) {
             val g = roundBg(NC.CARD2, 0, 12)
-            g.setBounds(0, 0, width, height); g.draw(canvas)
+            g.setBounds(0, 0, width, height)
+            g.draw(canvas)
         }
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = this@IconView.color
@@ -262,15 +334,22 @@ class IconView(c: Context) : View(c) {
             strokeCap = Paint.Cap.ROUND
             strokeJoin = Paint.Join.ROUND
         }
-        val cx = w / 2f; val cy = h / 2f; val s = minOf(w, h) * 0.28f
+        val cx = w / 2f
+        val cy = h / 2f
+        val s = minOf(w, h) * 0.28f
 
         when (kind) {
             "home" -> {
                 val path = Path()
-                path.moveTo(cx, cy - s); path.lineTo(cx + s, cy)
-                path.lineTo(cx + s * 0.7f, cy); path.lineTo(cx + s * 0.7f, cy + s * 0.8f)
-                path.lineTo(cx - s * 0.7f, cy + s * 0.8f); path.lineTo(cx - s * 0.7f, cy)
-                path.lineTo(cx - s, cy); path.close(); canvas.drawPath(path, p)
+                path.moveTo(cx, cy - s)
+                path.lineTo(cx + s, cy)
+                path.lineTo(cx + s * 0.7f, cy)
+                path.lineTo(cx + s * 0.7f, cy + s * 0.8f)
+                path.lineTo(cx - s * 0.7f, cy + s * 0.8f)
+                path.lineTo(cx - s * 0.7f, cy)
+                path.lineTo(cx - s, cy)
+                path.close()
+                canvas.drawPath(path, p)
             }
             "chart" -> {
                 val b = cy + s * 0.8f
@@ -308,18 +387,23 @@ class IconView(c: Context) : View(c) {
                 canvas.drawLine(cx + s * 0.25f, cy + s * 0.25f, cx + s * 0.8f, cy + s * 0.8f, p)
             }
             "filter" -> {
-                val y1 = cy - s * 0.55f; val y2 = cy; val y3 = cy + s * 0.55f
+                val y1 = cy - s * 0.55f
+                val y2 = cy
+                val y3 = cy + s * 0.55f
                 canvas.drawLine(cx - s, y1, cx + s, y1, p)
                 canvas.drawLine(cx - s, y2, cx + s, y2, p)
                 canvas.drawLine(cx - s, y3, cx + s, y3, p)
             }
             "bell" -> {
                 val path = Path()
-                path.moveTo(cx - s * 0.55f, cy + s * 0.45f); path.lineTo(cx - s * 0.55f, cy)
+                path.moveTo(cx - s * 0.55f, cy + s * 0.45f)
+                path.lineTo(cx - s * 0.55f, cy)
                 path.quadTo(cx - s * 0.55f, cy - s * 0.8f, cx, cy - s * 0.8f)
                 path.quadTo(cx + s * 0.55f, cy - s * 0.8f, cx + s * 0.55f, cy)
-                path.lineTo(cx + s * 0.55f, cy + s * 0.45f); path.lineTo(cx + s * 0.8f, cy + s * 0.65f)
-                path.lineTo(cx - s * 0.8f, cy + s * 0.65f); path.close()
+                path.lineTo(cx + s * 0.55f, cy + s * 0.45f)
+                path.lineTo(cx + s * 0.8f, cy + s * 0.65f)
+                path.lineTo(cx - s * 0.8f, cy + s * 0.65f)
+                path.close()
                 canvas.drawPath(path, p)
             }
             "lock" -> {
@@ -334,9 +418,12 @@ class IconView(c: Context) : View(c) {
             }
             "tag" -> {
                 val path = Path()
-                path.moveTo(cx - s * 0.7f, cy - s * 0.7f); path.lineTo(cx + s * 0.1f, cy - s * 0.7f)
-                path.lineTo(cx + s * 0.8f, cy); path.lineTo(cx + s * 0.1f, cy + s * 0.7f)
-                path.lineTo(cx - s * 0.7f, cy + s * 0.7f); path.close()
+                path.moveTo(cx - s * 0.7f, cy - s * 0.7f)
+                path.lineTo(cx + s * 0.1f, cy - s * 0.7f)
+                path.lineTo(cx + s * 0.8f, cy)
+                path.lineTo(cx + s * 0.1f, cy + s * 0.7f)
+                path.lineTo(cx - s * 0.7f, cy + s * 0.7f)
+                path.close()
                 canvas.drawPath(path, p)
             }
             "message" -> {
