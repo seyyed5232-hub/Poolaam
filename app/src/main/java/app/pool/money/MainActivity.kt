@@ -17,6 +17,7 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.TextView
 import android.widget.Toast
 
 class MainActivity : Activity() {
@@ -27,12 +28,10 @@ class MainActivity : Activity() {
     internal var searchQuery = ""
     private lateinit var root: LinearLayout
     private lateinit var contentHost: FrameLayout
-    private lateinit var navContainer: FrameLayout
-    private lateinit var nav: LinearLayout
-    private lateinit var navPill: View
     private val navItems = ArrayList<LinearLayout>()
     private val navIcons = ArrayList<IconView>()
-    private val navTexts = ArrayList<android.widget.TextView>()
+    private val navTexts = ArrayList<TextView>()
+    private val navLines = ArrayList<View>()
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -47,7 +46,10 @@ class MainActivity : Activity() {
         root.layoutDirection = View.LAYOUT_DIRECTION_RTL
 
         contentHost = FrameLayout(this)
-        root.addView(contentHost, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        root.addView(
+            contentHost,
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+        )
 
         buildNavBar()
         setContentView(root)
@@ -89,41 +91,51 @@ class MainActivity : Activity() {
     }
 
     private fun buildNavBar() {
-        val pad = dp(this, 14)
-        val navWrap = FrameLayout(this)
-        navWrap.setPadding(pad, dp(this, 4), pad, dp(this, 14))
+        val divider = View(this)
+        divider.setBackgroundColor(NC.STROKE)
+        root.addView(
+            divider,
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(this, 1))
+        )
 
-        navContainer = FrameLayout(this)
-        navContainer.background = roundBg(Color.parseColor("#121212"), NC.STROKE, 28)
-        val cPad = dp(this, 6)
-        navContainer.setPadding(cPad, cPad, cPad, cPad)
+        val navWrap = LinearLayout(this)
+        navWrap.orientation = LinearLayout.HORIZONTAL
+        navWrap.gravity = Gravity.CENTER_VERTICAL
+        navWrap.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        navWrap.setBackgroundColor(NC.BG)
+        navWrap.setPadding(dp(this, 8), dp(this, 6), dp(this, 8), dp(this, 10))
 
-        navPill = View(this)
-        navPill.background = roundBg(Color.WHITE, 0, 22)
-        val pillLp = FrameLayout.LayoutParams(0, FrameLayout.LayoutParams.MATCH_PARENT)
-        navContainer.addView(navPill, pillLp)
-
-        nav = LinearLayout(this)
-        nav.orientation = LinearLayout.HORIZONTAL
-        nav.gravity = Gravity.CENTER_VERTICAL
-        nav.layoutDirection = View.LAYOUT_DIRECTION_RTL
-
-        val labels = arrayOf("خانه", "گزارش", "اقساط", "دارایی")
+        val labels = arrayOf("خانه", "گزارش", "اقساط", "کیف")
         val icons = arrayOf("home", "chart", "calendar", "wallet")
 
         for (i in 0..3) {
             val item = LinearLayout(this)
-            item.orientation = LinearLayout.HORIZONTAL
-            item.gravity = Gravity.CENTER
-            item.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+            item.orientation = LinearLayout.VERTICAL
+            item.gravity = Gravity.CENTER_HORIZONTAL
+            item.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+
+            val line = View(this)
+            line.setBackgroundColor(NC.RED)
+            item.addView(
+                line,
+                LinearLayout.LayoutParams(dp(this, 16), dp(this, 2)).apply {
+                    bottomMargin = dp(this@MainActivity, 6)
+                }
+            )
 
             val ic = IconView(this)
             ic.kind = icons[i]
-            item.addView(ic, LinearLayout.LayoutParams(dp(this, 28), dp(this, 28)))
+            item.addView(ic, LinearLayout.LayoutParams(dp(this, 22), dp(this, 22)))
 
-            val tx = tv(labels[i], 13f, Color.BLACK, true)
-            tx.setPadding(dp(this, 6), 0, 0, 0)
-            item.addView(tx)
+            val tx = tv(labels[i], 11f, NC.WHITE, false)
+            tx.gravity = Gravity.CENTER
+            item.addView(
+                tx,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(this@MainActivity, 4) }
+            )
 
             item.setOnClickListener {
                 if (tab != i) {
@@ -132,41 +144,33 @@ class MainActivity : Activity() {
                     updateNav(true)
                 }
             }
-            nav.addView(item)
+
+            navWrap.addView(item)
             navItems.add(item)
             navIcons.add(ic)
             navTexts.add(tx)
+            navLines.add(line)
         }
 
-        navContainer.addView(nav, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(this, 54)))
-        navWrap.addView(navContainer, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(this, 66)))
-        root.addView(navWrap)
+        root.addView(
+            navWrap,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
 
-        navContainer.post { updateNav(false) }
+        navWrap.post { updateNav(false) }
     }
 
     internal fun updateNav(animate: Boolean) {
         if (navItems.isEmpty()) return
         for (i in navItems.indices) {
             val active = (i == tab)
-            navIcons[i].color = if (active) Color.BLACK else NC.MUTED
-            navTexts[i].visibility = if (active) View.VISIBLE else View.GONE
-            navTexts[i].setTextColor(Color.BLACK)
+            navLines[i].visibility = if (active) View.VISIBLE else View.INVISIBLE
+            navIcons[i].color = if (active) NC.WHITE else NC.TAB_OFF
             navIcons[i].invalidate()
-        }
-        val target = navItems[tab]
-        if (target.width > 0) {
-            val lp = navPill.layoutParams
-            lp.width = target.width
-            lp.height = FrameLayout.LayoutParams.MATCH_PARENT
-            navPill.layoutParams = lp
-            if (animate) {
-                navPill.animate().x(target.left.toFloat()).setDuration(180).start()
-            } else {
-                navPill.x = target.left.toFloat()
-            }
-        } else {
-            navContainer.post { updateNav(false) }
+            navTexts[i].setTextColor(if (active) NC.WHITE else NC.TAB_OFF)
         }
     }
 
@@ -177,7 +181,7 @@ class MainActivity : Activity() {
         scroll.setBackgroundColor(NC.BG)
         val content = LinearLayout(this)
         content.orientation = LinearLayout.VERTICAL
-        val pad = dp(this, 16)
+        val pad = dp(this, 18)
         content.setPadding(pad, dp(this, 14), pad, dp(this, 24))
 
         when (tab) {
@@ -191,13 +195,16 @@ class MainActivity : Activity() {
         contentHost.removeAllViews()
         contentHost.addView(
             scroll,
-            FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
         )
 
         if (animate) {
             scroll.alpha = 0f
-            scroll.translationY = dp(this, 14).toFloat()
-            scroll.animate().alpha(1f).translationY(0f).setDuration(180).start()
+            scroll.translationY = dp(this, 10).toFloat()
+            scroll.animate().alpha(1f).translationY(0f).setDuration(160).start()
         }
     }
 
@@ -205,24 +212,41 @@ class MainActivity : Activity() {
         val box = LinearLayout(this)
         box.orientation = LinearLayout.VERTICAL
         box.gravity = Gravity.CENTER
-        box.background = roundBg(NC.CARD, NC.STROKE, 18)
+        box.background = cardBg()
         box.setPadding(dp(this, 12), dp(this, 14), dp(this, 12), dp(this, 14))
-        box.addView(tv(title, 11f, NC.MUTED))
-        box.addView(tv(Money.fmt(value), 18f, NC.WHITE, true))
+        box.addView(txt(title, 11f, NC.MUTED, 400))
+        box.addView(mono(Money.fmt(value), 18f, NC.WHITE, false).apply {
+            setPadding(0, dp(this@MainActivity, 6), 0, 0)
+        })
         return box
     }
 
     internal fun addInstDialog() {
-        val etTitle = EditText(this).apply { hint = "عنوان (مثلا لپ‌تاپ)"; inputType = InputType.TYPE_CLASS_TEXT }
-        val etAmt = EditText(this).apply { hint = "مبلغ هر قسط (تومان)"; inputType = InputType.TYPE_CLASS_NUMBER }
-        val etCnt = EditText(this).apply { hint = "تعداد اقساط (مثلا 6)"; inputType = InputType.TYPE_CLASS_NUMBER }
+        val etTitle = EditText(this).apply {
+            hint = "عنوان (مثلا لپ‌تاپ)"
+            inputType = InputType.TYPE_CLASS_TEXT
+            setTextColor(NC.WHITE)
+            setHintTextColor(NC.MUTED)
+        }
+        val etAmt = EditText(this).apply {
+            hint = "مبلغ هر قسط (تومان)"
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setTextColor(NC.WHITE)
+            setHintTextColor(NC.MUTED)
+        }
+        val etCnt = EditText(this).apply {
+            hint = "تعداد اقساط (مثلا 6)"
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setTextColor(NC.WHITE)
+            setHintTextColor(NC.MUTED)
+        }
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(this@MainActivity, 16), dp(this@MainActivity, 8), dp(this@MainActivity, 16), 0)
+            setPadding(dp(this@MainActivity, 18), dp(this@MainActivity, 8), dp(this@MainActivity, 18), 0)
             addView(etTitle); addView(etAmt); addView(etCnt)
         }
         AlertDialog.Builder(this)
-            .setTitle("قسط جدید (اسنپ پی/دیجی‌پی/تارا)")
+            .setTitle("قسط جدید")
             .setView(box)
             .setPositiveButton("ثبت") { _, _ ->
                 val amt = etAmt.text.toString().toLongOrNull() ?: 0L
@@ -238,11 +262,21 @@ class MainActivity : Activity() {
     }
 
     internal fun addAssetDialog() {
-        val etKind = EditText(this).apply { hint = "نوع (طلا / دلار / تتر)"; inputType = InputType.TYPE_CLASS_TEXT }
-        val etAmt = EditText(this).apply { hint = "ارزش به تومان"; inputType = InputType.TYPE_CLASS_NUMBER }
+        val etKind = EditText(this).apply {
+            hint = "نوع (طلا / دلار / تتر)"
+            inputType = InputType.TYPE_CLASS_TEXT
+            setTextColor(NC.WHITE)
+            setHintTextColor(NC.MUTED)
+        }
+        val etAmt = EditText(this).apply {
+            hint = "ارزش به تومان"
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setTextColor(NC.WHITE)
+            setHintTextColor(NC.MUTED)
+        }
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(this@MainActivity, 16), dp(this@MainActivity, 8), dp(this@MainActivity, 16), 0)
+            setPadding(dp(this@MainActivity, 18), dp(this@MainActivity, 8), dp(this@MainActivity, 18), 0)
             addView(etKind); addView(etAmt)
         }
         AlertDialog.Builder(this)
@@ -265,6 +299,8 @@ class MainActivity : Activity() {
         val ym = jd.jy * 100 + jd.jm
         val et = EditText(this).apply {
             inputType = InputType.TYPE_CLASS_NUMBER
+            setTextColor(NC.WHITE)
+            setHintTextColor(NC.MUTED)
             setText(ExtraDb.budget(this@MainActivity, ym).toString())
         }
         AlertDialog.Builder(this)
@@ -331,6 +367,7 @@ class MainActivity : Activity() {
     internal fun nameBank(sender: String) {
         val et = EditText(this)
         et.setText(sender)
+        et.setTextColor(NC.WHITE)
         et.inputType = InputType.TYPE_CLASS_TEXT
         AlertDialog.Builder(this)
             .setTitle("اسم این حساب")
@@ -356,7 +393,9 @@ class MainActivity : Activity() {
         sb.append("نوع: ").append(kind).append('\n')
         sb.append("مبلغ: ").append(Money.fmt(t.amount)).append(" تومان\n")
         sb.append("زمان: ").append(Jalali.formatDateTime(t.ts)).append('\n')
-        sb.append("موجودی بعد: ").append(t.balance?.let { Money.fmt(it) + " تومان" } ?: "نامشخص").append('\n')
+        sb.append("موجودی بعد: ")
+            .append(t.balance?.let { Money.fmt(it) + " تومان" } ?: "نامشخص")
+            .append('\n')
         if (t.fee > 0) sb.append("کارمزد: ").append(Money.fmt(t.fee)).append(" تومان\n")
         sb.append("\n").append(t.raw)
         AlertDialog.Builder(this)
