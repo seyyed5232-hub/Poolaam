@@ -443,4 +443,42 @@ class IconView(c: Context) : View(c) {
                 val mid = RectF(cx - s, cy - s * 0.1f, cx + s, cy + s * 0.35f)
                 canvas.drawArc(mid, 0f, 180f, false, p)
                 val bot = RectF(cx - s, cy + s * 0.25f, cx + s, cy + s * 0.7f)
-                canvas.drawArc(bot, 0f, 180f, false,
+                canvas.drawArc(bot, 0f, 180f, false, p)
+            }
+            "download" -> {
+                canvas.drawLine(cx, cy - s * 0.8f, cx, cy + s * 0.25f, p)
+                canvas.drawLine(cx, cy + s * 0.25f, cx - s * 0.35f, cy - s * 0.1f, p)
+                canvas.drawLine(cx, cy + s * 0.25f, cx + s * 0.35f, cy - s * 0.1f, p)
+                canvas.drawLine(cx - s * 0.75f, cy + s * 0.65f, cx + s * 0.75f, cy + s * 0.65f, p)
+            }
+            "tag" -> {
+                val path = Path()
+                path.moveTo(cx - s * 0.7f, cy - s * 0.7f)
+                path.lineTo(cx + s * 0.1f, cy - s * 0.7f)
+                path.lineTo(cx + s * 0.8f, cy)
+                path.lineTo(cx + s * 0.1f, cy + s * 0.7f)
+                path.lineTo(cx - s * 0.7f, cy + s * 0.7f)
+                path.close()
+                canvas.drawPath(path, p)
+                canvas.drawCircle(cx - s * 0.25f, cy, dpf(context, 1.6f), p)
+            }
+            "message" -> {
+                val r = RectF(cx - s * 0.8f, cy - s * 0.65f, cx + s * 0.8f, cy + s * 0.45f)
+                canvas.drawRoundRect(r, dpf(context, 4f), dpf(context, 4f), p)
+                canvas.drawLine(cx - s * 0.3f, cy + s * 0.45f, cx - s * 0.45f, cy + s * 0.8f, p)
+                canvas.drawLine(cx - s * 0.45f, cy + s * 0.8f, cx - s * 0.05f, cy + s * 0.45f, p)
+            }
+            "help" -> {
+                canvas.drawCircle(cx, cy, s * 0.85f, p)
+                canvas.drawLine(cx - s * 0.2f, cy - s * 0.3f, cx + s * 0.2f, cy - s * 0.3f, p)
+                canvas.drawLine(cx + s * 0.2f, cy - s * 0.3f, cx + s * 0.2f, cy - s * 0.05f, p)
+                canvas.drawLine(cx + s * 0.2f, cy - s * 0.05f, cx, cy + s * 0.1f, p)
+                canvas.drawLine(cx, cy + s * 0.1f, cx, cy + s * 0.35f, p)
+                canvas.drawCircle(cx, cy + s * 0.6f, dpf(context, 1.4f), p)
+            }
+            "fingerprint" -> {
+                val outer = RectF(cx - s * 0.75f, cy - s * 0.75f, cx + s * 0.75f, cy + s * 0.75f)
+                canvas.drawArc(outer, 200f, 140f, false, p)
+                val mid = RectF(cx - s * 0.5f, cy - s * 0.5f, cx + s * 0.5f, cy + s * 0.5f)
+                canvas.drawArc(mid, 210f, 120f, false, p)
+                val inner = RectF(cx - s * 0.25f, cy - s * 0.25f, cx + s * 0.
