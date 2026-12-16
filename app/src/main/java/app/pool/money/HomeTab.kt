@@ -147,7 +147,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     ).apply { topMargin = dp(act, 12) }
     topContent.addView(heroHost, heroLp)
 
-    // Dots row (dynamic count = heroPagesCount)
+    // Dots row
     val dotsRow = LinearLayout(this)
     dotsRow.orientation = LinearLayout.HORIZONTAL
     dotsRow.gravity = Gravity.CENTER
@@ -166,9 +166,6 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             0,
             2
         )
-        d.setOnClickListener {
-            showHeroPage(i, true)
-        }
         dotsRow.addView(d, lp)
     }
 
@@ -239,9 +236,15 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         }
     }
 
+    for (i in 0 until heroPagesCount) {
+        dotsRow.getChildAt(i)?.setOnClickListener {
+            showHeroPage(i, true)
+        }
+    }
+
     showHeroPage(heroPageState, false)
 
-    // Swipe detection (fixed direction: dragging left -> next index, dragging right -> prev)
+    // Swipe detection
     var downX = 0f
     heroHost.setOnTouchListener { _, ev ->
         when (ev.action) {
@@ -382,7 +385,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         c.addView(smsCard, lpSms)
     }
 
-    // Next installment card: always 5 dots, red proportional to remaining days
+    // Next installment card
     val insts = ExtraDb.insts(this)
     val nextInst = insts.firstOrNull()
     if (nextInst != null) {
