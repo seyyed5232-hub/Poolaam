@@ -133,4 +133,18 @@ object Jalali {
         val jd = p[2].toIntOrNull() ?: return null
         return toMillis(jy, jm, jd)
     }
+
+fun weekdayFa(ts: Long): String {
+    val cal = Calendar.getInstance()
+    cal.timeInMillis = ts
+    return when (cal.get(Calendar.DAY_OF_WEEK)) {
+        Calendar.SATURDAY -> "شنبه"
+        Calendar.SUNDAY -> "یکشنبه"
+        Calendar.MONDAY -> "دوشنبه"
+        Calendar.TUESDAY -> "سه‌شنبه"
+        Calendar.WEDNESDAY -> "چهارشنبه"
+        Calendar.THURSDAY -> "پنجشنبه"
+        else -> "جمعه"
+    }
+}
 }
