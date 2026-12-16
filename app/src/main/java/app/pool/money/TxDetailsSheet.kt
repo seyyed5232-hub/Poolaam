@@ -393,13 +393,13 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
         valueWrap.orientation = LinearLayout.HORIZONTAL
         valueWrap.gravity = Gravity.CENTER_VERTICAL
         valueWrap.layoutDirection = View.LAYOUT_DIRECTION_LTR
-        val tv = txt(initialCat, 13f, NC.WHITE, 500)
+        val tv = txt(initialCat, 13f, NC.WHITE, 500).apply { gravity = Gravity.CENTER_VERTICAL }
         val ic = IconView(this).apply {
             kind = catIconKind(initialCat)
             color = NC.WHITE
         }
         valueWrap.addView(tv)
-        valueWrap.addView(ic, LinearLayout.LayoutParams(dp(act, 15), dp(act, 15)).apply {
+        valueWrap.addView(ic, LinearLayout.LayoutParams(dp(act, 18), dp(act, 18)).apply {
             leftMargin = dp(act, 6)
         })
         catValueTv = tv
@@ -449,7 +449,6 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
         LinearLayout.LayoutParams.WRAP_CONTENT
     ).apply { bottomMargin = dp(act, 14) })
 
-    // Inline Description / Memo with confirm button
     var savedMemo = getMemo(act, t.id)
     body.addView(txt("توضیحات", 12f, NC.MUTED, 400).apply {
         setPadding(0, 0, 0, dp(act, 6))
@@ -457,7 +456,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
 
     val memoBox = LinearLayout(this)
     memoBox.orientation = LinearLayout.HORIZONTAL
-    memoBox.gravity = Gravity.TOP
+    memoBox.gravity = Gravity.CENTER_VERTICAL
     memoBox.layoutDirection = View.LAYOUT_DIRECTION_RTL
     memoBox.background = roundBg(Color.parseColor("#141414"), 0, 12)
     memoBox.setPadding(dp(act, 12), dp(act, 6), dp(act, 12), dp(act, 6))
@@ -488,13 +487,21 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
 
     val editHint = txt("ویرایش", 12f, NC.WHITE, 500).apply {
         isSingleLine = true
-        setPadding(dp(act, 8), dp(act, 8), 0, dp(act, 8))
+        gravity = Gravity.CENTER
+        background = roundBg(Color.parseColor("#1A1A1A"), 0, 10)
+        setPadding(dp(act, 10), dp(act, 5), dp(act, 10), dp(act, 5))
         visibility = if (savedMemo.isNotBlank()) View.VISIBLE else View.GONE
     }
 
     memoBox.addView(memoEdit)
-    memoBox.addView(confirmMemoBtn)
-    memoBox.addView(editHint)
+    memoBox.addView(confirmMemoBtn, LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.WRAP_CONTENT,
+        LinearLayout.LayoutParams.WRAP_CONTENT
+    ).apply { rightMargin = dp(act, 8) })
+    memoBox.addView(editHint, LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.WRAP_CONTENT,
+        LinearLayout.LayoutParams.WRAP_CONTENT
+    ).apply { rightMargin = dp(act, 8) })
 
     body.addView(memoBox, LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT,
@@ -628,9 +635,10 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
         val dot = View(act)
         dot.background = roundBg(NC.RED, 0, 1)
         pendingRow.addView(dot, LinearLayout.LayoutParams(dp(act, 6), dp(act, 6)))
-        pendingRow.addView(txt("ثبت‌نشده", 12f, NC.MUTED, 400).apply {
-            setPadding(dp(act, 6), 0, 0, 0)
-        })
+        pendingRow.addView(txt("ثبت‌نشده", 12f, NC.MUTED, 400), LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { rightMargin = dp(act, 8) })
         val regBtn = txt("ثبت تراکنش", 13f, Color.BLACK, 500).apply {
             isSingleLine = true
             gravity = Gravity.CENTER
