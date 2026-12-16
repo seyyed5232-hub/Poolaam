@@ -103,7 +103,7 @@ class MainActivity : Activity() {
         navWrap.gravity = Gravity.CENTER_VERTICAL
         navWrap.layoutDirection = View.LAYOUT_DIRECTION_RTL
         navWrap.setBackgroundColor(NC.BG)
-        navWrap.setPadding(dp(this, 8), dp(this, 8), dp(this, 8), dp(this, 12))
+        navWrap.setPadding(dp(this, 6), dp(this, 8), dp(this, 6), dp(this, 14))
 
         val labels = arrayOf("خانه", "گزارش", "اقساط", "کیف")
         val icons = arrayOf("home", "chart", "calendar", "wallet")
@@ -118,23 +118,23 @@ class MainActivity : Activity() {
             line.setBackgroundColor(NC.RED)
             item.addView(
                 line,
-                LinearLayout.LayoutParams(dp(this, 18), dp(this, 2)).apply {
+                LinearLayout.LayoutParams(dp(this, 20), dp(this, 2)).apply {
                     bottomMargin = dp(this@MainActivity, 8)
                 }
             )
 
             val ic = IconView(this)
             ic.kind = icons[i]
-            item.addView(ic, LinearLayout.LayoutParams(dp(this, 24), dp(this, 24)))
+            item.addView(ic, LinearLayout.LayoutParams(dp(this, 30), dp(this, 30)))
 
-            val tx = txt(labels[i], 12f, NC.WHITE, 500)
+            val tx = txt(labels[i], 13.5f, NC.WHITE, 500)
             tx.gravity = Gravity.CENTER
             item.addView(
                 tx,
                 LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { topMargin = dp(this@MainActivity, 5) }
+                ).apply { topMargin = dp(this@MainActivity, 6) }
             )
 
             item.setOnClickListener {
@@ -179,8 +179,10 @@ class MainActivity : Activity() {
     internal fun refresh(animate: Boolean = false) {
         val scroll = ScrollView(this)
         scroll.setBackgroundColor(NC.BG)
+        scroll.layoutDirection = View.LAYOUT_DIRECTION_RTL
         val content = LinearLayout(this)
         content.orientation = LinearLayout.VERTICAL
+        content.layoutDirection = View.LAYOUT_DIRECTION_RTL
         val pad = dp(this, 18)
         content.setPadding(pad, dp(this, 14), pad, dp(this, 24))
 
@@ -242,6 +244,7 @@ class MainActivity : Activity() {
         }
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
             setPadding(dp(this@MainActivity, 18), dp(this@MainActivity, 8), dp(this@MainActivity, 18), 0)
             addView(etTitle); addView(etAmt); addView(etCnt)
         }
@@ -276,6 +279,7 @@ class MainActivity : Activity() {
         }
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
             setPadding(dp(this@MainActivity, 18), dp(this@MainActivity, 8), dp(this@MainActivity, 18), 0)
             addView(etKind); addView(etAmt)
         }
