@@ -7,12 +7,16 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.drawable.GradientDrawable
+import android.os.Handler
+import android.os.Looper
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -139,6 +143,7 @@ private class AccountsRailView(c: Context) : View(c) {
     private var downX = 0f
     private var downY = 0f
     private var dragging = false
+    private var committed = false
     private var startSelected = 0
 
     private val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -210,7 +215,8 @@ private class AccountsRailView(c: Context) : View(c) {
     private fun animateIndicatorTo(target: Float) {
         animator?.cancel()
         animator = ValueAnimator.ofFloat(indicatorX, target).apply {
-            duration = 250
+            duration = 260
+            interpolator = DecelerateInterpolator()
             addUpdateListener {
                 indicatorX = it.animatedValue as Float
                 invalidate()
@@ -283,6 +289,7 @@ private class AccountsRailView(c: Context) : View(c) {
                 downX = ev.x
                 downY = ev.y
                 dragging = false
+                committed = false
                 startSelected = selected
                 parent?.requestDisallowInterceptTouchEvent(true)
                 return true
@@ -305,20 +312,35 @@ private class AccountsRailView(c: Context) : View(c) {
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 parent?.requestDisallowInterceptTouchEvent(false)
+                if (committed) return true
+                committed = true
+                if (ev.actionMasked == MotionEvent.ACTION_CANCEL) {
+                    selected = startSelected
+                    indicatorX = stopX.getOrElse(startSelected) { indicatorX }
+                    invalidate()
+                    dragging = false
+                    return true
+                }
+                val near = nearestStop(ev.x)
                 if (dragging) {
-                    val near = nearestStop(ev.x)
-                    selected = near
-                    val target = stopX.getOrElse(near) { indicatorX }
                     if (near != startSelected) {
-                        onSelect?.invoke(near)
+                        selected = near
+                        indicatorX = stopX.getOrElse(near) { indicatorX }
+                        invalidate()
+                        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        Handler(Looper.getMainLooper()).post { onSelect?.invoke(near) }
                     } else {
+                        selected = near
+                        val target = stopX.getOrElse(near) { indicatorX }
                         animateIndicatorTo(target)
                     }
                 } else {
-                    val near = nearestStop(ev.x)
                     if (near != selected) {
                         selected = near
-                        onSelect?.invoke(near)
+                        indicatorX = stopX.getOrElse(near) { indicatorX }
+                        invalidate()
+                        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        Handler(Looper.getMainLooper()).post { onSelect?.invoke(near) }
                     }
                 }
                 dragging = false
@@ -326,6 +348,12 @@ private class AccountsRailView(c: Context) : View(c) {
             }
         }
         return true
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        animator?.cancel()
+        animator = null
     }
 }
 
