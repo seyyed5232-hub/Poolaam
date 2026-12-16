@@ -6,6 +6,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
@@ -26,6 +27,27 @@ private var allSavedUntil = 0L
 
 private fun spf(c: Context, v: Float): Float =
     TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, v, c.resources.displayMetrics)
+
+private class CheckView(c: Context) : View(c) {
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = NC.MUTED
+        style = Paint.Style.STROKE
+        strokeWidth = dpf(c, 1.8f).coerceAtLeast(2f)
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val path = Path()
+        path.moveTo(w * 0.18f, h * 0.52f)
+        path.lineTo(w * 0.42f, h * 0.76f)
+        path.lineTo(w * 0.84f, h * 0.26f)
+        canvas.drawPath(path, p)
+    }
+}
 
 private class TimelineRailView(c: Context) : View(c) {
     var isFirst = false
@@ -372,7 +394,6 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         stackWrap.clipChildren = false
         stackWrap.clipToPadding = false
 
-        // Layer 2
         if (M > 2) {
             val layer2 = View(this)
             layer2.background = roundBg(Color.parseColor("#0a0a0a"), 0, 18)
@@ -388,7 +409,6 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             stackWrap.addView(layer2, lp2)
         }
 
-        // Layer 1
         if (M > 1) {
             val layer1 = View(this)
             layer1.background = roundBg(Color.parseColor("#0d0d0d"), 0, 18)
@@ -404,14 +424,12 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             stackWrap.addView(layer1, lp1)
         }
 
-        // Main card
         val smsCard = LinearLayout(this)
         smsCard.orientation = LinearLayout.VERTICAL
         smsCard.layoutDirection = View.LAYOUT_DIRECTION_RTL
         smsCard.background = cardBg()
         smsCard.setPadding(dp(act, 16), dp(act, 14), dp(act, 16), dp(act, 14))
 
-        // Top row: title on right, counter on left
         val smsTop = LinearLayout(this)
         smsTop.orientation = LinearLayout.HORIZONTAL
         smsTop.gravity = Gravity.CENTER_VERTICAL
@@ -433,7 +451,6 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             counterRow.orientation = LinearLayout.HORIZONTAL
             counterRow.gravity = Gravity.CENTER_VERTICAL
             counterRow.layoutDirection = View.LAYOUT_DIRECTION_RTL
-            // 3 small bars
             val barsWrap = LinearLayout(this)
             barsWrap.orientation = LinearLayout.HORIZONTAL
             barsWrap.gravity = Gravity.CENTER_VERTICAL
@@ -456,7 +473,6 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         }
         smsCard.addView(smsTop)
 
-        // Amount row
         val amtRow = LinearLayout(this)
         amtRow.orientation = LinearLayout.HORIZONTAL
         amtRow.gravity = Gravity.CENTER_VERTICAL
@@ -477,7 +493,6 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         })
         smsCard.addView(amtRow)
 
-        // Buttons & chips row
         val chipsRow = LinearLayout(this)
         chipsRow.orientation = LinearLayout.HORIZONTAL
         chipsRow.gravity = Gravity.CENTER_VERTICAL
@@ -551,7 +566,6 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
 
         smsCard.addView(chipsRow)
 
-        // Long press to ignore
         smsCard.setOnLongClickListener {
             AlertDialog.Builder(act)
                 .setTitle("نادیده گرفتن پیامک")
@@ -601,10 +615,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         doneRow.layoutDirection = View.LAYOUT_DIRECTION_RTL
         doneRow.setPadding(dp(act, 12), dp(act, 10), dp(act, 12), dp(act, 10))
 
-        val check = IconView(this).apply {
-            kind = "check"
-            color = NC.MUTED
-        }
+        val check = CheckView(this)
         doneRow.addView(check, LinearLayout.LayoutParams(dp(act, 18), dp(act, 18)))
         doneRow.addView(txt("همه‌ی پیامک‌ها ثبت شد", 13f, NC.MUTED, 400).apply {
             setPadding(dp(act, 8), 0, 0, 0)
