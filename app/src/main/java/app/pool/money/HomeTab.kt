@@ -1,7 +1,6 @@
 package app.pool.money
 
 import android.animation.ValueAnimator
-import android.app.AlertDialog
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -567,24 +566,23 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         smsCard.addView(chipsRow)
 
         smsCard.setOnLongClickListener {
-            AlertDialog.Builder(act)
-                .setTitle("نادیده گرفتن پیامک")
-                .setMessage("این پیامک تراکنش نیست و حذف بشه؟")
-                .setPositiveButton("بله") { _, _ ->
-                    Db.get(act).writableDatabase.delete("tx", "id=?", arrayOf(curPending.id.toString()))
-                    Notifier.cancel(act, curPending.id)
-                    pendingOrder.remove(curPending.id)
-                    if (pendingOrder.isEmpty()) {
-                        allSavedUntil = System.currentTimeMillis() + 1500
-                        pendingIndex = 0
-                    } else if (pendingIndex >= pendingOrder.size) {
-                        pendingIndex = 0
-                    }
-                    smsAnimateNext = true
-                    act.refresh(false)
+            act.showNothingConfirm(
+                "نادیده گرفتن پیامک",
+                message = "این پیامک تراکنش نیست و حذف بشه؟",
+                positive = "بله"
+            ) {
+                Db.get(act).writableDatabase.delete("tx", "id=?", arrayOf(curPending.id.toString()))
+                Notifier.cancel(act, curPending.id)
+                pendingOrder.remove(curPending.id)
+                if (pendingOrder.isEmpty()) {
+                    allSavedUntil = System.currentTimeMillis() + 1500
+                    pendingIndex = 0
+                } else if (pendingIndex >= pendingOrder.size) {
+                    pendingIndex = 0
                 }
-                .setNegativeButton("لغو", null)
-                .show()
+                smsAnimateNext = true
+                act.refresh(false)
+            }
             true
         }
 
@@ -631,7 +629,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         }, remain + 50)
     }
 
-    // Next installment card
+    // Next installment card (5 dots permanent, red proportional to remaining days)
     val insts = ExtraDb.insts(this)
     val nextInst = insts.firstOrNull()
     if (nextInst != null) {
@@ -688,12 +686,22 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         }
     }
 
-    // Timeline
-    val saved = allTxs.filter {
+    // Timeline transactions
+    var saved = allTxs.filter {
         it.status == "saved" &&
             it.accountId in validRailIds &&
             (selectedAccId == null || it.accountId == selectedAccId)
     }
+
+    // When "همه" selected, show only ONE leg per transfer (prefer outgoing leg)
+    if (selectedAccId == null) {
+        val transferOutGroups = saved.filter { it.groupId != null && it.type == "out" }
+            .mapNotNull { it.groupId }.toSet()
+        saved = saved.filter { t ->
+            t.groupId == null || t.type == "out" || t.groupId !in transferOutGroups
+        }
+    }
+
     val todayStart = Jalali.todayStart()
     val earliestTs = saved.minOfOrNull { it.ts }
     var startDay = todayStart - 6 * 86400000L
@@ -811,14 +819,23 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ))
 
-            val cat = catOf(tx)
             val time = Jalali.formatTime(tx.ts)
             val accName = rawAccounts.firstOrNull { it.id == tx.accountId }?.name ?: "حساب"
-            val sub = if (selectedAccId == null) {
-                listOf(cat, accName, time).filter { it.isNotBlank() }.joinToString(" · ")
+            val sub = if (tx.groupId != null) {
+                val peer = allTxs.firstOrNull { it.groupId == tx.groupId && it.id != tx.id }
+                val outTx = if (tx.type == "out") tx else peer
+                val inTx = if (tx.type == "in") tx else peer
+                val fromName = rawAccounts.firstOrNull { it.id == outTx?.accountId }?.name ?: accName
+                val toName = rawAccounts.firstOrNull { it.id == inTx?.accountId }?.name
+                    ?: rawAccounts.firstOrNull { it.id == peer?.accountId }?.name ?: "?"
+                listOf("از $fromName به $toName", time).joinToString(" · ")
             } else {
-                val bal = tx.balance?.let { Money.fmt(it) } ?: "—"
-                listOf(cat, time, "مانده $bal").filter { it.isNotBlank() }.joinToString(" · ")
+                val cat = catOf(tx)
+                if (selectedAccId == null) {
+                    listOf(cat, accName, time).filter { it.isNotBlank() }.joinToString(" · ")
+                } else {
+                    listOf(cat, time).filter { it.isNotBlank() }.joinToString(" · ")
+                }
             }
             val subTv = txt(sub, 12f, NC.MUTED, 400).apply { gravity = Gravity.RIGHT }
             textCol.addView(subTv, LinearLayout.LayoutParams(
