@@ -2,7 +2,6 @@ package app.pool.money
 
 import android.Manifest
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -10,10 +9,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.text.InputType
 import android.view.Gravity
 import android.view.View
-import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -243,119 +240,70 @@ class MainActivity : Activity() {
     }
 
     internal fun addInstDialog() {
-        val etTitle = EditText(this).apply {
-            hint = "عنوان (مثلا لپ‌تاپ)"
-            inputType = InputType.TYPE_CLASS_TEXT
-            setTextColor(NC.WHITE)
-            setHintTextColor(NC.MUTED)
-        }
-        val etAmt = EditText(this).apply {
-            hint = "مبلغ هر قسط (تومان)"
-            inputType = InputType.TYPE_CLASS_NUMBER
-            setTextColor(NC.WHITE)
-            setHintTextColor(NC.MUTED)
-        }
-        val etCnt = EditText(this).apply {
-            hint = "تعداد اقساط (مثلا 6)"
-            inputType = InputType.TYPE_CLASS_NUMBER
-            setTextColor(NC.WHITE)
-            setHintTextColor(NC.MUTED)
-        }
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(dp(this@MainActivity, 18), dp(this@MainActivity, 8), dp(this@MainActivity, 18), 0)
-            addView(etTitle); addView(etAmt); addView(etCnt)
-        }
-        AlertDialog.Builder(this)
-            .setTitle("قسط جدید")
-            .setView(box)
-            .setPositiveButton("ثبت") { _, _ ->
-                val amt = etAmt.text.toString().toLongOrNull() ?: 0L
-                val cnt = etCnt.text.toString().toIntOrNull() ?: 1
-                val title = etTitle.text.toString().ifEmpty { "خرید اقساطی" }
-                if (amt > 0 && cnt > 0) {
-                    ExtraDb.addInst(this, "اقساط", title, amt, cnt, Jalali.todayStart() + 86400000L * 5)
-                    refresh()
-                }
+        this.showNothingMultiInput(
+            "قسط جدید",
+            listOf(
+                DialogField("عنوان (مثلا لپ‌تاپ)"),
+                DialogField("مبلغ هر قسط (تومان)", numeric = true),
+                DialogField("تعداد اقساط (مثلا 6)", numeric = true)
+            )
+        ) { vals ->
+            val title = vals.getOrElse(0) { "" }.ifEmpty { "خرید اقساطی" }
+            val amt = vals.getOrElse(1) { "" }.toLongOrNull() ?: 0L
+            val cnt = vals.getOrElse(2) { "" }.toIntOrNull() ?: 1
+            if (amt > 0 && cnt > 0) {
+                ExtraDb.addInst(this, "اقساط", title, amt, cnt, Jalali.todayStart() + 86400000L * 5)
+                refresh()
             }
-            .setNegativeButton("لغو", null)
-            .show()
+        }
     }
 
     internal fun addAssetDialog() {
-        val etKind = EditText(this).apply {
-            hint = "نوع (طلا / دلار / تتر)"
-            inputType = InputType.TYPE_CLASS_TEXT
-            setTextColor(NC.WHITE)
-            setHintTextColor(NC.MUTED)
-        }
-        val etAmt = EditText(this).apply {
-            hint = "ارزش به تومان"
-            inputType = InputType.TYPE_CLASS_NUMBER
-            setTextColor(NC.WHITE)
-            setHintTextColor(NC.MUTED)
-        }
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(dp(this@MainActivity, 18), dp(this@MainActivity, 8), dp(this@MainActivity, 18), 0)
-            addView(etKind); addView(etAmt)
-        }
-        AlertDialog.Builder(this)
-            .setTitle("افزودن دارایی")
-            .setView(box)
-            .setPositiveButton("ثبت") { _, _ ->
-                val k = etKind.text.toString().ifEmpty { "سایر" }
-                val a = etAmt.text.toString().toLongOrNull() ?: 0L
-                if (a > 0) {
-                    ExtraDb.addAsset(this, k, a)
-                    refresh()
-                }
+        this.showNothingMultiInput(
+            "افزودن دارایی",
+            listOf(
+                DialogField("نوع (طلا / دلار / تتر)"),
+                DialogField("ارزش به تومان", numeric = true)
+            )
+        ) { vals ->
+            val k = vals.getOrElse(0) { "" }.ifEmpty { "سایر" }
+            val a = vals.getOrElse(1) { "" }.toLongOrNull() ?: 0L
+            if (a > 0) {
+                ExtraDb.addAsset(this, k, a)
+                refresh()
             }
-            .setNegativeButton("لغو", null)
-            .show()
+        }
     }
 
     internal fun setBudgetDialog() {
         val jd = Jalali.today()
         val ym = jd.jy * 100 + jd.jm
-        val et = EditText(this).apply {
-            inputType = InputType.TYPE_CLASS_NUMBER
-            setTextColor(NC.WHITE)
-            setHintTextColor(NC.MUTED)
-            setText(ExtraDb.budget(this@MainActivity, ym).toString())
-        }
-        AlertDialog.Builder(this)
-            .setTitle("سقف بودجه ${Jalali.monthName(jd.jm)} (تومان)")
-            .setView(et)
-            .setPositiveButton("ذخیره") { _, _ ->
-                val a = et.text.toString().toLongOrNull() ?: 0L
-                if (a > 0) {
-                    ExtraDb.setBudget(this, ym, a)
-                    refresh()
-                }
+        this.showNothingInput(
+            "سقف بودجه ${Jalali.monthName(jd.jm)} (تومان)",
+            initial = ExtraDb.budget(this, ym).toString(),
+            hint = "مبلغ به تومان",
+            numeric = true
+        ) { s ->
+            val a = s.toLongOrNull() ?: 0L
+            if (a > 0) {
+                ExtraDb.setBudget(this, ym, a)
+                refresh()
             }
-            .setNegativeButton("لغو", null)
-            .show()
+        }
     }
 
     internal fun showTestSmsDialog() {
-        val et = EditText(this)
-        et.setTextColor(NC.WHITE)
-        et.setHintTextColor(NC.MUTED)
-        et.hint = "متن پیامک بانکی رو اینجا بچسبون"
-        et.setText("برداشت: 611,000 ریال\nمانده: 1,258,260 ریال\n1405/09/24")
-        AlertDialog.Builder(this)
-            .setTitle("تست پیامک")
-            .setView(et)
-            .setPositiveButton("تحلیل و نوتیف") { _, _ ->
-                testAcc("تست", "manual")
-                Ingest.handle(this, "manual", et.text.toString())
-                refresh()
-            }
-            .setNegativeButton("لغو", null)
-            .show()
+        this.showNothingInput(
+            "تست پیامک",
+            initial = "برداشت: 611,000 ریال\nمانده: 1,258,260 ریال\n1405/09/24",
+            hint = "متن پیامک بانکی رو اینجا بچسبون",
+            multiline = true,
+            positiveLabel = "تحلیل و نوتیف"
+        ) { s ->
+            testAcc("تست", "manual")
+            Ingest.handle(this, "manual", s)
+            refresh()
+        }
     }
 
     internal fun testAcc(name: String, sender: String): Long {
@@ -380,28 +328,22 @@ class MainActivity : Activity() {
             toast("پیامک بانکیِ جدیدی پیدا نشد")
             return
         }
-        val labels = found.map { "${it.sender} · ${it.count} تراکنش · ${it.sample}" }.toTypedArray()
-        AlertDialog.Builder(this)
-            .setTitle("کدوم فرستنده بانکته؟")
-            .setItems(labels) { _, i -> nameBank(found[i].sender) }
-            .show()
+        val labels = found.map { "${it.sender} · ${it.count} تراکنش · ${it.sample}" }
+        this.showNothingList("کدوم فرستنده بانکته؟", labels) { i ->
+            nameBank(found[i].sender)
+        }
     }
 
     internal fun nameBank(sender: String) {
-        val et = EditText(this)
-        et.setText(sender)
-        et.setTextColor(NC.WHITE)
-        et.inputType = InputType.TYPE_CLASS_TEXT
-        AlertDialog.Builder(this)
-            .setTitle("اسم این حساب")
-            .setView(et)
-            .setPositiveButton("افزودن") { _, _ ->
-                val name = et.text.toString().trim().ifEmpty { sender }
-                Repo.addAccount(this, name, sender, "")
-                refresh()
-            }
-            .setNegativeButton("لغو", null)
-            .show()
+        this.showNothingInput(
+            "اسم این حساب",
+            initial = sender,
+            hint = "اسم حساب"
+        ) { s ->
+            val name = s.ifEmpty { sender }
+            Repo.addAccount(this, name, sender, "")
+            refresh()
+        }
     }
 
     internal fun showTxDialog(t: Tx, accName: String) {
