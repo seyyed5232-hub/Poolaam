@@ -194,11 +194,9 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
     }
     addTool("3) افزودن بانک از پیامک‌ها") { pickBank() }
     addTool("تست پیامک نمونه و نوتیف") { showTestSmsDialog() }
-    addTool("تست انتقال بین دو حساب") {
-        testAcc("تست A", "test-a")
-        testAcc("تست B", "test-b")
-        Ingest.handle(act, "test-a", "برداشت: 611,000 ریال\nمانده: 1,258,260 ریال")
-        Ingest.handle(act, "test-b", "+600,000\nمانده: 9,344,520")
+    addTool("ثبت یک انتقال نمونه بین دو حساب") {
+        ExtraDb.addDemoTransfer(act)
+        toast("انتقال نمونه ثبت شد")
         act.refresh(true)
     }
     addTool("بارگذاری داده‌های نمونه (تراکنش/اقساط/اشخاص/دارایی)") {
