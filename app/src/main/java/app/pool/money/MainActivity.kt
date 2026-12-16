@@ -32,6 +32,7 @@ class MainActivity : Activity() {
     private val navIcons = ArrayList<IconView>()
     private val navTexts = ArrayList<TextView>()
     private val navLines = ArrayList<View>()
+    private var navBadge: View? = null
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -67,7 +68,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         handleIntent(intent)
-        if (tab == 0) refresh(false)
+        if (tab == 0) refresh(false) else updateNav(false)
     }
 
     private fun handleIntent(i: Intent?) {
@@ -118,23 +119,37 @@ class MainActivity : Activity() {
             line.setBackgroundColor(NC.RED)
             item.addView(
                 line,
-                LinearLayout.LayoutParams(dp(this, 20), dp(this, 2)).apply {
+                LinearLayout.LayoutParams(dp(this, 16), dp(this, 2)).apply {
                     bottomMargin = dp(this@MainActivity, 8)
                 }
             )
 
+            val iconWrap = FrameLayout(this)
             val ic = IconView(this)
             ic.kind = icons[i]
-            item.addView(ic, LinearLayout.LayoutParams(dp(this, 30), dp(this, 30)))
+            iconWrap.addView(ic, FrameLayout.LayoutParams(dp(this, 22), dp(this, 22), Gravity.CENTER))
 
-            val tx = txt(labels[i], 13.5f, NC.WHITE, 500)
+            if (i == 0) {
+                val badge = View(this)
+                badge.background = roundBg(NC.RED, 0, 3)
+                badge.visibility = View.GONE
+                val lpBadge = FrameLayout.LayoutParams(dp(this, 6), dp(this, 6)).apply {
+                    gravity = Gravity.TOP or Gravity.RIGHT
+                }
+                iconWrap.addView(badge, lpBadge)
+                navBadge = badge
+            }
+
+            item.addView(iconWrap, LinearLayout.LayoutParams(dp(this, 28), dp(this, 28)))
+
+            val tx = txt(labels[i], 11f, NC.WHITE, 400)
             tx.gravity = Gravity.CENTER
             item.addView(
                 tx,
                 LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { topMargin = dp(this@MainActivity, 6) }
+                ).apply { topMargin = dp(this@MainActivity, 4) }
             )
 
             item.setOnClickListener {
@@ -172,6 +187,8 @@ class MainActivity : Activity() {
             navIcons[i].invalidate()
             navTexts[i].setTextColor(if (active) NC.WHITE else NC.TAB_OFF)
         }
+        val hasPending = Repo.txs(this, 50).any { it.status == "pending" }
+        navBadge?.visibility = if (tab != 0 && hasPending) View.VISIBLE else View.GONE
     }
 
     internal fun toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_SHORT).show()
@@ -202,6 +219,8 @@ class MainActivity : Activity() {
                 FrameLayout.LayoutParams.MATCH_PARENT
             )
         )
+
+        updateNav(false)
 
         if (animate) {
             scroll.alpha = 0f
