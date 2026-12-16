@@ -36,6 +36,18 @@ jobs:
           fi
           ls -la
 
+      - name: Download fonts
+        run: |
+          mkdir -p app/src/main/res/font
+          curl -fsSL -o app/src/main/res/font/vazirmatn_regular.ttf https://github.com/rastikerdar/vazirmatn/raw/master/fonts/ttf/Vazirmatn-Regular.ttf || true
+          curl -fsSL -o app/src/main/res/font/vazirmatn_light.ttf https://github.com/rastikerdar/vazirmatn/raw/master/fonts/ttf/Vazirmatn-Light.ttf || true
+          curl -fsSL -o app/src/main/res/font/vazirmatn_medium.ttf https://github.com/rastikerdar/vazirmatn/raw/master/fonts/ttf/Vazirmatn-Medium.ttf || true
+          curl -fsSL -o app/src/main/res/font/space_mono_regular.ttf https://github.com/google/fonts/raw/main/ofl/spacemono/SpaceMono-Regular.ttf || true
+          curl -fsSL -o app/src/main/res/font/space_mono_bold.ttf https://github.com/google/fonts/raw/main/ofl/spacemono/SpaceMono-Bold.ttf || true
+          curl -fsSL -o app/src/main/res/font/space_grotesk_light.ttf https://github.com/google/fonts/raw/main/ofl/spacegrotesk/static/SpaceGrotesk-Light.ttf || \
+          curl -fsSL -o app/src/main/res/font/space_grotesk_light.ttf "https://github.com/google/fonts/raw/main/ofl/spacegrotesk/SpaceGrotesk%5Bwght%5D.ttf" || true
+          ls -la app/src/main/res/font || true
+
       - name: Build APK
         run: gradle assembleDebug --no-daemon
 
