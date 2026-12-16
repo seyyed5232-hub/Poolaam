@@ -1,6 +1,7 @@
 package app.pool.money
 
 import android.animation.ValueAnimator
+import android.app.AlertDialog
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -18,6 +19,10 @@ private var selectedAccId: Long? = null
 private var smsCatState = "خوراکی"
 private var animateHeroNext = false
 private var lastRailIndex = 0
+private var smsAnimateNext = false
+private val pendingOrder = ArrayList<Long>()
+private var pendingIndex = 0
+private var allSavedUntil = 0L
 
 private fun spf(c: Context, v: Float): Float =
     TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, v, c.resources.displayMetrics)
@@ -170,7 +175,6 @@ private class AccountsRailView(c: Context) : View(c) {
         val left = m.coerceAtMost(w / 2f)
         val right = (w - m).coerceAtLeast(w / 2f)
 
-        // Minor ticks every 8dp skipping near major stops
         val tickStep = dpf(context, 8f).coerceAtLeast(6f)
         var x = left
         while (x <= right + 0.5f) {
@@ -182,21 +186,18 @@ private class AccountsRailView(c: Context) : View(c) {
             x += tickStep
         }
 
-        // Major gray tick for EVERY stop
         for (i in stopX.indices) {
             val sx = stopX[i]
             val half = dpf(context, 8.5f)
             canvas.drawLine(sx, lineY - half, sx, lineY + half, majorTickPaint)
         }
 
-        // Red sliding indicator
         if (stopX.isNotEmpty()) {
             val indX = if (animator?.isRunning == true) indicatorX else stopX.getOrElse(selected) { indicatorX }
             val half = dpf(context, 12.5f)
             canvas.drawLine(indX, lineY - half, indX, lineY + half, indicatorPaint)
         }
 
-        // Labels
         for (i in labels.indices) {
             val paint = if (i == selected) labelActive else labelInactive
             val tx = stopX.getOrElse(i) { w / 2f }
@@ -291,7 +292,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     header.addView(searchTile, LinearLayout.LayoutParams(dp(act, 44), dp(act, 44)))
     topContent.addView(header)
 
-    // All accounts (for pending SMS & names) but filter test A/B from rail
+    // Data
     val rawAccounts = Repo.accounts(this)
     val railAccounts = rawAccounts.filterNot {
         it.name.startsWith("تست A") || it.name.startsWith("تست B")
@@ -300,7 +301,6 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     val validRailIds = railAccounts.map { it.id }.toSet()
     if (selectedAccId != null && railAccounts.none { it.id == selectedAccId }) selectedAccId = null
 
-    // Balance calculation for rail accounts
     val accBal = LinkedHashMap<Long, Long>()
     for (a in railAccounts) {
         val latest = allTxs.firstOrNull { it.accountId == a.id && it.balance != null }?.balance
@@ -309,7 +309,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         accBal[a.id] = bal
     }
 
-    // Hero (3 lines)
+    // Hero
     val selAcc = if (selectedAccId == null) null else railAccounts.firstOrNull { it.id == selectedAccId }
     val heroName = if (selAcc == null) "کیفت" else selAcc.name.removePrefix("بانک ").trim().ifEmpty { selAcc.name }
     val heroBal = if (selAcc == null) accBal.values.sum() else (accBal[selAcc.id] ?: 0L)
@@ -353,41 +353,123 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     )
     c.addView(topWrap)
 
-    // Pending SMS card (uses ALL txs so manual/test bank pending also shows)
-    val pending = allTxs.firstOrNull { it.status == "pending" }
-    if (pending != null) {
-        val accName = rawAccounts.firstOrNull { it.id == pending.accountId }?.name ?: "بانک"
+    // Sync pending queue
+    val pendingList = allTxs.filter { it.status == "pending" }.sortedBy { it.id }
+    val pendingIds = pendingList.map { it.id }
+    pendingOrder.removeAll { it !in pendingIds }
+    for (id in pendingIds) if (id !in pendingOrder) pendingOrder.add(id)
+    if (pendingIndex >= pendingOrder.size) pendingIndex = 0
+
+    val curPending = pendingOrder.getOrNull(pendingIndex)?.let { id ->
+        pendingList.firstOrNull { it.id == id }
+    }
+    val M = pendingOrder.size
+    val N = pendingIndex + 1
+
+    if (curPending != null) {
+        val accName = rawAccounts.firstOrNull { it.id == curPending.accountId }?.name ?: "بانک"
+        val stackWrap = FrameLayout(this)
+        stackWrap.clipChildren = false
+        stackWrap.clipToPadding = false
+
+        // Layer 2
+        if (M > 2) {
+            val layer2 = View(this)
+            layer2.background = roundBg(Color.parseColor("#0a0a0a"), 0, 18)
+            val lp2 = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            ).apply {
+                leftMargin = dp(act, 20)
+                rightMargin = dp(act, 20)
+                topMargin = dp(act, 16)
+                bottomMargin = 0
+            }
+            stackWrap.addView(layer2, lp2)
+        }
+
+        // Layer 1
+        if (M > 1) {
+            val layer1 = View(this)
+            layer1.background = roundBg(Color.parseColor("#0d0d0d"), 0, 18)
+            val lp1 = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            ).apply {
+                leftMargin = dp(act, 10)
+                rightMargin = dp(act, 10)
+                topMargin = dp(act, 8)
+                bottomMargin = 0
+            }
+            stackWrap.addView(layer1, lp1)
+        }
+
+        // Main card
         val smsCard = LinearLayout(this)
         smsCard.orientation = LinearLayout.VERTICAL
         smsCard.layoutDirection = View.LAYOUT_DIRECTION_RTL
         smsCard.background = cardBg()
         smsCard.setPadding(dp(act, 16), dp(act, 14), dp(act, 16), dp(act, 14))
 
+        // Top row: title on right, counter on left
         val smsTop = LinearLayout(this)
         smsTop.orientation = LinearLayout.HORIZONTAL
         smsTop.gravity = Gravity.CENTER_VERTICAL
         smsTop.layoutDirection = View.LAYOUT_DIRECTION_RTL
+
+        val titleWrap = LinearLayout(this)
+        titleWrap.orientation = LinearLayout.HORIZONTAL
+        titleWrap.gravity = Gravity.CENTER_VERTICAL
         val redDot = View(this)
         redDot.background = roundBg(NC.RED, 0, 4)
-        smsTop.addView(redDot, LinearLayout.LayoutParams(dp(act, 7), dp(act, 7)))
-        smsTop.addView(txt("پیامک جدید از $accName", 13f, NC.MUTED, 400).apply {
+        titleWrap.addView(redDot, LinearLayout.LayoutParams(dp(act, 7), dp(act, 7)))
+        titleWrap.addView(txt("پیامک جدید از $accName", 13f, NC.MUTED, 400).apply {
             setPadding(dp(act, 8), 0, 0, 0)
         })
+        smsTop.addView(titleWrap, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+
+        if (M > 1) {
+            val counterRow = LinearLayout(this)
+            counterRow.orientation = LinearLayout.HORIZONTAL
+            counterRow.gravity = Gravity.CENTER_VERTICAL
+            counterRow.layoutDirection = View.LAYOUT_DIRECTION_RTL
+            // 3 small bars
+            val barsWrap = LinearLayout(this)
+            barsWrap.orientation = LinearLayout.HORIZONTAL
+            barsWrap.gravity = Gravity.CENTER_VERTICAL
+            barsWrap.layoutDirection = View.LAYOUT_DIRECTION_RTL
+            for (b in 0..2) {
+                val bar = View(this)
+                val active = (b == (N - 1).coerceIn(0, 2))
+                bar.background = roundBg(if (active) NC.WHITE else Color.parseColor("#333333"), 0, 2)
+                val lpBar = LinearLayout.LayoutParams(dp(act, 12), dp(act, 3)).apply {
+                    leftMargin = dp(act, 2)
+                    rightMargin = dp(act, 2)
+                }
+                barsWrap.addView(bar, lpBar)
+            }
+            counterRow.addView(barsWrap)
+            counterRow.addView(mono("$N از $M", 12f, NC.MUTED, false).apply {
+                setPadding(dp(act, 8), 0, 0, 0)
+            })
+            smsTop.addView(counterRow)
+        }
         smsCard.addView(smsTop)
 
+        // Amount row
         val amtRow = LinearLayout(this)
         amtRow.orientation = LinearLayout.HORIZONTAL
         amtRow.gravity = Gravity.CENTER_VERTICAL
         amtRow.layoutDirection = View.LAYOUT_DIRECTION_RTL
         amtRow.setPadding(0, dp(act, 10), 0, dp(act, 8))
 
-        val sign = if (pending.type == "in") "+" else "-"
-        amtRow.addView(mono("$sign${Money.fmt(pending.amount)}", 26f, NC.WHITE, false).apply {
+        val sign = if (curPending.type == "in") "+" else "-"
+        amtRow.addView(mono("$sign${Money.fmt(curPending.amount)}", 26f, NC.WHITE, false).apply {
             layoutDirection = View.LAYOUT_DIRECTION_LTR
             textDirection = View.TEXT_DIRECTION_LTR
         })
-        val balText = if (pending.balance != null) "مانده ${Money.fmt(pending.balance)}" else ""
-        amtRow.addView(txt(balText, 12f, NC.MUTED, 400).apply {
+        val balText = if (curPending.balance != null) "مانده ${Money.fmt(curPending.balance)}" else ""
+        amtRow.addView(mono(balText, 12f, NC.MUTED, false).apply {
             gravity = Gravity.LEFT
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                 leftMargin = dp(act, 8)
@@ -395,10 +477,12 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         })
         smsCard.addView(amtRow)
 
+        // Buttons & chips row
         val chipsRow = LinearLayout(this)
         chipsRow.orientation = LinearLayout.HORIZONTAL
         chipsRow.gravity = Gravity.CENTER_VERTICAL
         chipsRow.layoutDirection = View.LAYOUT_DIRECTION_RTL
+
         val cats = listOf("خوراکی", "حمل‌ونقل", "خانه")
         for (cat in cats) {
             val selected = (smsCatState == cat)
@@ -413,40 +497,130 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
                 }
             }
             val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                leftMargin = dp(act, 6)
+                leftMargin = dp(act, 5)
             }
             chipsRow.addView(chip, lp)
         }
 
-        val regBtn = txt("ثبت", 13f, Color.BLACK, 500).apply {
+        val laterBtn = txt("بعداً", 12f, Color.parseColor("#aaaaaa"), 500).apply {
             isSingleLine = true
             gravity = Gravity.CENTER
-            background = roundBg(NC.WHITE, 0, 10)
-            setPadding(dp(act, 22), dp(act, 8), dp(act, 22), dp(act, 8))
+            background = roundBg(Color.parseColor("#1a1a1a"), 0, 12)
+            setPadding(dp(act, 14), dp(act, 7), dp(act, 14), dp(act, 7))
             setOnClickListener {
-                Repo.setSaved(act, pending.id)
-                if (pending.note.isBlank()) {
-                    val db = Db.get(act).writableDatabase
-                    val cv = android.content.ContentValues().apply { put("note", smsCatState) }
-                    db.update("tx", cv, "id=?", arrayOf(pending.id.toString()))
+                if (pendingOrder.size > 1) {
+                    pendingIndex = (pendingIndex + 1) % pendingOrder.size
                 }
-                Notifier.cancel(act, pending.id)
-                act.refresh(true)
+                smsAnimateNext = true
+                act.refresh(false)
             }
         }
-        val btnLp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-            rightMargin = dp(act, 12)
+        chipsRow.addView(laterBtn, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { leftMargin = dp(act, 5) })
+
+        val regBtn = txt("ثبت", 12f, Color.BLACK, 500).apply {
+            isSingleLine = true
+            gravity = Gravity.CENTER
+            background = roundBg(NC.WHITE, 0, 12)
+            setPadding(dp(act, 16), dp(act, 7), dp(act, 16), dp(act, 7))
+            setOnClickListener {
+                Repo.setSaved(act, curPending.id)
+                if (curPending.note.isBlank()) {
+                    val db = Db.get(act).writableDatabase
+                    val cv = android.content.ContentValues().apply { put("note", smsCatState) }
+                    db.update("tx", cv, "id=?", arrayOf(curPending.id.toString()))
+                }
+                Notifier.cancel(act, curPending.id)
+                pendingOrder.remove(curPending.id)
+                if (pendingOrder.isEmpty()) {
+                    allSavedUntil = System.currentTimeMillis() + 1500
+                    pendingIndex = 0
+                } else if (pendingIndex >= pendingOrder.size) {
+                    pendingIndex = 0
+                }
+                smsAnimateNext = true
+                act.refresh(false)
+            }
         }
-        chipsRow.addView(regBtn, btnLp)
+        chipsRow.addView(regBtn, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { leftMargin = dp(act, 5) })
+
         smsCard.addView(chipsRow)
 
-        c.addView(smsCard, LinearLayout.LayoutParams(
+        // Long press to ignore
+        smsCard.setOnLongClickListener {
+            AlertDialog.Builder(act)
+                .setTitle("نادیده گرفتن پیامک")
+                .setMessage("این پیامک تراکنش نیست و حذف بشه؟")
+                .setPositiveButton("بله") { _, _ ->
+                    Db.get(act).writableDatabase.delete("tx", "id=?", arrayOf(curPending.id.toString()))
+                    Notifier.cancel(act, curPending.id)
+                    pendingOrder.remove(curPending.id)
+                    if (pendingOrder.isEmpty()) {
+                        allSavedUntil = System.currentTimeMillis() + 1500
+                        pendingIndex = 0
+                    } else if (pendingIndex >= pendingOrder.size) {
+                        pendingIndex = 0
+                    }
+                    smsAnimateNext = true
+                    act.refresh(false)
+                }
+                .setNegativeButton("لغو", null)
+                .show()
+            true
+        }
+
+        val mainLp = FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT
+        ).apply {
+            bottomMargin = if (M > 1) dp(act, 16) else 0
+        }
+        stackWrap.addView(smsCard, mainLp)
+
+        if (smsAnimateNext) {
+            smsAnimateNext = false
+            stackWrap.alpha = 0f
+            stackWrap.translationX = dp(act, 60).toFloat()
+            stackWrap.animate().alpha(1f).translationX(0f).setDuration(200).start()
+        }
+
+        c.addView(stackWrap, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply { bottomMargin = dp(act, 14) })
+    } else if (System.currentTimeMillis() < allSavedUntil) {
+        val remain = (allSavedUntil - System.currentTimeMillis()).coerceAtLeast(0L)
+        val doneRow = LinearLayout(this)
+        doneRow.orientation = LinearLayout.HORIZONTAL
+        doneRow.gravity = Gravity.CENTER
+        doneRow.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        doneRow.setPadding(dp(act, 12), dp(act, 10), dp(act, 12), dp(act, 10))
+
+        val check = IconView(this).apply {
+            kind = "check"
+            color = NC.MUTED
+        }
+        doneRow.addView(check, LinearLayout.LayoutParams(dp(act, 18), dp(act, 18)))
+        doneRow.addView(txt("همه‌ی پیامک‌ها ثبت شد", 13f, NC.MUTED, 400).apply {
+            setPadding(dp(act, 8), 0, 0, 0)
+        })
+
+        c.addView(doneRow, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(act, 14) })
+
+        c.postDelayed({
+            act.refresh(false)
+        }, remain + 50)
     }
 
-    // Next installment card: 5 permanent dots, red proportional to remaining days
+    // Next installment card
     val insts = ExtraDb.insts(this)
     val nextInst = insts.firstOrNull()
     if (nextInst != null) {
@@ -503,7 +677,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         }
     }
 
-    // Timeline transactions (filtered by selected rail account)
+    // Timeline
     val saved = allTxs.filter {
         it.status == "saved" &&
             it.accountId in validRailIds &&
@@ -649,10 +823,9 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         c.addView(row)
     }
 
-    // Bottom spacer
     c.addView(View(this), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(act, 140)))
 
-    // Accounts rail fixed above navigation
+    // Accounts rail
     val railLabels = ArrayList<String>()
     railLabels.add("همه")
     for (a in railAccounts) railLabels.add(a.name)
