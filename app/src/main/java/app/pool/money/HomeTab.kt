@@ -12,6 +12,7 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -134,6 +135,12 @@ private class AccountsRailView(c: Context) : View(c) {
     var initialSelected: Int = 0
     var onSelect: ((Int) -> Unit)? = null
 
+    private val touchSlop = ViewConfiguration.get(c).scaledTouchSlop
+    private var downX = 0f
+    private var downY = 0f
+    private var dragging = false
+    private var startSelected = 0
+
     private val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.parseColor("#2a2a2a")
         strokeWidth = dpf(c, 1f).coerceAtLeast(1f)
@@ -186,6 +193,32 @@ private class AccountsRailView(c: Context) : View(c) {
         }
     }
 
+    private fun nearestStop(x: Float): Int {
+        if (stopX.isEmpty()) return selected
+        var best = 0
+        var bestDist = Float.MAX_VALUE
+        for (i in stopX.indices) {
+            val d = Math.abs(stopX[i] - x)
+            if (d < bestDist) {
+                bestDist = d
+                best = i
+            }
+        }
+        return best
+    }
+
+    private fun animateIndicatorTo(target: Float) {
+        animator?.cancel()
+        animator = ValueAnimator.ofFloat(indicatorX, target).apply {
+            duration = 250
+            addUpdateListener {
+                indicatorX = it.animatedValue as Float
+                invalidate()
+            }
+            start()
+        }
+    }
+
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         computeStops(w.toFloat())
@@ -194,15 +227,7 @@ private class AccountsRailView(c: Context) : View(c) {
         if (!animated && selected != init && stopX.isNotEmpty()) {
             animated = true
             val target = stopX.getOrElse(selected) { indicatorX }
-            animator?.cancel()
-            animator = ValueAnimator.ofFloat(indicatorX, target).apply {
-                duration = 250
-                addUpdateListener {
-                    indicatorX = it.animatedValue as Float
-                    invalidate()
-                }
-                start()
-            }
+            animateIndicatorTo(target)
         } else if (stopX.isNotEmpty()) {
             indicatorX = stopX.getOrElse(selected) { indicatorX }
         }
@@ -254,15 +279,49 @@ private class AccountsRailView(c: Context) : View(c) {
 
     override fun onTouchEvent(ev: MotionEvent): Boolean {
         when (ev.actionMasked) {
-            MotionEvent.ACTION_DOWN -> return true
-            MotionEvent.ACTION_UP -> {
-                var best = 0
-                var bestDist = Float.MAX_VALUE
-                for (i in stopX.indices) {
-                    val d = Math.abs(stopX[i] - ev.x)
-                    if (d < bestDist) { bestDist = d; best = i }
+            MotionEvent.ACTION_DOWN -> {
+                downX = ev.x
+                downY = ev.y
+                dragging = false
+                startSelected = selected
+                parent?.requestDisallowInterceptTouchEvent(true)
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val dx = ev.x - downX
+                val dy = ev.y - downY
+                if (!dragging && Math.abs(dx) > touchSlop && Math.abs(dx) > Math.abs(dy)) {
+                    dragging = true
                 }
-                if (best != selected) onSelect?.invoke(best)
+                if (dragging) {
+                    val near = nearestStop(ev.x)
+                    if (near != selected) {
+                        selected = near
+                        indicatorX = stopX.getOrElse(near) { indicatorX }
+                        invalidate()
+                    }
+                }
+                return true
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                parent?.requestDisallowInterceptTouchEvent(false)
+                if (dragging) {
+                    val near = nearestStop(ev.x)
+                    selected = near
+                    val target = stopX.getOrElse(near) { indicatorX }
+                    if (near != startSelected) {
+                        onSelect?.invoke(near)
+                    } else {
+                        animateIndicatorTo(target)
+                    }
+                } else {
+                    val near = nearestStop(ev.x)
+                    if (near != selected) {
+                        selected = near
+                        onSelect?.invoke(near)
+                    }
+                }
+                dragging = false
                 return true
             }
         }
