@@ -1,6 +1,5 @@
 package app.pool.money
 
-import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
@@ -23,8 +22,8 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
     head.gravity = Gravity.CENTER_VERTICAL
     val tCol = LinearLayout(this)
     tCol.orientation = LinearLayout.VERTICAL
-    tCol.addView(tv("دارایی و تنظیمات", 20f, NC.WHITE, true))
-    tCol.addView(tv("ASSETS & SETTINGS", 10f, NC.MUTED))
+    tCol.addView(txt("دارایی و تنظیمات", 20f, NC.WHITE, 300))
+    tCol.addView(txt("ASSETS & SETTINGS", 10f, NC.MUTED, 400))
     head.addView(tCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
     c.addView(head)
 
@@ -33,7 +32,7 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
     etSearch.setText(searchQuery)
     etSearch.setTextColor(NC.WHITE)
     etSearch.setHintTextColor(NC.MUTED)
-    etSearch.setBackground(roundBg(NC.CARD, NC.STROKE, 14))
+    etSearch.setBackground(roundBg(NC.CARD, 0, 14))
     etSearch.setPadding(dp(this, 12), dp(this, 10), dp(this, 12), dp(this, 10))
     etSearch.addTextChangedListener(object : TextWatcher {
         override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -42,13 +41,16 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
             searchQuery = s?.toString() ?: ""
         }
     })
-    val lpSearch = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+    val lpSearch = LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT,
+        LinearLayout.LayoutParams.WRAP_CONTENT
+    )
     lpSearch.topMargin = dp(this, 12); lpSearch.bottomMargin = dp(this, 8)
     c.addView(etSearch, lpSearch)
 
-    val searchBtn = tv("جستجو کن", 13f, Color.BLACK, true).apply {
+    val searchBtn = txt("جستجو کن", 13f, Color.BLACK, 500).apply {
         gravity = Gravity.CENTER
-        background = roundBg(Color.WHITE, 0, 12)
+        background = roundBg(NC.WHITE, 0, 12)
         setPadding(0, dp(act, 9), 0, dp(act, 9))
         setOnClickListener { act.refresh(true) }
     }
@@ -58,7 +60,7 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
         val q = norm(searchQuery)
         val resBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = roundBg(NC.CARD, NC.STROKE, 16)
+            background = cardBg()
             setPadding(dp(act, 14), dp(act, 12), dp(act, 14), dp(act, 12))
         }
         var totalFound = 0
@@ -70,11 +72,13 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
             hay.contains(q)
         }
         if (txs.isNotEmpty()) {
-            resBox.addView(tv("تراکنش‌ها (${txs.size})", 11f, NC.MUTED).apply { setPadding(0, dp(act, 4), 0, dp(act, 4)) })
+            resBox.addView(txt("تراکنش‌ها (${txs.size})", 11f, NC.MUTED, 400).apply {
+                setPadding(0, dp(act, 4), 0, dp(act, 4))
+            })
             for (t in txs.take(10)) {
                 val accName = accs[t.accountId]?.name ?: "حساب"
                 val sign = if (t.type == "in") "+" else "-"
-                val row = tv("$sign${Money.fmt(t.amount)} · $accName · ${Jalali.formatShort(t.ts)} ${Jalali.formatTime(t.ts)}", 12f, NC.WHITE, true)
+                val row = txt("$sign${Money.fmt(t.amount)} · $accName · ${Jalali.formatShort(t.ts)} ${Jalali.formatTime(t.ts)}", 12f, NC.WHITE, 500)
                 row.setPadding(0, dp(act, 7), 0, dp(act, 7))
                 row.setOnClickListener { showTxDialog(t, accName) }
                 resBox.addView(row)
@@ -86,9 +90,11 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
             norm("${ins.provider} ${ins.title} ${ins.instAmount} ${Money.fmt(ins.instAmount)}").contains(q)
         }
         if (insts.isNotEmpty()) {
-            resBox.addView(tv("اقساط (${insts.size})", 11f, NC.MUTED).apply { setPadding(0, dp(act, 8), 0, dp(act, 4)) })
+            resBox.addView(txt("اقساط (${insts.size})", 11f, NC.MUTED, 400).apply {
+                setPadding(0, dp(act, 8), 0, dp(act, 4))
+            })
             for (ins in insts) {
-                val row = tv("${ins.provider} · ${ins.title} · قسط ${Money.fmt(ins.instAmount)}", 12f, NC.WHITE, true)
+                val row = txt("${ins.provider} · ${ins.title} · قسط ${Money.fmt(ins.instAmount)}", 12f, NC.WHITE, 500)
                 row.setPadding(0, dp(act, 7), 0, dp(act, 7))
                 row.setOnClickListener {
                     tab = 2
@@ -104,10 +110,12 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
             norm("${p.name} ${Math.abs(p.amount)} ${Money.fmt(Math.abs(p.amount))}").contains(q)
         }
         if (people.isNotEmpty()) {
-            resBox.addView(tv("اشخاص (${people.size})", 11f, NC.MUTED).apply { setPadding(0, dp(act, 8), 0, dp(act, 4)) })
+            resBox.addView(txt("اشخاص (${people.size})", 11f, NC.MUTED, 400).apply {
+                setPadding(0, dp(act, 8), 0, dp(act, 4))
+            })
             for (p in people) {
                 val sign = if (p.amount >= 0) "+" else "-"
-                val row = tv("${p.name} · $sign${Money.fmt(Math.abs(p.amount))}", 12f, NC.WHITE, true)
+                val row = txt("${p.name} · $sign${Money.fmt(Math.abs(p.amount))}", 12f, NC.WHITE, 500)
                 row.setPadding(0, dp(act, 7), 0, dp(act, 7))
                 row.setOnClickListener {
                     tab = 2
@@ -123,9 +131,11 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
             norm("${a.kind} ${a.amount} ${Money.fmt(a.amount)}").contains(q)
         }
         if (assets.isNotEmpty()) {
-            resBox.addView(tv("دارایی‌ها (${assets.size})", 11f, NC.MUTED).apply { setPadding(0, dp(act, 8), 0, dp(act, 4)) })
+            resBox.addView(txt("دارایی‌ها (${assets.size})", 11f, NC.MUTED, 400).apply {
+                setPadding(0, dp(act, 8), 0, dp(act, 4))
+            })
             for (a in assets) {
-                val row = tv("${a.kind} · ${Money.fmt(a.amount)} تومان", 12f, NC.WHITE, true)
+                val row = txt("${a.kind} · ${Money.fmt(a.amount)} تومان", 12f, NC.WHITE, 500)
                 row.setPadding(0, dp(act, 7), 0, dp(act, 7))
                 resBox.addView(row)
             }
@@ -133,27 +143,31 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
         }
 
         if (totalFound == 0) {
-            resBox.addView(tv("نتیجه‌ای پیدا نشد", 12f, NC.MUTED))
+            resBox.addView(txt("نتیجه‌ای پیدا نشد", 12f, NC.MUTED, 400))
         }
-        val lpRes = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        val lpRes = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        )
         lpRes.topMargin = dp(this, 10); lpRes.bottomMargin = dp(this, 10)
         c.addView(resBox, lpRes)
     }
 
+    // Assets
     val assets = ExtraDb.assets(this)
     val assetBox = LinearLayout(this)
     assetBox.orientation = LinearLayout.VERTICAL
-    assetBox.background = roundBg(NC.CARD, NC.STROKE, 18)
+    assetBox.background = cardBg()
     assetBox.setPadding(dp(this, 14), dp(this, 12), dp(this, 14), dp(this, 12))
     val aTop = LinearLayout(this)
     aTop.orientation = LinearLayout.HORIZONTAL
-    aTop.addView(tv("دارایی‌ها (طلا، دلار و...)", 12f, NC.MUTED), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-    aTop.addView(tv("+ افزودن", 12f, NC.WHITE, true).apply {
+    aTop.addView(txt("دارایی‌ها (طلا، دلار و...)", 12f, NC.MUTED, 400), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+    aTop.addView(txt("+ افزودن", 12f, NC.WHITE, 500).apply {
         setOnClickListener { addAssetDialog() }
     })
     assetBox.addView(aTop)
     if (assets.isEmpty()) {
-        assetBox.addView(tv("دارایی ثبت نشده", 12f, NC.MUTED).apply {
+        assetBox.addView(txt("دارایی ثبت نشده", 12f, NC.MUTED, 400).apply {
             setPadding(0, dp(act, 8), 0, 0)
         })
     } else {
@@ -161,27 +175,34 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
             val r = LinearLayout(this)
             r.orientation = LinearLayout.HORIZONTAL
             r.setPadding(0, dp(this, 8), 0, 0)
-            r.addView(tv(a.kind, 14f, NC.WHITE, true), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            r.addView(tv(Money.fmt(a.amount) + " تومان", 13f, NC.WHITE))
+            r.addView(txt(a.kind, 14f, NC.WHITE, 500), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            r.addView(mono("${Money.fmt(a.amount)} تومان", 13f, NC.WHITE, false))
             assetBox.addView(r)
         }
     }
-    val lpAsset = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+    val lpAsset = LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT,
+        LinearLayout.LayoutParams.WRAP_CONTENT
+    )
     lpAsset.topMargin = dp(this, 12); lpAsset.bottomMargin = dp(this, 10)
     c.addView(assetBox, lpAsset)
 
+    // Tools
     val tools = LinearLayout(this)
     tools.orientation = LinearLayout.VERTICAL
-    tools.background = roundBg(NC.CARD, NC.STROKE, 18)
+    tools.background = cardBg()
     tools.setPadding(dp(this, 12), dp(this, 10), dp(this, 12), dp(this, 10))
 
     fun addTool(label: String, action: () -> Unit) {
-        val b = tv(label, 13f, NC.WHITE, true).apply {
-            background = roundBg(NC.CARD2, NC.STROKE, 12)
+        val b = txt(label, 13f, NC.WHITE, 500).apply {
+            background = tileBg()
             setPadding(dp(act, 12), dp(act, 10), dp(act, 12), dp(act, 10))
             setOnClickListener { action() }
         }
-        val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        val lp = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        )
         lp.topMargin = dp(act, 6); lp.bottomMargin = dp(act, 6)
         tools.addView(b, lp)
     }
@@ -205,17 +226,20 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
     }
     addTool("تنظیم سقف بودجه ماهانه") { setBudgetDialog() }
     addTool("پاک‌کردن همه تراکنش‌ها") {
-        AlertDialog.Builder(act)
-            .setMessage("همه تراکنش‌ها پاک بشن؟ حساب‌ها می‌مونن.")
-            .setPositiveButton("پاک کن") { _, _ ->
-                Repo.deleteAllTx(act)
-                act.refresh(true)
-            }
-            .setNegativeButton("لغو", null)
-            .show()
+        act.showNothingConfirm(
+            "پاک‌کردن همه تراکنش‌ها",
+            message = "همه تراکنش‌ها پاک بشن؟ حساب‌ها می‌مونن.",
+            positive = "پاک کن"
+        ) {
+            Repo.deleteAllTx(act)
+            act.refresh(true)
+        }
     }
 
-    val lpTools = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+    val lpTools = LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT,
+        LinearLayout.LayoutParams.WRAP_CONTENT
+    )
     lpTools.bottomMargin = dp(this, 12)
     c.addView(tools, lpTools)
 }
