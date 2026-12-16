@@ -9,6 +9,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.drawable.GradientDrawable
+import android.os.SystemClock
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
@@ -47,13 +48,34 @@ private class HeroDottedBgView(c: Context) : View(c) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
     private val sp = dp(c, 9).toFloat().coerceAtLeast(6f)
     private val r = dpf(c, 1.2f).coerceAtLeast(1.2f)
+    private val wobbleAmp = dpf(c, 1.15f)
+
     private var phase = 0f
+    private var waveTime = 0f
+    private var energy = 0f
+    private var scrubbing = false
+    private var lastFrameMs = 0L
 
     fun setPhase(pos: Float) {
-        if (Math.abs(pos - phase) > 0.004f) {
+        if (Math.abs(pos - phase) > 0.003f) {
             phase = pos
             invalidate()
         }
+    }
+
+    fun setScrubbing(active: Boolean) {
+        scrubbing = active
+        if (active) {
+            energy = 1f
+        } else if (energy < 0.80f) {
+            energy = 0.80f
+        }
+        invalidate()
+    }
+
+    fun kickSettle() {
+        if (energy < 0.85f) energy = 0.85f
+        invalidate()
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -61,6 +83,20 @@ private class HeroDottedBgView(c: Context) : View(c) {
         val w = width.toFloat()
         val h = height.toFloat()
         if (w <= 0 || h <= 0) return
+
+        val nowMs = SystemClock.uptimeMillis()
+        if (lastFrameMs == 0L) lastFrameMs = nowMs
+        val dt = ((nowMs - lastFrameMs).coerceIn(0L, 48L)) / 1000f
+        lastFrameMs = nowMs
+        if (energy > 0.01f) {
+            waveTime += dt * 6.4f
+            if (!scrubbing) {
+                energy = (energy - dt * 1.05f).coerceAtLeast(0f)
+            }
+            postInvalidateOnAnimation()
+        }
+
+        val activeWave = energy > 0.01f
         val xShift = (((phase * sp * 0.45f) % sp) + sp) % sp
         val yShift = (((phase * sp * 0.18f) % sp) + sp) % sp
         var y = sp / 2f + yShift - sp
@@ -70,9 +106,19 @@ private class HeroDottedBgView(c: Context) : View(c) {
             while (x < w + sp) {
                 val fx = (1f - x / w).coerceIn(0f, 1f)
                 val base = (0.20f + 0.80f * fx) * (0.25f + 0.75f * fy)
-                val wave = 0.86f + 0.14f * kotlin.math.sin(phase * 2.2f + (x + y) * 0.018f)
-                p.alpha = (48f * base * wave).toInt().coerceIn(0, 72)
-                canvas.drawCircle(x, y, r, p)
+                if (activeWave) {
+                    val wave = 1f + energy * 0.14f * kotlin.math.sin(
+                        waveTime + (x + y) * 0.022f
+                    )
+                    p.alpha = (54f * base * wave).toInt().coerceIn(0, 86)
+                    val wy = energy * wobbleAmp * kotlin.math.sin(
+                        waveTime * 0.85f + x * 0.045f
+                    )
+                    canvas.drawCircle(x, y + wy, r, p)
+                } else {
+                    p.alpha = (54f * base).toInt().coerceIn(0, 86)
+                    canvas.drawCircle(x, y, r, p)
+                }
                 x += sp
             }
             y += sp
@@ -1308,9 +1354,17 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         onStart = {
             settleAnimator?.cancel()
             settleAnimator = null
+            dotBg.setScrubbing(true)
         }
-        onScrub = { pos -> applyVisualPos(pos) }
-        onSelect = { idx -> animateToPos(idx) }
+        onScrub = { pos ->
+            dotBg.setScrubbing(true)
+            applyVisualPos(pos)
+        }
+        onSelect = { idx ->
+            dotBg.setScrubbing(false)
+            dotBg.kickSettle()
+            animateToPos(idx)
+        }
     }
     railView = rv
 
