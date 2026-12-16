@@ -49,6 +49,7 @@ private class PendingIndicatorView(c: Context) : View(c) {
     var total: Int = 1
     var current: Int = 1
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val cells = 6
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
@@ -56,51 +57,43 @@ private class PendingIndicatorView(c: Context) : View(c) {
         val w = width.toFloat()
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
-        val cy = h / 2f
-        val activeW = dpf(context, 9f)
-        val pillH = dpf(context, 1.8f)
-        val activeIdx = (current - 1).coerceIn(0, total - 1)
 
-        if (total <= 7) {
-            val step = (w - activeW) / (total - 1).coerceAtLeast(1)
-            for (i in 0 until total) {
-                val cx = w - activeW / 2f - i * step
-                if (i == activeIdx) {
+        val side = dpf(context, 3.4f).coerceAtLeast(2.5f)
+        val gap = ((w - cells * side) / (cells - 1).coerceAtLeast(1)).coerceAtLeast(dpf(context, 2f))
+        val cy = h / 2f
+        val ratio = (current.toFloat() / total.toFloat()).coerceIn(0.05f, 1f)
+        val fillUnits = ratio * cells
+        val activeIdx = (kotlin.math.ceil(fillUnits.toDouble()).toInt() - 1).coerceIn(0, cells - 1)
+
+        for (i in 0 until cells) {
+            val cx = w - side / 2f - i * (side + gap)
+            val coverage = (fillUnits - i).coerceIn(0f, 1f)
+
+            when {
+                i < activeIdx -> {
+                    p.style = Paint.Style.FILL
+                    p.color = Color.parseColor("#8C8C8C")
+                    val rect = RectF(cx - side / 2f, cy - side / 2f, cx + side / 2f, cy + side / 2f)
+                    canvas.drawRoundRect(rect, dpf(context, 1.1f), dpf(context, 1.1f), p)
+                }
+                i == activeIdx -> {
+                    val capW = (side + dpf(context, 3.8f) * coverage).coerceIn(side, side + dpf(context, 5.2f))
+                    val capH = dpf(context, 5.4f)
                     p.style = Paint.Style.FILL
                     p.color = NC.WHITE
-                    val rect = RectF(
-                        cx - activeW / 2f, cy - pillH,
-                        cx + activeW / 2f, cy + pillH
-                    )
-                    canvas.drawRoundRect(rect, pillH, pillH, p)
-                } else {
+                    val rect = RectF(cx - capW / 2f, cy - capH / 2f, cx + capW / 2f, cy + capH / 2f)
+                    canvas.drawRoundRect(rect, capH / 2f, capH / 2f, p)
+
+                    p.color = NC.RED
+                    canvas.drawCircle(cx, cy, dpf(context, 1.35f), p)
+                }
+                else -> {
                     p.style = Paint.Style.FILL
-                    p.color = Color.parseColor("#3A3A3A")
-                    canvas.drawCircle(cx, cy, dpf(context, 1.7f), p)
+                    p.color = Color.parseColor("#282828")
+                    val rect = RectF(cx - side / 2f, cy - side / 2f, cx + side / 2f, cy + side / 2f)
+                    canvas.drawRoundRect(rect, dpf(context, 1.1f), dpf(context, 1.1f), p)
                 }
             }
-        } else {
-            val startX = w - activeW / 2f
-            val endX = activeW / 2f
-            p.style = Paint.Style.STROKE
-            p.color = Color.parseColor("#2A2A2A")
-            p.strokeWidth = dpf(context, 1.2f)
-            canvas.drawLine(startX, cy, endX, cy, p)
-
-            p.style = Paint.Style.FILL
-            p.color = Color.parseColor("#3A3A3A")
-            for (t in 0..4) {
-                val tx = startX + (endX - startX) * t / 4f
-                canvas.drawCircle(tx, cy, dpf(context, 1.2f), p)
-            }
-            val frac = (activeIdx.toFloat() / (total - 1).toFloat()).coerceIn(0f, 1f)
-            val thumbCx = startX + (endX - startX) * frac
-            p.color = NC.WHITE
-            val rect = RectF(
-                thumbCx - activeW / 2f, cy - pillH,
-                thumbCx + activeW / 2f, cy + pillH
-            )
-            canvas.drawRoundRect(rect, pillH, pillH, p)
         }
     }
 }
@@ -108,8 +101,7 @@ private class PendingIndicatorView(c: Context) : View(c) {
 private class HeroDottedBgView(c: Context) : View(c) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
     private val sp = dp(c, 9).toFloat().coerceAtLeast(6f)
-    private val r = dpf(c, 1.2f).coerceAtLeast(1.2f)
-    private val wobbleAmp = dpf(c, 1.15f)
+    private val baseR = dpf(c, 1.25f).coerceAtLeast(1.25f)
 
     private var phase = 0f
     private var waveTime = 0f
@@ -126,16 +118,17 @@ private class HeroDottedBgView(c: Context) : View(c) {
 
     fun setScrubbing(active: Boolean) {
         scrubbing = active
-        if (active) {
-            energy = 1f
-        } else if (energy < 0.80f) {
-            energy = 0.80f
-        }
+        energy = if (active) maxOf(energy, 1.15f) else maxOf(energy, 1.30f)
+        invalidate()
+    }
+
+    fun kick(amount: Float = 0.42f) {
+        energy = (energy + amount).coerceAtMost(1.7f)
         invalidate()
     }
 
     fun kickSettle() {
-        if (energy < 0.85f) energy = 0.85f
+        energy = maxOf(energy, 1.35f)
         invalidate()
     }
 
@@ -149,36 +142,39 @@ private class HeroDottedBgView(c: Context) : View(c) {
         if (lastFrameMs == 0L) lastFrameMs = nowMs
         val dt = ((nowMs - lastFrameMs).coerceIn(0L, 48L)) / 1000f
         lastFrameMs = nowMs
+
         if (energy > 0.01f) {
-            waveTime += dt * 6.4f
+            waveTime += dt * 8.8f
             if (!scrubbing) {
-                energy = (energy - dt * 1.05f).coerceAtLeast(0f)
+                energy = (energy - dt * 0.62f).coerceAtLeast(0f)
             }
             postInvalidateOnAnimation()
         }
 
-        val activeWave = energy > 0.01f
-        val xShift = (((phase * sp * 0.45f) % sp) + sp) % sp
-        val yShift = (((phase * sp * 0.18f) % sp) + sp) % sp
+        val active = energy > 0.01f
+        val xShift = (((phase * sp * 0.42f) % sp) + sp) % sp
+        val yShift = (((phase * sp * 0.15f) % sp) + sp) % sp
+        val baseAlpha = 54f
+
         var y = sp / 2f + yShift - sp
         while (y < h + sp) {
             val fy = (1f - y / h).coerceIn(0f, 1f)
             var x = sp / 2f + xShift - sp
             while (x < w + sp) {
                 val fx = (1f - x / w).coerceIn(0f, 1f)
-                val base = (0.20f + 0.80f * fx) * (0.25f + 0.75f * fy)
-                if (activeWave) {
-                    val wave = 1f + energy * 0.14f * kotlin.math.sin(
-                        waveTime + (x + y) * 0.022f
-                    )
-                    p.alpha = (54f * base * wave).toInt().coerceIn(0, 86)
-                    val wy = energy * wobbleAmp * kotlin.math.sin(
-                        waveTime * 0.85f + x * 0.045f
-                    )
-                    canvas.drawCircle(x, y + wy, r, p)
+                val spatial = (0.20f + 0.80f * fx) * (0.25f + 0.75f * fy)
+                if (active) {
+                    val band1 = kotlin.math.sin(waveTime * 1.25f - x * 0.055f + y * 0.030f)
+                    val band2 = kotlin.math.sin(waveTime * 0.85f + x * 0.035f - y * 0.045f)
+                    val wave = 1f + energy * (0.30f * band1 + 0.16f * band2)
+                    p.alpha = (baseAlpha * spatial * wave).toInt().coerceIn(0, 132)
+                    val dx = energy * dpf(context, 1.6f) * kotlin.math.sin(waveTime * 0.9f + y * 0.05f)
+                    val dy = energy * dpf(context, 2.0f) * kotlin.math.sin(waveTime * 1.15f + x * 0.06f)
+                    val radius = baseR * (1f + energy * 0.42f * (0.5f + 0.5f * band1))
+                    canvas.drawCircle(x + dx, y + dy, radius, p)
                 } else {
-                    p.alpha = (54f * base).toInt().coerceIn(0, 86)
-                    canvas.drawCircle(x, y, r, p)
+                    p.alpha = (baseAlpha * spatial).toInt().coerceIn(0, 86)
+                    canvas.drawCircle(x, y, baseR, p)
                 }
                 x += sp
             }
@@ -999,11 +995,20 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
                 total = M
                 current = N
             }
-            counterRow.addView(indicator, LinearLayout.LayoutParams(dp(act, 46), dp(act, 12)).apply {
-                leftMargin = dp(act, 10)
+            counterRow.addView(indicator, LinearLayout.LayoutParams(dp(act, 46), dp(act, 16)).apply {
                 gravity = Gravity.CENTER_VERTICAL
             })
-            counterRow.addView(mono("$N از $M", 12f, NC.MUTED, false))
+            counterRow.addView(
+                mono("$N از $M", 12f, NC.MUTED, false).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                },
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    rightMargin = dp(act, 12)
+                }
+            )
             smsTop.addView(counterRow)
         }
         smsCard.addView(smsTop)
@@ -1277,6 +1282,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     var railView: AccountsRailView? = null
     var settleAnimator: ValueAnimator? = null
     var visualPos = committedIdx.toFloat()
+    var lastDotDetent = committedIdx
 
     fun syncPair(host: FrameLayout, v1: View, v2: View) {
         if (v1.parent != host) {
@@ -1408,10 +1414,16 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         onStart = {
             settleAnimator?.cancel()
             settleAnimator = null
+            lastDotDetent = Math.round(visualPos)
             dotBg.setScrubbing(true)
         }
         onScrub = { pos ->
             dotBg.setScrubbing(true)
+            val detent = Math.round(pos).coerceIn(0, (railLabels.size - 1).coerceAtLeast(0))
+            if (detent != lastDotDetent) {
+                lastDotDetent = detent
+                dotBg.kick(0.40f)
+            }
             applyVisualPos(pos)
         }
         onSelect = { idx ->
