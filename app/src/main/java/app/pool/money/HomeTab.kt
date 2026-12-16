@@ -27,6 +27,32 @@ private var allSavedUntil = 0L
 private fun spf(c: Context, v: Float): Float =
     TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, v, c.resources.displayMetrics)
 
+private class HeroDottedBgView(c: Context) : View(c) {
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+    private val sp = dp(c, 9).toFloat().coerceAtLeast(6f)
+    private val r = dpf(c, 1.2f).coerceAtLeast(1.2f)
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (w <= 0 || h <= 0) return
+        var y = sp / 2f
+        while (y < h) {
+            val fy = (1f - y / h).coerceIn(0f, 1f) // top bright -> bottom dim
+            var x = sp / 2f
+            while (x < w) {
+                val fx = (x / w).coerceIn(0f, 1f) // left dim -> right bright
+                val factor = (0.20f + 0.80f * fx) * (0.25f + 0.75f * fy)
+                p.alpha = (46f * factor).toInt().coerceIn(0, 64)
+                canvas.drawCircle(x, y, r, p)
+                x += sp
+            }
+            y += sp
+        }
+    }
+}
+
 private class CheckView(c: Context) : View(c) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = NC.MUTED
@@ -57,14 +83,12 @@ private class TimelineRailView(c: Context) : View(c) {
         super.onDraw(canvas)
         val cx = width / 2f
         val cy = dpf(context, 17f)
-
         val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#222222")
             strokeWidth = dpf(context, 1f).coerceAtLeast(1.5f)
         }
         if (!isFirst) canvas.drawLine(cx, 0f, cx, cy, linePaint)
         if (!isLast) canvas.drawLine(cx, cy, cx, height.toFloat(), linePaint)
-
         if (filled) {
             val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.parseColor("#333333")
@@ -134,12 +158,10 @@ private class AccountsRailView(c: Context) : View(c) {
         textAlign = Paint.Align.CENTER
         typeface = c.fontText(400)
     }
-
     private var stopX = FloatArray(0)
     private var indicatorX = 0f
     private var animator: ValueAnimator? = null
     private var animated = false
-
     private val lineY = dpf(c, 14f)
     private val labelBaselineY = dpf(c, 48f)
 
@@ -160,8 +182,7 @@ private class AccountsRailView(c: Context) : View(c) {
         val m = computeMargin(w)
         val usable = (w - 2 * m).coerceAtLeast(1f)
         stopX = FloatArray(n) { i ->
-            if (n == 1) w - m
-            else w - m - i * usable / (n - 1)
+            if (n == 1) w - m else w - m - i * usable / (n - 1)
         }
     }
 
@@ -191,11 +212,9 @@ private class AccountsRailView(c: Context) : View(c) {
         super.onDraw(canvas)
         val w = width.toFloat()
         if (labels.isEmpty() || w <= 0) return
-
         val m = computeMargin(w)
         val left = m.coerceAtMost(w / 2f)
         val right = (w - m).coerceAtLeast(w / 2f)
-
         val tickStep = dpf(context, 8f).coerceAtLeast(6f)
         var x = left
         while (x <= right + 0.5f) {
@@ -206,19 +225,16 @@ private class AccountsRailView(c: Context) : View(c) {
             }
             x += tickStep
         }
-
         for (i in stopX.indices) {
             val sx = stopX[i]
             val half = dpf(context, 8.5f)
             canvas.drawLine(sx, lineY - half, sx, lineY + half, majorTickPaint)
         }
-
         if (stopX.isNotEmpty()) {
             val indX = if (animator?.isRunning == true) indicatorX else stopX.getOrElse(selected) { indicatorX }
             val half = dpf(context, 12.5f)
             canvas.drawLine(indX, lineY - half, indX, lineY + half, indicatorPaint)
         }
-
         for (i in labels.indices) {
             val paint = if (i == selected) labelActive else labelInactive
             val tx = stopX.getOrElse(i) { w / 2f }
@@ -232,9 +248,7 @@ private class AccountsRailView(c: Context) : View(c) {
     private fun ellipsize(s: String, paint: Paint, maxWidth: Float): String {
         if (paint.measureText(s) <= maxWidth) return s
         var t = s
-        while (t.length > 1 && paint.measureText("$t…") > maxWidth) {
-            t = t.dropLast(1)
-        }
+        while (t.length > 1 && paint.measureText("$t…") > maxWidth) t = t.dropLast(1)
         return "$t…"
     }
 
@@ -268,7 +282,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     }
 
     val topWrap = FrameLayout(this)
-    val dotBg = DottedBgView(this)
+    val dotBg = HeroDottedBgView(this)
     topWrap.addView(
         dotBg,
         FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(act, 240))
@@ -279,7 +293,6 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     topContent.layoutDirection = View.LAYOUT_DIRECTION_RTL
     topContent.setPadding(0, dp(act, 2), 0, 0)
 
-    // Header
     val header = LinearLayout(this)
     header.orientation = LinearLayout.HORIZONTAL
     header.gravity = Gravity.CENTER_VERTICAL
@@ -313,7 +326,6 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     header.addView(searchTile, LinearLayout.LayoutParams(dp(act, 44), dp(act, 44)))
     topContent.addView(header)
 
-    // Data
     val rawAccounts = Repo.accounts(this)
     val railAccounts = rawAccounts.filterNot {
         it.name.startsWith("تست A") || it.name.startsWith("تست B")
@@ -330,7 +342,6 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         accBal[a.id] = bal
     }
 
-    // Hero
     val selAcc = if (selectedAccId == null) null else railAccounts.firstOrNull { it.id == selectedAccId }
     val heroName = if (selAcc == null) "کیفت" else selAcc.name.removePrefix("بانک ").trim().ifEmpty { selAcc.name }
     val heroBal = if (selAcc == null) accBal.values.sum() else (accBal[selAcc.id] ?: 0L)
@@ -374,7 +385,6 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     )
     c.addView(topWrap)
 
-    // Sync pending queue
     val pendingList = allTxs.filter { it.status == "pending" }.sortedBy { it.id }
     val pendingIds = pendingList.map { it.id }
     pendingOrder.removeAll { it !in pendingIds }
@@ -396,31 +406,26 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         if (M > 2) {
             val layer2 = View(this)
             layer2.background = roundBg(Color.parseColor("#0a0a0a"), 0, 18)
-            val lp2 = FrameLayout.LayoutParams(
+            stackWrap.addView(layer2, FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
             ).apply {
                 leftMargin = dp(act, 20)
                 rightMargin = dp(act, 20)
                 topMargin = dp(act, 16)
-                bottomMargin = 0
-            }
-            stackWrap.addView(layer2, lp2)
+            })
         }
-
         if (M > 1) {
             val layer1 = View(this)
             layer1.background = roundBg(Color.parseColor("#0d0d0d"), 0, 18)
-            val lp1 = FrameLayout.LayoutParams(
+            stackWrap.addView(layer1, FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
             ).apply {
                 leftMargin = dp(act, 10)
                 rightMargin = dp(act, 10)
                 topMargin = dp(act, 8)
-                bottomMargin = 0
-            }
-            stackWrap.addView(layer1, lp1)
+            })
         }
 
         val smsCard = LinearLayout(this)
@@ -437,12 +442,15 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         val titleWrap = LinearLayout(this)
         titleWrap.orientation = LinearLayout.HORIZONTAL
         titleWrap.gravity = Gravity.CENTER_VERTICAL
-        val redDot = View(this)
-        redDot.background = roundBg(NC.RED, 0, 4)
-        titleWrap.addView(redDot, LinearLayout.LayoutParams(dp(act, 7), dp(act, 7)))
-        titleWrap.addView(txt("پیامک جدید از $accName", 13f, NC.MUTED, 400).apply {
-            setPadding(dp(act, 8), 0, 0, 0)
+        titleWrap.layoutDirection = View.LAYOUT_DIRECTION_RTL
+
+        val redSquare = View(this)
+        redSquare.background = roundBg(NC.RED, 0, 1)
+        titleWrap.addView(redSquare, LinearLayout.LayoutParams(dp(act, 7), dp(act, 7)).apply {
+            leftMargin = dp(act, 8)
         })
+        titleWrap.addView(txt("پیامک جدید از $accName", 13f, NC.MUTED, 400))
+
         smsTop.addView(titleWrap, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
         if (M > 1) {
@@ -458,11 +466,10 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
                 val bar = View(this)
                 val active = (b == (N - 1).coerceIn(0, 2))
                 bar.background = roundBg(if (active) NC.WHITE else Color.parseColor("#333333"), 0, 2)
-                val lpBar = LinearLayout.LayoutParams(dp(act, 12), dp(act, 3)).apply {
+                barsWrap.addView(bar, LinearLayout.LayoutParams(dp(act, 12), dp(act, 3)).apply {
                     leftMargin = dp(act, 2)
                     rightMargin = dp(act, 2)
-                }
-                barsWrap.addView(bar, lpBar)
+                })
             }
             counterRow.addView(barsWrap)
             counterRow.addView(mono("$N از $M", 12f, NC.MUTED, false).apply {
@@ -510,10 +517,10 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
                     act.refresh(false)
                 }
             }
-            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                leftMargin = dp(act, 5)
-            }
-            chipsRow.addView(chip, lp)
+            chipsRow.addView(chip, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { leftMargin = dp(act, 5) })
         }
 
         val laterBtn = txt("بعداً", 12f, Color.parseColor("#aaaaaa"), 500).apply {
@@ -586,13 +593,10 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             true
         }
 
-        val mainLp = FrameLayout.LayoutParams(
+        stackWrap.addView(smsCard, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.WRAP_CONTENT
-        ).apply {
-            bottomMargin = if (M > 1) dp(act, 16) else 0
-        }
-        stackWrap.addView(smsCard, mainLp)
+        ).apply { bottomMargin = if (M > 1) dp(act, 16) else 0 })
 
         if (smsAnimateNext) {
             smsAnimateNext = false
@@ -624,12 +628,9 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply { bottomMargin = dp(act, 14) })
 
-        c.postDelayed({
-            act.refresh(false)
-        }, remain + 50)
+        c.postDelayed({ act.refresh(false) }, remain + 50)
     }
 
-    // Next installment card (5 dots permanent, red proportional to remaining days)
     val insts = ExtraDb.insts(this)
     val nextInst = insts.firstOrNull()
     if (nextInst != null) {
@@ -686,14 +687,12 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         }
     }
 
-    // Timeline transactions
     var saved = allTxs.filter {
         it.status == "saved" &&
             it.accountId in validRailIds &&
             (selectedAccId == null || it.accountId == selectedAccId)
     }
 
-    // When "همه" selected, show only ONE leg per transfer (prefer outgoing leg)
     if (selectedAccId == null) {
         val transferOutGroups = saved.filter { it.groupId != null && it.type == "out" }
             .mapNotNull { it.groupId }.toSet()
@@ -732,7 +731,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             val cat = parts[1]
             val itemsRaw = if (parts.size >= 3) parts[2] else ""
             val itemsFmt = if (itemsRaw.isNotBlank()) {
-                val arr = itemsRaw.split("،").map { it.trim() }.filter { it.isNotEmpty() }
+                val arr = itemsRaw.split(Regex("[،,]|\\s+و\\s+")).map { it.trim() }.filter { it.isNotEmpty() }
                 if (arr.size > 2) "${arr.take(2).joinToString("، ")} و ${arr.size - 2} مورد دیگه"
                 else itemsRaw
             } else ""
@@ -853,7 +852,6 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
 
     c.addView(View(this), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(act, 140)))
 
-    // Accounts rail
     val railLabels = ArrayList<String>()
     railLabels.add("همه")
     for (a in railAccounts) railLabels.add(a.name)
