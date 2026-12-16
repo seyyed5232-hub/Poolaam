@@ -639,19 +639,6 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
             LinearLayout.LayoutParams.WRAP_CONTENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply { rightMargin = dp(act, 8) })
-        val regBtn = txt("ثبت تراکنش", 13f, Color.BLACK, 500).apply {
-            isSingleLine = true
-            gravity = Gravity.CENTER
-            background = roundBg(NC.WHITE, 0, 12)
-            setPadding(dp(act, 18), dp(act, 9), dp(act, 18), dp(act, 9))
-            setOnClickListener {
-                Repo.setSaved(act, t.id)
-                Notifier.cancel(act, t.id)
-                dlg.dismiss()
-                act.refresh(true)
-            }
-        }
-        pendingRow.addView(regBtn)
         root.addView(pendingRow, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
@@ -711,19 +698,26 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
     root.addView(actionsRow, LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT,
         LinearLayout.LayoutParams.WRAP_CONTENT
-    ).apply { bottomMargin = dp(act, 10) })
+    ).apply { bottomMargin = dp(act, if (t.status == "pending") 10 else 4) })
 
-    val closeBtn = txt("بستن", 14f, Color.BLACK, 500).apply {
-        isSingleLine = true
-        gravity = Gravity.CENTER
-        background = roundBg(NC.WHITE, 0, 12)
-        setPadding(0, dp(act, 12), 0, dp(act, 12))
-        setOnClickListener { dlg.dismiss() }
+    if (t.status == "pending") {
+        val regBtn = txt("ثبت تراکنش", 14f, Color.BLACK, 500).apply {
+            isSingleLine = true
+            gravity = Gravity.CENTER
+            background = roundBg(NC.WHITE, 0, 12)
+            setPadding(0, dp(act, 12), 0, dp(act, 12))
+            setOnClickListener {
+                Repo.setSaved(act, t.id)
+                Notifier.cancel(act, t.id)
+                dlg.dismiss()
+                act.refresh(true)
+            }
+        }
+        root.addView(regBtn, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
     }
-    root.addView(closeBtn, LinearLayout.LayoutParams(
-        LinearLayout.LayoutParams.MATCH_PARENT,
-        LinearLayout.LayoutParams.WRAP_CONTENT
-    ))
 
     dlg.setOnDismissListener {
         act.refresh(false)
