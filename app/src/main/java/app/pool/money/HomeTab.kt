@@ -31,9 +31,9 @@ private class TimelineRailView(c: android.content.Context) : View(c) {
         val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = activeColor
             style = Paint.Style.STROKE
-            strokeWidth = dp(context, 1.5f.toInt()).toFloat().coerceAtLeast(2f)
+            strokeWidth = dp(context, 2).toFloat().coerceAtLeast(2f)
         }
-        canvas.drawCircle(cx, cy, dp(context, 4.5f.toInt()).toFloat(), ringPaint)
+        canvas.drawCircle(cx, cy, dp(context, 4).toFloat().coerceAtLeast(4f), ringPaint)
     }
 }
 
@@ -45,7 +45,7 @@ private class ProgressDotsView(c: android.content.Context) : View(c) {
         super.onDraw(canvas)
         if (total <= 0) return
         val gap = dp(context, 5).toFloat()
-        val r = dp(context, 2.5f.toInt()).toFloat()
+        val r = dp(context, 3).toFloat().coerceAtLeast(2.5f)
         val totalW = total * (r * 2) + (total - 1) * gap
         var x = (width - totalW) / 2f + r
         val cy = height / 2f
@@ -75,13 +75,12 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     val dotBg = DottedBgView(this)
     topWrap.addView(
         dotBg,
-        FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(this, 210))
+        FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(act, 210))
     )
 
     val topContent = LinearLayout(this)
     topContent.orientation = LinearLayout.VERTICAL
-    val topPad = dp(this, 2)
-    topContent.setPadding(0, topPad, 0, 0)
+    topContent.setPadding(0, dp(act, 2), 0, 0)
 
     // Header
     val header = LinearLayout(this)
@@ -112,9 +111,9 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     }
     searchTile.addView(
         searchIc,
-        FrameLayout.LayoutParams(dp(this, 20), dp(this, 20), Gravity.CENTER)
+        FrameLayout.LayoutParams(dp(act, 20), dp(act, 20), Gravity.CENTER)
     )
-    header.addView(searchTile, LinearLayout.LayoutParams(dp(this, 40), dp(this, 40)))
+    header.addView(searchTile, LinearLayout.LayoutParams(dp(act, 40), dp(act, 40)))
     topContent.addView(header)
 
     // Data for hero
@@ -141,7 +140,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     val avgDaily = monthExp / jd.jd.coerceAtLeast(1)
 
     // Hero swipeable
-    val screenW = resources.displayMetrics.widthPixels - dp(this, 36)
+    val screenW = resources.displayMetrics.widthPixels - dp(act, 36)
     val hScroll = HorizontalScrollView(this)
     hScroll.isHorizontalScrollBarEnabled = false
     hScroll.layoutDirection = View.LAYOUT_DIRECTION_RTL
@@ -157,7 +156,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         line2: String,
         sub: String
     ): LinearLayout {
-        val box = LinearLayout(this)
+        val box = LinearLayout(act)
         box.orientation = LinearLayout.VERTICAL
         box.gravity = Gravity.CENTER_HORIZONTAL
         box.setPadding(dp(act, 8), dp(act, 18), dp(act, 8), dp(act, 8))
@@ -201,7 +200,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     hScroll.addView(pagesRow)
     topContent.addView(
         hScroll,
-        LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(this, 132)).apply {
+        LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(act, 132)).apply {
             topMargin = dp(act, 8)
         }
     )
@@ -210,12 +209,11 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     val dotsRow = LinearLayout(this)
     dotsRow.orientation = LinearLayout.HORIZONTAL
     dotsRow.gravity = Gravity.CENTER
-    val dotViews = ArrayList<View>()
     for (i in 0..2) {
         val d = View(this)
         val lp = LinearLayout.LayoutParams(
-            dp(this, if (i == heroPageState) 18 else 4),
-            dp(this, 4)
+            dp(act, if (i == heroPageState) 18 else 4),
+            dp(act, 4)
         ).apply {
             leftMargin = dp(act, 3)
             rightMargin = dp(act, 3)
@@ -225,7 +223,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             heroPageState = i
             hScroll.smoothScrollTo(i * screenW, 0)
             for (j in 0..2) {
-                val v = dotsRow.getChildAt(j)
+                val v = dotsRow.getChildAt(j) ?: continue
                 val params = v.layoutParams as LinearLayout.LayoutParams
                 params.width = dp(act, if (j == heroPageState) 18 else 4)
                 v.layoutParams = params
@@ -233,7 +231,6 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             }
         }
         dotsRow.addView(d, lp)
-        dotViews.add(d)
     }
 
     hScroll.setOnScrollChangeListener { _, scrollX, _, _, _ ->
@@ -252,7 +249,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
 
     topContent.addView(
         dotsRow,
-        LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(this, 12))
+        LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(act, 12))
     )
 
     topWrap.addView(
@@ -271,14 +268,14 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         val smsCard = LinearLayout(this)
         smsCard.orientation = LinearLayout.VERTICAL
         smsCard.background = cardBg()
-        smsCard.setPadding(dp(this, 16), dp(this, 14), dp(this, 16), dp(this, 14))
+        smsCard.setPadding(dp(act, 16), dp(act, 14), dp(act, 16), dp(act, 14))
 
         val smsTop = LinearLayout(this)
         smsTop.orientation = LinearLayout.HORIZONTAL
         smsTop.gravity = Gravity.CENTER_VERTICAL
         val redDot = View(this)
         redDot.background = roundBg(NC.RED, 0, 4)
-        smsTop.addView(redDot, LinearLayout.LayoutParams(dp(this, 7), dp(this, 7)))
+        smsTop.addView(redDot, LinearLayout.LayoutParams(dp(act, 7), dp(act, 7)))
         smsTop.addView(
             txt("پیامک جدید از $accName", 13f, NC.MUTED, 400).apply {
                 setPadding(dp(act, 8), 0, 0, 0)
@@ -289,7 +286,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         val amtRow = LinearLayout(this)
         amtRow.orientation = LinearLayout.HORIZONTAL
         amtRow.gravity = Gravity.CENTER_VERTICAL
-        amtRow.setPadding(0, dp(this, 10), 0, dp(this, 8))
+        amtRow.setPadding(0, dp(act, 10), 0, dp(act, 8))
 
         val sign = if (pending.type == "in") "+" else "-"
         amtRow.addView(mono("$sign${Money.fmt(pending.amount)}", 26f, NC.WHITE, false))
@@ -302,7 +299,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         )
         smsCard.addView(amtRow)
 
-        // Category chips
+        // Category chips + Register button
         val chipsRow = LinearLayout(this)
         chipsRow.orientation = LinearLayout.HORIZONTAL
         chipsRow.gravity = Gravity.CENTER_VERTICAL
@@ -310,7 +307,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         for (cat in cats) {
             val selected = (smsCatState == cat)
             val chip = txt(cat, 12f, if (selected) Color.BLACK else NC.WHITE, 500).apply {
-                singleLine = true
+                isSingleLine = true
                 gravity = Gravity.CENTER
                 background = chipBg(selected)
                 setPadding(dp(act, 12), dp(act, 6), dp(act, 12), dp(act, 6))
@@ -327,7 +324,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         }
 
         val regBtn = txt("ثبت", 13f, Color.BLACK, 500).apply {
-            singleLine = true
+            isSingleLine = true
             gravity = Gravity.CENTER
             background = roundBg(NC.WHITE, 0, 10)
             setPadding(dp(act, 22), dp(act, 8), dp(act, 22), dp(act, 8))
@@ -354,7 +351,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         val lpSms = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(this, 14) }
+        ).apply { bottomMargin = dp(act, 14) }
         c.addView(smsCard, lpSms)
     }
 
@@ -366,7 +363,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         insCard.orientation = LinearLayout.HORIZONTAL
         insCard.gravity = Gravity.CENTER_VERTICAL
         insCard.background = cardBg()
-        insCard.setPadding(dp(this, 16), dp(this, 14), dp(this, 16), dp(this, 14))
+        insCard.setPadding(dp(act, 16), dp(act, 14), dp(act, 16), dp(act, 14))
         insCard.setOnClickListener {
             tab = 2
             act.refresh(true)
@@ -407,7 +404,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         val lpIns = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(this, 16) }
+        ).apply { bottomMargin = dp(act, 16) }
         c.addView(insCard, lpIns)
     }
 
@@ -446,7 +443,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             val row = LinearLayout(this)
             row.orientation = LinearLayout.HORIZONTAL
             row.gravity = Gravity.CENTER_VERTICAL
-            row.setPadding(0, dp(this, 8), 0, dp(this, 8))
+            row.setPadding(0, dp(act, 8), 0, dp(act, 8))
 
             val rail = TimelineRailView(this).apply {
                 isFirst = (idx == 0)
@@ -455,7 +452,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             }
             row.addView(
                 rail,
-                LinearLayout.LayoutParams(dp(this, 20), dp(this, 46))
+                LinearLayout.LayoutParams(dp(act, 20), dp(act, 46))
             )
 
             val info = LinearLayout(this)
