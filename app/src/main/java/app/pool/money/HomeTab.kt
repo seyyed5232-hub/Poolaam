@@ -8,6 +8,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
 import android.os.SystemClock
 import android.text.TextUtils
@@ -42,6 +43,66 @@ private fun blendColor(c1: Int, c2: Int, f: Float): Int {
     val g = (Color.green(c1) * (1f - t) + Color.green(c2) * t).toInt()
     val b = (Color.blue(c1) * (1f - t) + Color.blue(c2) * t).toInt()
     return Color.argb(a, r, g, b)
+}
+
+private class PendingIndicatorView(c: Context) : View(c) {
+    var total: Int = 1
+    var current: Int = 1
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        if (total <= 1) return
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (w <= 0f || h <= 0f) return
+        val cy = h / 2f
+        val activeW = dpf(context, 9f)
+        val pillH = dpf(context, 1.8f)
+        val activeIdx = (current - 1).coerceIn(0, total - 1)
+
+        if (total <= 7) {
+            val step = (w - activeW) / (total - 1).coerceAtLeast(1)
+            for (i in 0 until total) {
+                val cx = w - activeW / 2f - i * step
+                if (i == activeIdx) {
+                    p.style = Paint.Style.FILL
+                    p.color = NC.WHITE
+                    val rect = RectF(
+                        cx - activeW / 2f, cy - pillH,
+                        cx + activeW / 2f, cy + pillH
+                    )
+                    canvas.drawRoundRect(rect, pillH, pillH, p)
+                } else {
+                    p.style = Paint.Style.FILL
+                    p.color = Color.parseColor("#3A3A3A")
+                    canvas.drawCircle(cx, cy, dpf(context, 1.7f), p)
+                }
+            }
+        } else {
+            val startX = w - activeW / 2f
+            val endX = activeW / 2f
+            p.style = Paint.Style.STROKE
+            p.color = Color.parseColor("#2A2A2A")
+            p.strokeWidth = dpf(context, 1.2f)
+            canvas.drawLine(startX, cy, endX, cy, p)
+
+            p.style = Paint.Style.FILL
+            p.color = Color.parseColor("#3A3A3A")
+            for (t in 0..4) {
+                val tx = startX + (endX - startX) * t / 4f
+                canvas.drawCircle(tx, cy, dpf(context, 1.2f), p)
+            }
+            val frac = (activeIdx.toFloat() / (total - 1).toFloat()).coerceIn(0f, 1f)
+            val thumbCx = startX + (endX - startX) * frac
+            p.color = NC.WHITE
+            val rect = RectF(
+                thumbCx - activeW / 2f, cy - pillH,
+                thumbCx + activeW / 2f, cy + pillH
+            )
+            canvas.drawRoundRect(rect, pillH, pillH, p)
+        }
+    }
 }
 
 private class HeroDottedBgView(c: Context) : View(c) {
@@ -933,23 +994,16 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             counterRow.orientation = LinearLayout.HORIZONTAL
             counterRow.gravity = Gravity.CENTER_VERTICAL
             counterRow.layoutDirection = View.LAYOUT_DIRECTION_RTL
-            val barsWrap = LinearLayout(this)
-            barsWrap.orientation = LinearLayout.HORIZONTAL
-            barsWrap.gravity = Gravity.CENTER_VERTICAL
-            barsWrap.layoutDirection = View.LAYOUT_DIRECTION_RTL
-            for (b in 0..2) {
-                val bar = View(this)
-                val active = (b == (N - 1).coerceIn(0, 2))
-                bar.background = roundBg(if (active) NC.WHITE else Color.parseColor("#333333"), 0, 2)
-                barsWrap.addView(bar, LinearLayout.LayoutParams(dp(act, 12), dp(act, 3)).apply {
-                    leftMargin = dp(act, 2)
-                    rightMargin = dp(act, 2)
-                })
+
+            val indicator = PendingIndicatorView(this).apply {
+                total = M
+                current = N
             }
-            counterRow.addView(barsWrap)
-            counterRow.addView(mono("$N از $M", 12f, NC.MUTED, false).apply {
-                setPadding(dp(act, 8), 0, 0, 0)
+            counterRow.addView(indicator, LinearLayout.LayoutParams(dp(act, 46), dp(act, 12)).apply {
+                leftMargin = dp(act, 10)
+                gravity = Gravity.CENTER_VERTICAL
             })
+            counterRow.addView(mono("$N از $M", 12f, NC.MUTED, false))
             smsTop.addView(counterRow)
         }
         smsCard.addView(smsTop)
