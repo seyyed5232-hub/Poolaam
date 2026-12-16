@@ -1,5 +1,7 @@
 package app.pool.money
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
@@ -7,16 +9,16 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.drawable.GradientDrawable
-import android.os.Handler
-import android.os.Looper
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.animation.DecelerateInterpolator
+import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -45,20 +47,31 @@ private class HeroDottedBgView(c: Context) : View(c) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
     private val sp = dp(c, 9).toFloat().coerceAtLeast(6f)
     private val r = dpf(c, 1.2f).coerceAtLeast(1.2f)
+    private var phase = 0f
+
+    fun setPhase(pos: Float) {
+        if (Math.abs(pos - phase) > 0.004f) {
+            phase = pos
+            invalidate()
+        }
+    }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val w = width.toFloat()
         val h = height.toFloat()
         if (w <= 0 || h <= 0) return
-        var y = sp / 2f
-        while (y < h) {
+        val xShift = (((phase * sp * 0.45f) % sp) + sp) % sp
+        val yShift = (((phase * sp * 0.18f) % sp) + sp) % sp
+        var y = sp / 2f + yShift - sp
+        while (y < h + sp) {
             val fy = (1f - y / h).coerceIn(0f, 1f)
-            var x = sp / 2f
-            while (x < w) {
+            var x = sp / 2f + xShift - sp
+            while (x < w + sp) {
                 val fx = (1f - x / w).coerceIn(0f, 1f)
-                val factor = (0.20f + 0.80f * fx) * (0.25f + 0.75f * fy)
-                p.alpha = (46f * factor).toInt().coerceIn(0, 64)
+                val base = (0.20f + 0.80f * fx) * (0.25f + 0.75f * fy)
+                val wave = 0.86f + 0.14f * kotlin.math.sin(phase * 2.2f + (x + y) * 0.018f)
+                p.alpha = (48f * base * wave).toInt().coerceIn(0, 72)
                 canvas.drawCircle(x, y, r, p)
                 x += sp
             }
@@ -143,11 +156,10 @@ private class ProgressDotsView(c: Context) : View(c) {
 
 private class AccountsRailView(c: Context) : View(c) {
     var labels: List<String> = emptyList()
-    var selected: Int = 0
     var initialSelected: Int = 0
+    var onStart: (() -> Unit)? = null
     var onScrub: ((Float) -> Unit)? = null
     var onSelect: ((Int) -> Unit)? = null
-    var onCancel: (() -> Unit)? = null
 
     private val touchSlop = ViewConfiguration.get(c).scaledTouchSlop
     private var downX = 0f
@@ -182,15 +194,15 @@ private class AccountsRailView(c: Context) : View(c) {
     }
 
     private var stopX = FloatArray(0)
-    private var indicatorX = 0f
-    private var hoverPos = 0f
-    private var animator: ValueAnimator? = null
+    private var currentPos = 0f
+    private var overscroll = 0f
+    private var overscrollAnim: ValueAnimator? = null
     private var pulseAnim: ValueAnimator? = null
     private var pulseIndex = -1
     private var pulseT = 1f
-    private var lastPassedStop = -1
-    private var animated = false
-
+    private var lastDetent = -1
+    private var initialized = false
+    private var velocityTracker: VelocityTracker? = null
     private val lineY = dpf(c, 14f)
     private val labelBaselineY = dpf(c, 48f)
 
@@ -215,7 +227,7 @@ private class AccountsRailView(c: Context) : View(c) {
     }
 
     private fun nearestStop(x: Float): Int {
-        if (stopX.isEmpty()) return selected
+        if (stopX.isEmpty()) return 0
         var best = 0
         var bestDist = Float.MAX_VALUE
         for (i in stopX.indices) {
@@ -238,12 +250,37 @@ private class AccountsRailView(c: Context) : View(c) {
         return i + t
     }
 
+    private fun xFromPos(pos: Float): Float {
+        val n = stopX.size
+        if (n == 0) return 0f
+        if (n == 1) return stopX[0]
+        val p = pos.coerceIn(0f, (n - 1).toFloat())
+        val i = p.toInt().coerceIn(0, n - 1)
+        val f = p - i
+        if (i >= n - 1) return stopX[n - 1]
+        return stopX[i] + (stopX[i + 1] - stopX[i]) * f
+    }
+
+    fun setPos(pos: Float, fromTouch: Boolean = false) {
+        val maxIdx = (labels.size - 1).coerceAtLeast(0)
+        val clamped = pos.coerceIn(0f, maxIdx.toFloat())
+        if (Math.abs(clamped - currentPos) < 0.0002f) return
+        currentPos = clamped
+        val nearest = Math.round(currentPos).coerceIn(0, maxIdx)
+        if (nearest != lastDetent && Math.abs(currentPos - nearest) < 0.22f) {
+            lastDetent = nearest
+            triggerPulse(nearest)
+            if (fromTouch) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        }
+        invalidate()
+    }
+
     private fun triggerPulse(idx: Int) {
         pulseIndex = idx
         pulseAnim?.cancel()
         pulseT = 0f
         pulseAnim = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 260
+            duration = 300
             interpolator = DecelerateInterpolator()
             addUpdateListener {
                 pulseT = it.animatedValue as Float
@@ -253,17 +290,17 @@ private class AccountsRailView(c: Context) : View(c) {
         }
     }
 
-    private fun animateIndicatorTo(targetX: Float, targetPos: Float) {
-        animator?.cancel()
-        val startX = indicatorX
-        val startPos = hoverPos
-        animator = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 240
+    private fun animateOverscrollToZero() {
+        overscrollAnim?.cancel()
+        if (Math.abs(overscroll) < 0.5f) {
+            overscroll = 0f
+            return
+        }
+        overscrollAnim = ValueAnimator.ofFloat(overscroll, 0f).apply {
+            duration = 190
             interpolator = DecelerateInterpolator()
             addUpdateListener {
-                val t = it.animatedValue as Float
-                indicatorX = startX + (targetX - startX) * t
-                hoverPos = startPos + (targetPos - startPos) * t
+                overscroll = it.animatedValue as Float
                 invalidate()
             }
             start()
@@ -273,26 +310,26 @@ private class AccountsRailView(c: Context) : View(c) {
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         computeStops(w.toFloat())
-        val init = initialSelected.coerceIn(0, (labels.size - 1).coerceAtLeast(0))
-        selected = init
-        hoverPos = init.toFloat()
-        indicatorX = stopX.getOrElse(init) { w / 2f }
-        if (!animated && selected != init && stopX.isNotEmpty()) {
-            animated = true
-            val target = stopX.getOrElse(selected) { indicatorX }
-            animateIndicatorTo(target, selected.toFloat())
-        } else if (stopX.isNotEmpty()) {
-            indicatorX = stopX.getOrElse(selected) { indicatorX }
+        if (!initialized) {
+            initialized = true
+            val maxIdx = (labels.size - 1).coerceAtLeast(0)
+            val init = initialSelected.coerceIn(0, maxIdx)
+            currentPos = init.toFloat()
+            lastDetent = init
+            invalidate()
         }
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val w = width.toFloat()
-        if (labels.isEmpty() || w <= 0) return
+        if (labels.isEmpty() || w <= 0 || stopX.isEmpty()) return
         val m = computeMargin(w)
         val left = m.coerceAtMost(w / 2f)
         val right = (w - m).coerceAtLeast(w / 2f)
+
+        canvas.save()
+        canvas.translate(overscroll * 0.28f, 0f)
 
         val tickStep = dpf(context, 8f).coerceAtLeast(6f)
         var x = left
@@ -308,7 +345,7 @@ private class AccountsRailView(c: Context) : View(c) {
         val majorColorBase = Color.parseColor("#555555")
         for (i in stopX.indices) {
             val sx = stopX[i]
-            val highlight = (1f - Math.abs(hoverPos - i)).coerceIn(0f, 1f)
+            val highlight = (1f - Math.abs(currentPos - i)).coerceIn(0f, 1f)
             val mp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = blendColor(majorColorBase, NC.WHITE, highlight * 0.65f)
                 strokeWidth = dpf(context, 1.2f).coerceAtLeast(1.2f)
@@ -317,11 +354,9 @@ private class AccountsRailView(c: Context) : View(c) {
             canvas.drawLine(sx, lineY - half, sx, lineY + half, mp)
         }
 
-        if (stopX.isNotEmpty()) {
-            val indX = indicatorX.coerceIn(left, right)
-            val half = dpf(context, 12.5f)
-            canvas.drawLine(indX, lineY - half, indX, lineY + half, indicatorPaint)
-        }
+        val indX = xFromPos(currentPos) + overscroll
+        val half = dpf(context, 12.5f)
+        canvas.drawLine(indX, lineY - half, indX, lineY + half, indicatorPaint)
 
         if (pulseIndex >= 0 && pulseT < 1f && pulseIndex < stopX.size) {
             val px = stopX[pulseIndex]
@@ -346,13 +381,14 @@ private class AccountsRailView(c: Context) : View(c) {
         val maxW = (spacing * 0.88f).coerceAtLeast(dpf(context, 36f))
         for (i in labels.indices) {
             val tx = stopX.getOrElse(i) { w / 2f }
-            val factor = (1f - Math.abs(hoverPos - i)).coerceIn(0f, 1f)
+            val factor = (1f - Math.abs(currentPos - i)).coerceIn(0f, 1f)
             val paint = Paint(if (factor > 0.5f) labelActive else labelInactive).apply {
                 color = blendColor(inactiveColor, activeColor, factor)
             }
             val text = ellipsize(labels[i], paint, maxW)
             canvas.drawText(text, tx, labelBaselineY, paint)
         }
+        canvas.restore()
     }
 
     private fun ellipsize(s: String, paint: Paint, maxWidth: Float): String {
@@ -365,36 +401,40 @@ private class AccountsRailView(c: Context) : View(c) {
     override fun onTouchEvent(ev: MotionEvent): Boolean {
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                onStart?.invoke()
                 downX = ev.x
                 downY = ev.y
                 dragging = false
                 committed = false
-                startSelected = selected
-                lastPassedStop = selected
-                hoverPos = selected.toFloat()
-                indicatorX = stopX.getOrElse(selected) { ev.x }
+                startSelected = Math.round(currentPos)
+                lastDetent = Math.round(currentPos)
+                overscrollAnim?.cancel()
+                overscroll = 0f
+                velocityTracker?.recycle()
+                velocityTracker = VelocityTracker.obtain()
+                velocityTracker?.addMovement(ev)
                 parent?.requestDisallowInterceptTouchEvent(true)
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
+                velocityTracker?.addMovement(ev)
                 val dx = ev.x - downX
                 val dy = ev.y - downY
                 if (!dragging && Math.abs(dx) > touchSlop && Math.abs(dx) > Math.abs(dy)) {
                     dragging = true
                 }
                 if (dragging && stopX.isNotEmpty()) {
-                    val left = stopX.last()
-                    val right = stopX.first()
-                    indicatorX = ev.x.coerceIn(left, right)
-                    hoverPos = posFromX(indicatorX)
-                    val nearest = Math.round(hoverPos).coerceIn(0, stopX.size - 1)
-                    if (nearest != lastPassedStop && Math.abs(hoverPos - nearest) < 0.18f) {
-                        lastPassedStop = nearest
-                        triggerPulse(nearest)
-                        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    val rightEdge = stopX.first()
+                    val leftEdge = stopX.last()
+                    val rawX = ev.x
+                    overscroll = when {
+                        rawX > rightEdge -> ((rawX - rightEdge) * 0.28f).coerceAtMost(dpf(context, 22f))
+                        rawX < leftEdge -> ((rawX - leftEdge) * 0.28f).coerceAtLeast(-dpf(context, 22f))
+                        else -> 0f
                     }
-                    invalidate()
-                    onScrub?.invoke(hoverPos)
+                    val pos = posFromX(rawX)
+                    setPos(pos, true)
+                    onScrub?.invoke(pos)
                 }
                 return true
             }
@@ -406,34 +446,32 @@ private class AccountsRailView(c: Context) : View(c) {
                     dragging = false
                     return true
                 }
+                val maxIdx = (labels.size - 1).coerceAtLeast(0)
                 if (ev.actionMasked == MotionEvent.ACTION_CANCEL) {
                     dragging = false
-                    selected = startSelected
-                    animateIndicatorTo(stopX.getOrElse(startSelected) { indicatorX }, startSelected.toFloat())
-                    triggerPulse(startSelected)
-                    onCancel?.invoke()
+                    animateOverscrollToZero()
+                    onSelect?.invoke(startSelected.coerceIn(0, maxIdx))
                     return true
                 }
-                if (dragging) {
-                    val target = Math.round(hoverPos).coerceIn(0, stopX.size - 1)
-                    selected = target
-                    animateIndicatorTo(stopX.getOrElse(target) { indicatorX }, target.toFloat())
-                    triggerPulse(target)
-                    performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                    dragging = false
-                    Handler(Looper.getMainLooper()).post { onSelect?.invoke(target) }
-                } else {
-                    val target = nearestStop(ev.x)
-                    if (target != selected) {
-                        selected = target
-                        animateIndicatorTo(stopX.getOrElse(target) { indicatorX }, target.toFloat())
-                        triggerPulse(target)
-                        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                        Handler(Looper.getMainLooper()).post { onSelect?.invoke(target) }
-                    } else {
-                        triggerPulse(target)
-                    }
+                velocityTracker?.computeCurrentVelocity(1000)
+                val vx = velocityTracker?.xVelocity ?: 0f
+                velocityTracker?.recycle()
+                velocityTracker = null
+                val flingMin = dpf(context, 360f)
+                val biased = when {
+                    dragging && vx < -flingMin -> currentPos + 0.45f
+                    dragging && vx > flingMin -> currentPos - 0.45f
+                    else -> currentPos
                 }
+                val target = (if (dragging) Math.round(biased) else nearestStop(ev.x))
+                    .coerceIn(0, maxIdx)
+                dragging = false
+                animateOverscrollToZero()
+                if (target != Math.round(currentPos)) {
+                    performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                }
+                if (Math.abs(currentPos - target) < 0.01f) triggerPulse(target)
+                onSelect?.invoke(target)
                 return true
             }
         }
@@ -442,10 +480,12 @@ private class AccountsRailView(c: Context) : View(c) {
 
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
-        animator?.cancel()
-        animator = null
+        overscrollAnim?.cancel()
+        overscrollAnim = null
         pulseAnim?.cancel()
         pulseAnim = null
+        velocityTracker?.recycle()
+        velocityTracker = null
     }
 }
 
@@ -750,6 +790,8 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     pageCol.addView(header)
 
     val heroHost = FrameLayout(this)
+    heroHost.clipChildren = true
+    heroHost.clipToPadding = true
     pageCol.addView(heroHost, LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT,
         LinearLayout.LayoutParams.WRAP_CONTENT
@@ -1132,145 +1174,145 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         return pair
     }
 
-    fun updateHost(host: FrameLayout, vF: View, vC: View, frac: Float) {
-        for (i in 0 until host.childCount) {
-            host.getChildAt(i)?.animate()?.cancel()
-        }
-        if (vF.parent != host) {
-            host.addView(vF, FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT
-            ))
-        }
-        if (vC.parent != host) {
-            host.addView(vC, FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT
-            ))
-        }
-        val toRemove = ArrayList<View>()
-        for (i in 0 until host.childCount) {
-            val ch = host.getChildAt(i)
-            if (ch !== vF && ch !== vC) toRemove.add(ch)
-        }
-        for (r in toRemove) host.removeView(r)
+    var railView: AccountsRailView? = null
+    var settleAnimator: ValueAnimator? = null
+    var visualPos = committedIdx.toFloat()
 
-        if (vF === vC) {
-            vF.alpha = 1f
-            vF.translationY = 0f
-        } else {
-            vF.alpha = 1f - frac
-            vC.alpha = frac
-            vF.translationY = -frac * dp(act, 10)
-            vC.translationY = (1f - frac) * dp(act, 10)
+    fun syncPair(host: FrameLayout, v1: View, v2: View) {
+        if (v1.parent != host) {
+            host.addView(v1, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT
+            ))
+        }
+        if (v2 !== v1 && v2.parent != host) {
+            host.addView(v2, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT
+            ))
+        }
+        var i = host.childCount - 1
+        while (i >= 0) {
+            val ch = host.getChildAt(i)
+            if (ch !== v1 && ch !== v2) host.removeViewAt(i)
+            i--
         }
     }
 
-    fun applyCrossfade(floatPos: Float) {
+    fun renderContent(pos: Float) {
         if (railLabels.isEmpty()) return
         val maxIdx = railLabels.size - 1
-        val pos = floatPos.coerceIn(0f, maxIdx.toFloat())
-        val floorIdx = kotlin.math.floor(pos.toDouble()).toInt().coerceIn(0, maxIdx)
-        val ceilIdx = (floorIdx + 1).coerceAtMost(maxIdx)
-        val frac = if (ceilIdx == floorIdx) 0f else (pos - floorIdx).coerceIn(0f, 1f)
+        val clamped = pos.coerceIn(0f, maxIdx.toFloat())
+        val p0 = clamped.toInt().coerceIn(0, maxIdx)
+        val p1 = if (p0 < maxIdx) p0 + 1 else p0
+        val frac = if (p1 == p0) 0f else (clamped - p0).coerceIn(0f, 1f)
 
-        val (heroF, timeF) = getHeroAndTimeline(floorIdx)
-        val (heroC, timeC) = getHeroAndTimeline(ceilIdx)
+        val (heroF, timeF) = getHeroAndTimeline(p0)
+        val (heroC, timeC) = getHeroAndTimeline(p1)
+        syncPair(heroHost, heroF, heroC)
+        syncPair(timelineHost, timeF, timeC)
 
-        updateHost(heroHost, heroF, heroC, frac)
-        updateHost(timelineHost, timeF, timeC, frac)
-    }
-
-    fun settleTo(targetIdx: Int, animate: Boolean) {
-        val clamped = targetIdx.coerceIn(0, (railLabels.size - 1).coerceAtLeast(0))
-        selectedAccId = if (clamped == 0) null else railAccounts[clamped - 1].id
-        committedIdx = clamped
-        lastRailIndex = clamped
-
-        val (heroT, timeT) = getHeroAndTimeline(clamped)
-
-        fun settleHost(host: FrameLayout, target: View) {
-            for (i in 0 until host.childCount) {
-                host.getChildAt(i)?.animate()?.cancel()
-            }
-            if (target.parent != host) {
-                host.addView(target, FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.MATCH_PARENT,
-                    FrameLayout.LayoutParams.WRAP_CONTENT
-                ))
-            }
-            target.bringToFront()
-            if (!animate) {
-                val others = ArrayList<View>()
-                for (i in 0 until host.childCount) {
-                    val ch = host.getChildAt(i)
-                    if (ch !== target) others.add(ch)
-                }
-                for (o in others) host.removeView(o)
-                target.alpha = 1f
-                target.translationY = 0f
-            } else {
-                for (i in 0 until host.childCount) {
-                    val ch = host.getChildAt(i)
-                    if (ch !== target) {
-                        ch.animate()
-                            .alpha(0f)
-                            .translationY(-dp(act, 8).toFloat())
-                            .setDuration(180)
-                            .withEndAction {
-                                if (ch.parent == host) host.removeView(ch)
-                            }
-                            .start()
-                    }
-                }
-                val startA = target.alpha.coerceIn(0f, 1f)
-                target.alpha = startA
-                target.animate()
-                    .alpha(1f)
-                    .translationY(0f)
-                    .setDuration(220)
-                    .setInterpolator(DecelerateInterpolator())
-                    .start()
-            }
+        var rollH = maxOf(heroF.height, heroC.height)
+        if (rollH <= 0) rollH = dp(act, 132)
+        if (heroF === heroC) {
+            heroF.translationY = 0f
+            heroF.alpha = 1f
+        } else {
+            heroF.translationY = -frac * rollH
+            heroF.alpha = 1f
+            heroC.translationY = (1f - frac) * rollH
+            heroC.alpha = 1f
         }
 
-        settleHost(heroHost, heroT)
-        settleHost(timelineHost, timeT)
-
-        pageCol.postDelayed({
-            for (delta in listOf(-1, 1)) {
-                val ni = clamped + delta
-                if (ni in railLabels.indices) getHeroAndTimeline(ni)
-            }
-        }, 260)
+        if (timeF === timeC) {
+            timeF.translationX = 0f
+            timeF.translationY = 0f
+            timeF.alpha = 1f
+            timeF.scaleX = 1f
+            timeF.scaleY = 1f
+        } else {
+            val smooth = frac * frac * (3f - 2f * frac)
+            val slide = dpf(act, 38f)
+            timeF.translationX = -frac * slide
+            timeF.translationY = -frac * dpf(act, 6f)
+            timeF.alpha = (1f - smooth).coerceIn(0f, 1f)
+            timeF.scaleX = 1f - 0.03f * frac
+            timeF.scaleY = 1f - 0.03f * frac
+            timeC.translationX = (1f - frac) * slide
+            timeC.translationY = (1f - frac) * dpf(act, 10f)
+            timeC.alpha = smooth.coerceIn(0f, 1f)
+            timeC.scaleX = 0.97f + 0.03f * frac
+            timeC.scaleY = 0.97f + 0.03f * frac
+        }
     }
 
-    val (initHero, initTime) = getHeroAndTimeline(committedIdx)
-    heroHost.addView(initHero, FrameLayout.LayoutParams(
-        FrameLayout.LayoutParams.MATCH_PARENT,
-        FrameLayout.LayoutParams.WRAP_CONTENT
-    ))
-    timelineHost.addView(initTime, FrameLayout.LayoutParams(
-        FrameLayout.LayoutParams.MATCH_PARENT,
-        FrameLayout.LayoutParams.WRAP_CONTENT
-    ))
+    fun applyVisualPos(pos: Float) {
+        val maxIdx = (railLabels.size - 1).coerceAtLeast(0)
+        val clamped = pos.coerceIn(0f, maxIdx.toFloat())
+        visualPos = clamped
+        dotBg.setPhase(clamped)
+        railView?.setPos(clamped, false)
+        renderContent(clamped)
+    }
 
-    pageCol.postDelayed({
-        for (delta in listOf(-1, 1)) {
-            val ni = committedIdx + delta
+    fun prepareNeighbors(center: Int) {
+        for (d in listOf(-1, 1)) {
+            val ni = center + d
             if (ni in railLabels.indices) getHeroAndTimeline(ni)
         }
-    }, 350)
+    }
+
+    fun animateToPos(targetIdx: Int) {
+        val maxIdx = (railLabels.size - 1).coerceAtLeast(0)
+        val target = targetIdx.coerceIn(0, maxIdx)
+        settleAnimator?.cancel()
+        settleAnimator = null
+        val start = visualPos
+        if (Math.abs(start - target) < 0.001f) {
+            selectedAccId = if (target == 0) null else railAccounts[target - 1].id
+            committedIdx = target
+            lastRailIndex = target
+            applyVisualPos(target.toFloat())
+            prepareNeighbors(target)
+            return
+        }
+        val dist = Math.abs(target - start)
+        val dur = (230f + dist * 85f).toInt().coerceIn(240, 450)
+        var cancelled = false
+        val anim = ValueAnimator.ofFloat(start, target.toFloat())
+        anim.duration = dur.toLong()
+        anim.interpolator = PathInterpolator(0.16f, 1f, 0.3f, 1f)
+        anim.addUpdateListener { applyVisualPos(it.animatedValue as Float) }
+        anim.addListener(object : AnimatorListenerAdapter() {
+            override fun onAnimationCancel(animation: Animator) {
+                cancelled = true
+            }
+            override fun onAnimationEnd(animation: Animator) {
+                if (!cancelled) {
+                    selectedAccId = if (target == 0) null else railAccounts[target - 1].id
+                    committedIdx = target
+                    lastRailIndex = target
+                    applyVisualPos(target.toFloat())
+                    pageCol.postDelayed({ prepareNeighbors(target) }, 120)
+                }
+            }
+        })
+        settleAnimator = anim
+        anim.start()
+    }
 
     val initialRail = lastRailIndex.coerceIn(0, (railLabels.size - 1).coerceAtLeast(0))
-    val railView = AccountsRailView(this).apply {
+    val rv = AccountsRailView(this).apply {
         labels = railLabels
-        selected = committedIdx
         initialSelected = initialRail
-        onScrub = { pos -> applyCrossfade(pos) }
-        onSelect = { idx -> settleTo(idx, true) }
-        onCancel = { settleTo(committedIdx, true) }
+        onStart = {
+            settleAnimator?.cancel()
+            settleAnimator = null
+        }
+        onScrub = { pos -> applyVisualPos(pos) }
+        onSelect = { idx -> animateToPos(idx) }
     }
+    railView = rv
 
     val railWrap = LinearLayout(this)
     railWrap.orientation = LinearLayout.VERTICAL
@@ -1297,7 +1339,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     railInner.orientation = LinearLayout.VERTICAL
     railInner.setBackgroundColor(Color.BLACK)
     railInner.addView(
-        railView,
+        rv,
         LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(act, 66))
     )
     railWrap.addView(railInner, LinearLayout.LayoutParams(
@@ -1320,4 +1362,8 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             )
         )
     }
+
+    applyVisualPos(committedIdx.toFloat())
+    heroHost.post { renderContent(visualPos) }
+    pageCol.postDelayed({ prepareNeighbors(committedIdx) }, 200)
 }
