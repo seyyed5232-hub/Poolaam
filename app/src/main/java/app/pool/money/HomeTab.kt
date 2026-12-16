@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
@@ -42,7 +43,7 @@ private class HeroDottedBgView(c: Context) : View(c) {
             val fy = (1f - y / h).coerceIn(0f, 1f) // top bright -> bottom dim
             var x = sp / 2f
             while (x < w) {
-                val fx = (x / w).coerceIn(0f, 1f) // left dim -> right bright
+                val fx = (1f - x / w).coerceIn(0f, 1f) // left bright -> right dim
                 val factor = (0.20f + 0.80f * fx) * (0.25f + 0.75f * fy)
                 p.alpha = (46f * factor).toInt().coerceIn(0, 64)
                 canvas.drawCircle(x, y, r, p)
@@ -874,12 +875,40 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
 
     val railWrap = LinearLayout(this)
     railWrap.orientation = LinearLayout.VERTICAL
-    railWrap.setBackgroundColor(Color.BLACK)
+    railWrap.setBackgroundColor(Color.TRANSPARENT)
     railWrap.tag = "acc_rail"
-    val divider = View(this)
-    divider.setBackgroundColor(NC.STROKE)
-    railWrap.addView(divider, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(act, 1)))
-    railWrap.addView(railView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(act, 66)))
+
+    // Soft gradient fade above the rail
+    val fade = View(this)
+    val gd = GradientDrawable(
+        GradientDrawable.Orientation.TOP_BOTTOM,
+        intArrayOf(
+            Color.TRANSPARENT,
+            Color.parseColor("#99000000"),
+            Color.parseColor("#E6000000"),
+            Color.BLACK
+        )
+    )
+    fade.background = gd
+    railWrap.addView(
+        fade,
+        LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(act, 40))
+    )
+
+    val railInner = LinearLayout(this)
+    railInner.orientation = LinearLayout.VERTICAL
+    railInner.setBackgroundColor(Color.BLACK)
+    railInner.addView(
+        railView,
+        LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(act, 66))
+    )
+    railWrap.addView(
+        railInner,
+        LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+    )
 
     c.post {
         val scroll = c.parent as? ScrollView ?: return@post
@@ -887,10 +916,13 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         for (i in host.childCount - 1 downTo 0) {
             if (host.getChildAt(i).tag == "acc_rail") host.removeViewAt(i)
         }
-        host.addView(railWrap, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.WRAP_CONTENT,
-            Gravity.BOTTOM
-        ))
+        host.addView(
+            railWrap,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM
+            )
+        )
     }
 }
