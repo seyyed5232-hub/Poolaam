@@ -59,7 +59,7 @@ private class TimelineRailView(c: Context) : View(c) {
 private class ProgressDotsView(c: Context) : View(c) {
     var total = 5
     var active = 0
-    var activeColor: Int = NC.WHITE
+    var activeColor: Int = NC.RED
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
@@ -112,17 +112,40 @@ private class AccountsRailView(c: Context) : View(c) {
     private var stopX = FloatArray(0)
     private var indicatorX = 0f
     private var animator: ValueAnimator? = null
+    private var animated = false
 
     private val lineY = dpf(c, 14f)
     private val labelBaselineY = dpf(c, 48f)
-    private val margin = dpf(c, 18f)
+
+    private fun computeMargin(w: Float): Float {
+        var maxHalf = 0f
+        for (i in labels.indices) {
+            val paint = if (i == selected) labelActive else labelInactive
+            val half = paint.measureText(labels[i]) / 2f
+            if (half > maxHalf) maxHalf = half
+        }
+        val desired = maxHalf + dpf(context, 8f)
+        return maxOf(dpf(context, 18f), desired).coerceAtMost(w / 2f - 1f).coerceAtLeast(0f)
+    }
+
+    private fun computeStops(w: Float) {
+        val n = labels.size
+        if (n == 0) { stopX = FloatArray(0); return }
+        val m = computeMargin(w)
+        val usable = (w - 2 * m).coerceAtLeast(1f)
+        stopX = FloatArray(n) { i ->
+            if (n == 1) w - m
+            else w - m - i * usable / (n - 1)
+        }
+    }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         computeStops(w.toFloat())
         val init = initialSelected.coerceIn(0, (labels.size - 1).coerceAtLeast(0))
         indicatorX = stopX.getOrElse(init) { w / 2f }
-        if (selected != init && stopX.isNotEmpty()) {
+        if (!animated && selected != init && stopX.isNotEmpty()) {
+            animated = true
             val target = stopX.getOrElse(selected) { indicatorX }
             animator?.cancel()
             animator = ValueAnimator.ofFloat(indicatorX, target).apply {
@@ -133,16 +156,8 @@ private class AccountsRailView(c: Context) : View(c) {
                 }
                 start()
             }
-        }
-    }
-
-    private fun computeStops(w: Float) {
-        val n = labels.size
-        if (n == 0) { stopX = FloatArray(0); return }
-        val usable = (w - 2 * margin).coerceAtLeast(1f)
-        stopX = FloatArray(n) { i ->
-            if (n == 1) w - margin
-            else w - margin - i * usable / (n - 1)
+        } else if (stopX.isNotEmpty()) {
+            indicatorX = stopX.getOrElse(selected) { indicatorX }
         }
     }
 
@@ -151,27 +166,42 @@ private class AccountsRailView(c: Context) : View(c) {
         val w = width.toFloat()
         if (labels.isEmpty() || w <= 0) return
 
+        val m = computeMargin(w)
+        val left = m.coerceAtMost(w / 2f)
+        val right = (w - m).coerceAtLeast(w / 2f)
+
+        // Minor ticks every 8dp skipping near major stops
         val tickStep = dpf(context, 8f).coerceAtLeast(6f)
-        var x = margin
-        while (x <= w - margin + 0.5f) {
-            val isMajor = stopX.any { Math.abs(it - x) < tickStep / 3f }
-            val paint = if (isMajor) majorTickPaint else tickPaint
-            val half = if (isMajor) dpf(context, 8.5f) else dpf(context, 4f)
-            canvas.drawLine(x, lineY - half, x, lineY + half, paint)
+        var x = left
+        while (x <= right + 0.5f) {
+            val nearMajor = stopX.any { Math.abs(it - x) < tickStep / 2.5f }
+            if (!nearMajor) {
+                val half = dpf(context, 4f)
+                canvas.drawLine(x, lineY - half, x, lineY + half, tickPaint)
+            }
             x += tickStep
         }
 
-        canvas.drawLine(
-            indicatorX, lineY - dpf(context, 12.5f),
-            indicatorX, lineY + dpf(context, 12.5f),
-            indicatorPaint
-        )
+        // Major gray tick for EVERY stop
+        for (i in stopX.indices) {
+            val sx = stopX[i]
+            val half = dpf(context, 8.5f)
+            canvas.drawLine(sx, lineY - half, sx, lineY + half, majorTickPaint)
+        }
 
-        val spacing = if (labels.size > 1) (w - 2 * margin) / (labels.size - 1) else w - 2 * margin
-        val maxW = spacing * 0.9f
+        // Red sliding indicator
+        if (stopX.isNotEmpty()) {
+            val indX = if (animator?.isRunning == true) indicatorX else stopX.getOrElse(selected) { indicatorX }
+            val half = dpf(context, 12.5f)
+            canvas.drawLine(indX, lineY - half, indX, lineY + half, indicatorPaint)
+        }
+
+        // Labels
         for (i in labels.indices) {
             val paint = if (i == selected) labelActive else labelInactive
             val tx = stopX.getOrElse(i) { w / 2f }
+            val spacing = if (labels.size > 1) (right - left) / (labels.size - 1) else (right - left)
+            val maxW = (spacing * 0.88f).coerceAtLeast(dpf(context, 36f))
             val text = ellipsize(labels[i], paint, maxW)
             canvas.drawText(text, tx, labelBaselineY, paint)
         }
@@ -261,22 +291,26 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     header.addView(searchTile, LinearLayout.LayoutParams(dp(act, 44), dp(act, 44)))
     topContent.addView(header)
 
-    // Data
-    val allAccounts = Repo.accounts(this).filterNot { it.name.startsWith("تست") }
-    val validIds = allAccounts.map { it.id }.toSet()
-    val txs = Repo.txs(this, 400).filter { it.accountId in validIds }
-    if (selectedAccId != null && allAccounts.none { it.id == selectedAccId }) selectedAccId = null
+    // All accounts (for pending SMS & names) but filter test A/B from rail
+    val rawAccounts = Repo.accounts(this)
+    val railAccounts = rawAccounts.filterNot {
+        it.name.startsWith("تست A") || it.name.startsWith("تست B")
+    }
+    val allTxs = Repo.txs(this, 400)
+    val validRailIds = railAccounts.map { it.id }.toSet()
+    if (selectedAccId != null && railAccounts.none { it.id == selectedAccId }) selectedAccId = null
 
+    // Balance calculation for rail accounts
     val accBal = LinkedHashMap<Long, Long>()
-    for (a in allAccounts) {
-        val latest = txs.firstOrNull { it.accountId == a.id && it.balance != null }?.balance
-        val bal: Long = latest ?: txs.filter { it.accountId == a.id && it.status == "saved" }
+    for (a in railAccounts) {
+        val latest = allTxs.firstOrNull { it.accountId == a.id && it.balance != null }?.balance
+        val bal: Long = latest ?: allTxs.filter { it.accountId == a.id && it.status == "saved" }
             .sumOf { if (it.type == "in") it.amount else -it.amount }
         accBal[a.id] = bal
     }
 
-    // Hero (3 lines, fade on account change)
-    val selAcc = if (selectedAccId == null) null else allAccounts.firstOrNull { it.id == selectedAccId }
+    // Hero (3 lines)
+    val selAcc = if (selectedAccId == null) null else railAccounts.firstOrNull { it.id == selectedAccId }
     val heroName = if (selAcc == null) "کیفت" else selAcc.name.removePrefix("بانک ").trim().ifEmpty { selAcc.name }
     val heroBal = if (selAcc == null) accBal.values.sum() else (accBal[selAcc.id] ?: 0L)
 
@@ -319,10 +353,10 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     )
     c.addView(topWrap)
 
-    // Pending SMS card
-    val pending = txs.firstOrNull { it.status == "pending" }
+    // Pending SMS card (uses ALL txs so manual/test bank pending also shows)
+    val pending = allTxs.firstOrNull { it.status == "pending" }
     if (pending != null) {
-        val accName = allAccounts.firstOrNull { it.id == pending.accountId }?.name ?: "بانک"
+        val accName = rawAccounts.firstOrNull { it.id == pending.accountId }?.name ?: "بانک"
         val smsCard = LinearLayout(this)
         smsCard.orientation = LinearLayout.VERTICAL
         smsCard.layoutDirection = View.LAYOUT_DIRECTION_RTL
@@ -412,7 +446,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         ).apply { bottomMargin = dp(act, 14) })
     }
 
-    // Next installment (only when close)
+    // Next installment card: 5 permanent dots, red proportional to remaining days
     val insts = ExtraDb.insts(this)
     val nextInst = insts.firstOrNull()
     if (nextInst != null) {
@@ -447,10 +481,15 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             daysCol.addView(txt(dueLabel, 13f, if (dueDays <= 3) NC.RED else NC.MUTED, 500).apply {
                 gravity = Gravity.LEFT
             })
+            val redCount = when {
+                dueDays <= 0 -> 5
+                dueDays >= 5 -> 5
+                else -> dueDays
+            }
             val dots = ProgressDotsView(this).apply {
-                total = nextInst.totalCount
-                active = nextInst.paidCount
-                activeColor = NC.WHITE
+                total = 5
+                active = redCount
+                activeColor = NC.RED
             }
             daysCol.addView(dots, LinearLayout.LayoutParams(dp(act, 70), dp(act, 14)).apply {
                 topMargin = dp(act, 10)
@@ -464,8 +503,12 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         }
     }
 
-    // Timeline with empty days
-    val saved = txs.filter { it.status == "saved" && (selectedAccId == null || it.accountId == selectedAccId) }
+    // Timeline transactions (filtered by selected rail account)
+    val saved = allTxs.filter {
+        it.status == "saved" &&
+            it.accountId in validRailIds &&
+            (selectedAccId == null || it.accountId == selectedAccId)
+    }
     val todayStart = Jalali.todayStart()
     val earliestTs = saved.minOfOrNull { it.ts }
     var startDay = todayStart - 6 * 86400000L
@@ -515,7 +558,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         if (parts.isNotEmpty() && parts[0].isNotBlank()) return parts[0]
         return when {
             t.type == "in" -> "واریز"
-            else -> allAccounts.firstOrNull { it.id == t.accountId }?.name ?: "تراکنش"
+            else -> rawAccounts.firstOrNull { it.id == t.accountId }?.name ?: "تراکنش"
         }
     }
 
@@ -585,7 +628,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
 
             val cat = catOf(tx)
             val time = Jalali.formatTime(tx.ts)
-            val accName = allAccounts.firstOrNull { it.id == tx.accountId }?.name ?: "حساب"
+            val accName = rawAccounts.firstOrNull { it.id == tx.accountId }?.name ?: "حساب"
             val sub = if (selectedAccId == null) {
                 listOf(cat, accName, time).filter { it.isNotBlank() }.joinToString(" · ")
             } else {
@@ -600,7 +643,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
 
             row.addView(textCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
-            val accForDialog = allAccounts.firstOrNull { it.id == tx.accountId }?.name ?: "حساب"
+            val accForDialog = rawAccounts.firstOrNull { it.id == tx.accountId }?.name ?: "حساب"
             row.setOnClickListener { act.showTxDialog(tx, accForDialog) }
         }
         c.addView(row)
@@ -609,12 +652,12 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     // Bottom spacer
     c.addView(View(this), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(act, 140)))
 
-    // Accounts rail (fixed above navigation)
+    // Accounts rail fixed above navigation
     val railLabels = ArrayList<String>()
     railLabels.add("همه")
-    for (a in allAccounts) railLabels.add(a.name)
+    for (a in railAccounts) railLabels.add(a.name)
     val selIndex = if (selectedAccId == null) 0 else {
-        val i = allAccounts.indexOfFirst { it.id == selectedAccId }
+        val i = railAccounts.indexOfFirst { it.id == selectedAccId }
         if (i >= 0) i + 1 else 0
     }
     val initialRail = lastRailIndex.coerceIn(0, (railLabels.size - 1).coerceAtLeast(0))
@@ -623,7 +666,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         selected = selIndex
         initialSelected = initialRail
         onSelect = { idx ->
-            selectedAccId = if (idx == 0) null else allAccounts[idx - 1].id
+            selectedAccId = if (idx == 0) null else railAccounts[idx - 1].id
             animateHeroNext = true
             act.refresh(false)
         }
