@@ -4,9 +4,9 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
-import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 
 private var heroPageState = 0
@@ -20,7 +20,7 @@ private class TimelineRailView(c: android.content.Context) : View(c) {
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val cx = width / 2f
-        val cy = dp(context, 17).toFloat() // aligned with title first line
+        val cy = dp(context, 17).toFloat()
 
         val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#262626")
@@ -32,15 +32,16 @@ private class TimelineRailView(c: android.content.Context) : View(c) {
         val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = activeColor
             style = Paint.Style.STROKE
-            strokeWidth = dp(context, 1.8f.toInt()).toFloat().coerceAtLeast(2f)
+            strokeWidth = dp(context, 2).toFloat().coerceAtLeast(2f)
         }
-        canvas.drawCircle(cx, cy, dp(context, 4.2f.toInt()).toFloat().coerceAtLeast(4f), ringPaint)
+        canvas.drawCircle(cx, cy, dp(context, 4).toFloat().coerceAtLeast(4f), ringPaint)
     }
 }
 
 private class ProgressDotsView(c: android.content.Context) : View(c) {
     var total = 6
     var active = 0
+    var activeColor: Int = NC.WHITE
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
@@ -52,7 +53,7 @@ private class ProgressDotsView(c: android.content.Context) : View(c) {
         val cy = height / 2f
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         for (i in 0 until total) {
-            p.color = if (i < active) NC.WHITE else Color.parseColor("#333333")
+            p.color = if (i < active) activeColor else Color.parseColor("#333333")
             canvas.drawCircle(x, cy, r, p)
             x += r * 2 + gap
         }
@@ -147,106 +148,163 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     val daysLeft = (dim - jd.jd).coerceAtLeast(0)
     val avgDaily = monthExp / jd.jd.coerceAtLeast(1)
 
-    // Hero swipeable (LTR scroll with RTL pages right-aligned)
-    val screenW = resources.displayMetrics.widthPixels - dp(act, 36)
-    val hScroll = HorizontalScrollView(this)
-    hScroll.isHorizontalScrollBarEnabled = false
-    hScroll.layoutDirection = View.LAYOUT_DIRECTION_LTR
-    hScroll.overScrollMode = View.OVER_SCROLL_NEVER
+    // Hero swipeable container (touch swipe + smooth page swap, no scroll-snap bugs)
+    val heroHost = FrameLayout(this)
+    val heroLp = LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT,
+        dp(act, 136)
+    ).apply { topMargin = dp(act, 12) }
+    topContent.addView(heroHost, heroLp)
 
-    val pagesRow = LinearLayout(this)
-    pagesRow.orientation = LinearLayout.HORIZONTAL
-    pagesRow.layoutDirection = View.LAYOUT_DIRECTION_LTR
-
-    fun heroPage(line1: String, big: String, line2: String, sub: String): LinearLayout {
+    fun makeHeroPage(index: Int): LinearLayout {
+        val line1: String
+        val big: String
+        val line2: String
+        val sub: String
+        when (index) {
+            0 -> {
+                line1 = "الان توی کیفت"
+                big = Money.fmt(totalBal)
+                line2 = "تومان داری"
+                sub = "${accounts.size} حساب"
+            }
+            1 -> {
+                line1 = "امروز تا حالا"
+                big = Money.fmt(todayExp)
+                line2 = "تومان خرج کردی"
+                sub = "معمولا روزی ${Money.fmt(avgDaily)} خرج می‌کنی"
+            }
+            else -> {
+                line1 = "این ماه"
+                big = Money.fmt(monthExp)
+                line2 = "تومان خرج کردی"
+                sub = "$pct% از بودجه · $daysLeft روز مونده"
+            }
+        }
         val box = LinearLayout(act)
         box.orientation = LinearLayout.VERTICAL
         box.layoutDirection = View.LAYOUT_DIRECTION_RTL
         box.gravity = Gravity.RIGHT
-        box.setPadding(dp(act, 12), dp(act, 12), dp(act, 12), dp(act, 6))
+        box.setPadding(dp(act, 10), dp(act, 8), dp(act, 10), dp(act, 6))
 
         box.addView(txt(line1, 16f, NC.MUTED, 300).apply { gravity = Gravity.RIGHT })
         box.addView(hero(big, 46f, NC.WHITE).apply {
             gravity = Gravity.RIGHT
-            setPadding(0, dp(act, 4), 0, dp(act, 2))
+            setPadding(0, dp(act, 2), 0, dp(act, 2))
         })
         box.addView(txt(line2, 16f, NC.WHITE, 300).apply { gravity = Gravity.RIGHT })
         box.addView(txt(sub, 13f, NC.MUTED, 400).apply {
             gravity = Gravity.RIGHT
-            setPadding(0, dp(act, 6), 0, 0)
+            setPadding(0, dp(act, 4), 0, 0)
         })
         return box
     }
 
-    val p0 = heroPage("الان توی کیفت", Money.fmt(totalBal), "تومان داری", "${accounts.size} حساب")
-    val p1 = heroPage("امروز تا حالا", Money.fmt(todayExp), "تومان خرج کردی", "معمولا روزی ${Money.fmt(avgDaily)} خرج می‌کنی")
-    val p2 = heroPage("این ماه", Money.fmt(monthExp), "تومان خرج کردی", "$pct% از بودجه · $daysLeft روز مونده")
-
-    for (p in listOf(p0, p1, p2)) {
-        pagesRow.addView(p, LinearLayout.LayoutParams(screenW, LinearLayout.LayoutParams.WRAP_CONTENT))
-    }
-    hScroll.addView(pagesRow)
-    topContent.addView(
-        hScroll,
-        LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(act, 142)).apply {
-            topMargin = dp(act, 10)
-        }
-    )
-
-    // Page indicator
     val dotsRow = LinearLayout(this)
     dotsRow.orientation = LinearLayout.HORIZONTAL
     dotsRow.gravity = Gravity.CENTER
+
+    fun updateDots() {
+        for (j in 0..2) {
+            val v = dotsRow.getChildAt(j) ?: continue
+            val params = v.layoutParams as LinearLayout.LayoutParams
+            params.width = dp(act, if (j == heroPageState) 18 else 4)
+            v.layoutParams = params
+            v.background = roundBg(
+                if (j == heroPageState) NC.WHITE else Color.parseColor("#333333"),
+                0,
+                2
+            )
+        }
+    }
+
+    fun showHeroPage(newIndex: Int, animate: Boolean) {
+        val target = ((newIndex % 3) + 3) % 3
+        if (animate && target == heroPageState && heroHost.childCount > 0) return
+        heroPageState = target
+        heroHost.removeAllViews()
+        heroHost.addView(
+            makeHeroPage(heroPageState),
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+        updateDots()
+        if (animate) {
+            heroHost.alpha = 0.35f
+            heroHost.animate().alpha(1f).setDuration(140).start()
+        }
+    }
+
+    showHeroPage(heroPageState, false)
+
+    // Swipe detection on heroHost
+    var downX = 0f
+    heroHost.setOnTouchListener { _, ev ->
+        when (ev.action) {
+            MotionEvent.ACTION_DOWN -> {
+                downX = ev.x
+                true
+            }
+            MotionEvent.ACTION_UP -> {
+                val dx = ev.x - downX
+                val threshold = dp(act, 28).toFloat()
+                if (dx < -threshold) {
+                    showHeroPage(heroPageState + 1, true)
+                } else if (dx > threshold) {
+                    showHeroPage(heroPageState - 1, true)
+                }
+                true
+            }
+            else -> true
+        }
+    }
+
     for (i in 0..2) {
         val d = View(this)
-        val lp = LinearLayout.LayoutParams(dp(act, if (i == heroPageState) 18 else 4), dp(act, 4)).apply {
-            leftMargin = dp(act, 3); rightMargin = dp(act, 3)
+        val lp = LinearLayout.LayoutParams(
+            dp(act, if (i == heroPageState) 18 else 4),
+            dp(act, 4)
+        ).apply {
+            leftMargin = dp(act, 3)
+            rightMargin = dp(act, 3)
         }
-        d.background = roundBg(if (i == heroPageState) NC.WHITE else Color.parseColor("#333333"), 0, 2)
+        d.background = roundBg(
+            if (i == heroPageState) NC.WHITE else Color.parseColor("#333333"),
+            0,
+            2
+        )
         d.setOnClickListener {
-            heroPageState = i
-            hScroll.smoothScrollTo(i * screenW, 0)
-            for (j in 0..2) {
-                val v = dotsRow.getChildAt(j) ?: continue
-                val params = v.layoutParams as LinearLayout.LayoutParams
-                params.width = dp(act, if (j == heroPageState) 18 else 4)
-                v.layoutParams = params
-                v.background = roundBg(if (j == heroPageState) NC.WHITE else Color.parseColor("#333333"), 0, 2)
-            }
+            if (heroPageState != i) showHeroPage(i, true)
         }
         dotsRow.addView(d, lp)
     }
 
-    hScroll.setOnScrollChangeListener { _, scrollX, _, _, _ ->
-        val page = Math.round(scrollX.toFloat() / screenW.toFloat()).coerceIn(0, 2)
-        if (page != heroPageState) {
-            heroPageState = page
-            for (j in 0..2) {
-                val v = dotsRow.getChildAt(j) ?: continue
-                val params = v.layoutParams as LinearLayout.LayoutParams
-                params.width = dp(act, if (j == heroPageState) 18 else 4)
-                v.layoutParams = params
-                v.background = roundBg(if (j == heroPageState) NC.WHITE else Color.parseColor("#333333"), 0, 2)
-            }
+    topContent.addView(
+        dotsRow,
+        LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(act, 14)).apply {
+            topMargin = dp(act, 4)
         }
-    }
-
-    topContent.addView(dotsRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(act, 12)))
+    )
 
     topWrap.addView(
         topContent,
-        FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT)
+        FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT
+        )
     )
     c.addView(topWrap)
 
-    // Pending SMS card
+    // Pending SMS card (RED while pending, dark/white after)
     val pending = txs.firstOrNull { it.status == "pending" }
     if (pending != null) {
         val accName = accounts.firstOrNull { it.id == pending.accountId }?.name ?: "بانک"
         val smsCard = LinearLayout(this)
         smsCard.orientation = LinearLayout.VERTICAL
         smsCard.layoutDirection = View.LAYOUT_DIRECTION_RTL
-        smsCard.background = cardBg()
+        smsCard.background = roundBg(NC.RED, 0, 18)
         smsCard.setPadding(dp(act, 16), dp(act, 14), dp(act, 16), dp(act, 14))
 
         val smsTop = LinearLayout(this)
@@ -254,10 +312,10 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         smsTop.gravity = Gravity.CENTER_VERTICAL
         smsTop.layoutDirection = View.LAYOUT_DIRECTION_RTL
         val redDot = View(this)
-        redDot.background = roundBg(NC.RED, 0, 4)
+        redDot.background = roundBg(NC.WHITE, 0, 4)
         smsTop.addView(redDot, LinearLayout.LayoutParams(dp(act, 7), dp(act, 7)))
         smsTop.addView(
-            txt("پیامک جدید از $accName", 13f, NC.MUTED, 400).apply {
+            txt("پیامک جدید از $accName", 13f, Color.parseColor("#FFD0D0"), 400).apply {
                 setPadding(dp(act, 8), 0, 0, 0)
             }
         )
@@ -273,7 +331,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         amtRow.addView(mono("$sign${Money.fmt(pending.amount)}", 26f, NC.WHITE, false))
         val balText = if (pending.balance != null) "مانده ${Money.fmt(pending.balance)}" else ""
         amtRow.addView(
-            txt(balText, 12f, NC.MUTED, 400).apply {
+            txt(balText, 12f, Color.parseColor("#FFD0D0"), 400).apply {
                 gravity = Gravity.LEFT
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                     leftMargin = dp(act, 8)
@@ -282,6 +340,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         )
         smsCard.addView(amtRow)
 
+        // Chips row: selected chip DARK, unselected translucent, register button WHITE
         val chipsRow = LinearLayout(this)
         chipsRow.orientation = LinearLayout.HORIZONTAL
         chipsRow.gravity = Gravity.CENTER_VERTICAL
@@ -289,10 +348,16 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         val cats = listOf("خوراکی", "حمل‌ونقل", "خانه")
         for (cat in cats) {
             val selected = (smsCatState == cat)
-            val chip = txt(cat, 12f, if (selected) Color.BLACK else NC.WHITE, 500).apply {
+            val chip = txt(
+                cat,
+                12f,
+                if (selected) NC.WHITE else Color.parseColor("#FFD0D0"),
+                500
+            ).apply {
                 isSingleLine = true
                 gravity = Gravity.CENTER
-                background = chipBg(selected)
+                background = if (selected) roundBg(Color.parseColor("#1A1A1A"), 0, 10)
+                else roundBg(Color.parseColor("#3A000000"), 0, 10)
                 setPadding(dp(act, 12), dp(act, 6), dp(act, 12), dp(act, 6))
                 setOnClickListener {
                     smsCatState = cat
@@ -336,7 +401,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         c.addView(smsCard, lpSms)
     }
 
-    // Next installment card
+    // Next installment card (dots reflect days remaining, not paid count)
     val insts = ExtraDb.insts(this)
     val nextInst = insts.firstOrNull()
     if (nextInst != null) {
@@ -368,13 +433,19 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         val daysCol = LinearLayout(this)
         daysCol.orientation = LinearLayout.VERTICAL
         daysCol.gravity = Gravity.LEFT
-        val dueLabel = if (dueDays <= 0) "امروز" else "$dueDays روز دیگر"
+        val dueLabel = when {
+            dueDays <= 0 -> "امروز"
+            else -> "$dueDays روز دیگر"
+        }
         daysCol.addView(
-            txt(dueLabel, 13f, if (dueDays <= 3) NC.RED else NC.MUTED, 500).apply { gravity = Gravity.LEFT }
+            txt(dueLabel, 13f, if (dueDays <= 3) NC.RED else NC.WHITE, 500).apply {
+                gravity = Gravity.LEFT
+            }
         )
         val dots = ProgressDotsView(this).apply {
-            total = nextInst.totalCount
-            active = nextInst.paidCount
+            total = 6
+            active = dueDays.coerceIn(0, 6)
+            activeColor = if (dueDays <= 3) NC.RED else NC.WHITE
         }
         daysCol.addView(dots, LinearLayout.LayoutParams(dp(act, 70), dp(act, 14)).apply {
             topMargin = dp(act, 10)
@@ -426,7 +497,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             row.gravity = Gravity.TOP
             row.layoutDirection = View.LAYOUT_DIRECTION_RTL
 
-            // 1. Rail on RIGHT (matches title line)
+            // 1. Rail on RIGHT (aligned with title line)
             val rail = TimelineRailView(this).apply {
                 isFirst = (idx == 0)
                 isLast = (idx == list.size - 1)
