@@ -53,11 +53,9 @@ private object Fonts {
     private var vazirLight: Typeface? = null
     private var vazirRegular: Typeface? = null
     private var vazirMedium: Typeface? = null
-
     private var loadedMono = false
     private var monoRegular: Typeface? = null
     private var monoBold: Typeface? = null
-
     private var loadedHero = false
     private var heroLight: Typeface? = null
 
@@ -66,8 +64,7 @@ private object Fonts {
         if (id != 0) {
             try {
                 return c.resources.getFont(id)
-            } catch (_: Exception) {
-            }
+            } catch (_: Exception) {}
         }
         return null
     }
@@ -101,8 +98,7 @@ private object Fonts {
     fun hero(c: Context): Typeface? {
         if (!loadedHero) {
             loadedHero = true
-            heroLight = find(c, "space_grotesk_light")
-                ?: find(c, "space_grotesk_regular")
+            heroLight = find(c, "space_grotesk_light") ?: find(c, "space_grotesk_regular")
         }
         return heroLight
     }
@@ -138,9 +134,7 @@ fun Context.tv(text: String, sp: Float, color: Int = NC.WHITE, bold: Boolean = f
     t.setTextColor(color)
     val weight = if (bold) 500 else 400
     val custom = Fonts.vazir(this, weight)
-    t.typeface = if (custom != null) {
-        custom
-    } else {
+    t.typeface = if (custom != null) custom else {
         val base = fontText(weight)
         if (bold) Typeface.create(base, Typeface.BOLD) else base
     }
@@ -153,9 +147,7 @@ fun Context.txt(text: String, sp: Float, color: Int = NC.WHITE, weight: Int = 40
     t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
     t.setTextColor(color)
     val custom = Fonts.vazir(this, weight)
-    t.typeface = if (custom != null) {
-        custom
-    } else {
+    t.typeface = if (custom != null) custom else {
         val base = fontText(weight)
         if (weight >= 600) Typeface.create(base, Typeface.BOLD) else base
     }
@@ -334,109 +326,188 @@ class IconView(c: Context) : View(c) {
             strokeCap = Paint.Cap.ROUND
             strokeJoin = Paint.Join.ROUND
         }
-        val cx = w / 2f
-        val cy = h / 2f
-        val s = minOf(w, h) * 0.28f
+        val u = minOf(w, h) / 24f
+        val ox = (w - 24f * u) / 2f
+        val oy = (h - 24f * u) / 2f
+        fun px(x: Float) = ox + x * u
+        fun py(y: Float) = oy + y * u
+        fun ln(x1: Float, y1: Float, x2: Float, y2: Float) =
+            canvas.drawLine(px(x1), py(y1), px(x2), py(y2), p)
+        fun rr(l: Float, t: Float, r: Float, b: Float, rad: Float = 2f) =
+            canvas.drawRoundRect(RectF(px(l), py(t), px(r), py(b)), rad * u, rad * u, p)
+        fun cr(cx: Float, cy: Float, rad: Float, fill: Boolean = false) {
+            val pp = if (fill) Paint(p).apply { style = Paint.Style.FILL } else p
+            canvas.drawCircle(px(cx), py(cy), rad * u, pp)
+        }
 
         when (kind) {
             "home" -> {
                 val path = Path()
-                path.moveTo(cx, cy - s)
-                path.lineTo(cx + s, cy)
-                path.lineTo(cx + s * 0.7f, cy)
-                path.lineTo(cx + s * 0.7f, cy + s * 0.8f)
-                path.lineTo(cx - s * 0.7f, cy + s * 0.8f)
-                path.lineTo(cx - s * 0.7f, cy)
-                path.lineTo(cx - s, cy)
-                path.close()
+                path.moveTo(px(5f), py(12f)); path.lineTo(px(3f), py(12f))
+                path.lineTo(px(12f), py(3f)); path.lineTo(px(21f), py(12f))
+                path.lineTo(px(19f), py(12f)); path.lineTo(px(19f), py(20f))
+                path.lineTo(px(14f), py(20f)); path.lineTo(px(14f), py(15f))
+                path.lineTo(px(10f), py(15f)); path.lineTo(px(10f), py(20f))
+                path.lineTo(px(5f), py(20f)); path.close()
                 canvas.drawPath(path, p)
             }
             "chart" -> {
-                val b = cy + s * 0.8f
-                canvas.drawLine(cx - s * 0.7f, b, cx + s * 0.7f, b, p)
-                canvas.drawLine(cx - s * 0.5f, b, cx - s * 0.5f, cy + s * 0.1f, p)
-                canvas.drawLine(cx, b, cx, cy - s * 0.7f, p)
-                canvas.drawLine(cx + s * 0.5f, b, cx + s * 0.5f, cy - s * 0.1f, p)
+                ln(3f, 20f, 21f, 20f)
+                ln(7f, 20f, 7f, 15f)
+                ln(12f, 20f, 12f, 9f)
+                ln(17f, 20f, 17f, 5f)
             }
             "calendar" -> {
-                canvas.drawRoundRect(RectF(cx - s, cy - s * 0.7f, cx + s, cy + s * 0.8f), dpf(context, 3f), dpf(context, 3f), p)
-                canvas.drawLine(cx - s, cy - s * 0.2f, cx + s, cy - s * 0.2f, p)
-                canvas.drawLine(cx - s * 0.4f, cy - s * 1.1f, cx - s * 0.4f, cy - s * 0.5f, p)
-                canvas.drawLine(cx + s * 0.4f, cy - s * 1.1f, cx + s * 0.4f, cy - s * 0.5f, p)
+                rr(4f, 6f, 20f, 20f, 2f)
+                ln(4f, 10f, 20f, 10f)
+                ln(8f, 3f, 8f, 7f)
+                ln(16f, 3f, 16f, 7f)
+                ln(8f, 14f, 10f, 14f)
+                ln(13f, 14f, 15f, 14f)
             }
             "wallet" -> {
-                canvas.drawRoundRect(RectF(cx - s, cy - s * 0.7f, cx + s, cy + s * 0.7f), dpf(context, 4f), dpf(context, 4f), p)
-                canvas.drawLine(cx + s * 0.1f, cy, cx + s, cy, p)
+                rr(3f, 7f, 21f, 20f, 2f)
+                rr(15f, 11f, 21f, 16f, 1.5f)
+                ln(5f, 7f, 17f, 4f)
+                cr(17.5f, 13.5f, 0.8f, true)
             }
             "basket" -> {
-                canvas.drawRoundRect(RectF(cx - s, cy - s * 0.3f, cx + s, cy + s * 0.8f), dpf(context, 3f), dpf(context, 3f), p)
-                canvas.drawLine(cx - s * 0.5f, cy - s * 0.3f, cx - s * 0.1f, cy - s * 0.85f, p)
-                canvas.drawLine(cx + s * 0.5f, cy - s * 0.3f, cx + s * 0.1f, cy - s * 0.85f, p)
+                rr(5f, 10f, 19f, 20f, 1.5f)
+                val path = Path()
+                path.moveTo(px(9f), py(10f))
+                path.quadTo(px(12f), py(3f), px(15f), py(10f))
+                canvas.drawPath(path, p)
+                ln(9f, 14f, 9f, 16f)
+                ln(15f, 14f, 15f, 16f)
+            }
+            "car" -> {
+                val path = Path()
+                path.moveTo(px(5f), py(11f))
+                path.lineTo(px(6.5f), py(6.5f))
+                path.lineTo(px(8f), py(5.5f))
+                path.lineTo(px(16f), py(5.5f))
+                path.lineTo(px(17.5f), py(6.5f))
+                path.lineTo(px(19f), py(11f))
+                canvas.drawPath(path, p)
+                rr(4f, 11f, 20f, 16f, 1.5f)
+                cr(7.5f, 16f, 1.5f, true)
+                cr(16.5f, 16f, 1.5f, true)
             }
             "arrow" -> {
-                canvas.drawLine(cx - s * 0.6f, cy + s * 0.6f, cx + s * 0.6f, cy - s * 0.6f, p)
-                canvas.drawLine(cx + s * 0.6f, cy - s * 0.6f, cx + s * 0.1f, cy - s * 0.6f, p)
-                canvas.drawLine(cx + s * 0.6f, cy - s * 0.6f, cx + s * 0.6f, cy - s * 0.1f, p)
+                ln(7f, 17f, 17f, 7f)
+                ln(8f, 7f, 17f, 7f)
+                ln(17f, 7f, 17f, 16f)
             }
             "plus" -> {
-                canvas.drawLine(cx - s * 0.7f, cy, cx + s * 0.7f, cy, p)
-                canvas.drawLine(cx, cy - s * 0.7f, cx, cy + s * 0.7f, p)
+                ln(12f, 5f, 12f, 19f)
+                ln(5f, 12f, 19f, 12f)
             }
             "search" -> {
-                canvas.drawCircle(cx - s * 0.15f, cy - s * 0.15f, s * 0.55f, p)
-                canvas.drawLine(cx + s * 0.25f, cy + s * 0.25f, cx + s * 0.8f, cy + s * 0.8f, p)
+                cr(10f, 10f, 7f)
+                ln(15f, 15f, 21f, 21f)
             }
             "filter" -> {
-                val y1 = cy - s * 0.55f
-                val y2 = cy
-                val y3 = cy + s * 0.55f
-                canvas.drawLine(cx - s, y1, cx + s, y1, p)
-                canvas.drawLine(cx - s, y2, cx + s, y2, p)
-                canvas.drawLine(cx - s, y3, cx + s, y3, p)
+                ln(4f, 6f, 20f, 6f)
+                ln(4f, 12f, 20f, 12f)
+                ln(4f, 18f, 20f, 18f)
+                ln(9f, 4f, 9f, 8f)
+                ln(15f, 10f, 15f, 14f)
+                ln(9f, 16f, 9f, 20f)
             }
             "bell" -> {
                 val path = Path()
-                path.moveTo(cx - s * 0.55f, cy + s * 0.45f)
-                path.lineTo(cx - s * 0.55f, cy)
-                path.quadTo(cx - s * 0.55f, cy - s * 0.8f, cx, cy - s * 0.8f)
-                path.quadTo(cx + s * 0.55f, cy - s * 0.8f, cx + s * 0.55f, cy)
-                path.lineTo(cx + s * 0.55f, cy + s * 0.45f)
-                path.lineTo(cx + s * 0.8f, cy + s * 0.65f)
-                path.lineTo(cx - s * 0.8f, cy + s * 0.65f)
+                path.moveTo(px(10f), py(5f))
+                path.quadTo(px(10f), py(3f), px(12f), py(3f))
+                path.quadTo(px(14f), py(3f), px(14f), py(5f))
+                path.quadTo(px(19f), py(6f), px(19f), py(12f))
+                path.lineTo(px(19f), py(16f))
+                path.lineTo(px(21f), py(18f))
+                path.lineTo(px(3f), py(18f))
+                path.lineTo(px(5f), py(16f))
+                path.lineTo(px(5f), py(12f))
+                path.quadTo(px(5f), py(6f), px(10f), py(5f))
                 path.close()
                 canvas.drawPath(path, p)
+                ln(10f, 21f, 14f, 21f)
             }
             "lock" -> {
-                canvas.drawRoundRect(RectF(cx - s * 0.65f, cy - s * 0.05f, cx + s * 0.65f, cy + s * 0.8f), dpf(context, 3f), dpf(context, 3f), p)
-                canvas.drawArc(RectF(cx - s * 0.42f, cy - s * 0.75f, cx + s * 0.42f, cy + s * 0.1f), 180f, 180f, false, p)
+                rr(5f, 11f, 19f, 20f, 2f)
+                val path = Path()
+                path.moveTo(px(8f), py(11f))
+                path.lineTo(px(8f), py(7f))
+                path.quadTo(px(8f), py(4f), px(12f), py(4f))
+                path.quadTo(px(16f), py(4f), px(16f), py(7f))
+                path.lineTo(px(16f), py(11f))
+                canvas.drawPath(path, p)
+                cr(12f, 15f, 1f, true)
+                ln(12f, 15.5f, 12f, 18f)
             }
             "database" -> {
-                canvas.drawOval(RectF(cx - s, cy - s * 0.8f, cx + s, cy - s * 0.35f), p)
-                canvas.drawLine(cx - s, cy - s * 0.575f, cx - s, cy + s * 0.55f, p)
-                canvas.drawLine(cx + s, cy - s * 0.575f, cx + s, cy + s * 0.55f, p)
-                canvas.drawArc(RectF(cx - s, cy - s * 0.1f, cx + s, cy + s * 0.35f), 0f, 180f, false, p)
+                canvas.drawOval(RectF(px(5f), py(4f), px(19f), py(8f)), p)
+                ln(5f, 6f, 5f, 18f)
+                ln(19f, 6f, 19f, 18f)
+                canvas.drawArc(RectF(px(5f), py(8f), px(19f), py(12f)), 0f, 180f, false, p)
+                canvas.drawArc(RectF(px(5f), py(14f), px(19f), py(18f)), 0f, 180f, false, p)
+                canvas.drawArc(RectF(px(5f), py(16f), px(19f), py(20f)), 0f, 180f, false, p)
             }
             "tag" -> {
                 val path = Path()
-                path.moveTo(cx - s * 0.7f, cy - s * 0.7f)
-                path.lineTo(cx + s * 0.1f, cy - s * 0.7f)
-                path.lineTo(cx + s * 0.8f, cy)
-                path.lineTo(cx + s * 0.1f, cy + s * 0.7f)
-                path.lineTo(cx - s * 0.7f, cy + s * 0.7f)
+                path.moveTo(px(11f), py(3f))
+                path.lineTo(px(20f), py(3f))
+                path.lineTo(px(20f), py(12f))
+                path.lineTo(px(12f), py(20f))
+                path.lineTo(px(3f), py(11f))
+                path.close()
+                canvas.drawPath(path, p)
+                cr(15.5f, 7.5f, 1.2f)
+            }
+            "message" -> {
+                rr(3f, 5f, 21f, 17f, 2f)
+                ln(8f, 17f, 7f, 21f)
+                ln(7f, 21f, 12f, 17f)
+            }
+            "chevron" -> {
+                ln(9f, 6f, 15f, 12f)
+                ln(15f, 12f, 9f, 18f)
+            }
+            "download" -> {
+                ln(12f, 4f, 12f, 16f)
+                ln(8f, 12f, 12f, 16f)
+                ln(12f, 16f, 16f, 12f)
+                ln(4f, 20f, 20f, 20f)
+            }
+            "check" -> {
+                ln(5f, 13f, 10f, 18f)
+                ln(10f, 18f, 19f, 7f)
+            }
+            "moon" -> {
+                val path = Path()
+                path.moveTo(px(18f), py(15f))
+                path.quadTo(px(10f), py(16f), px(9f), py(7f))
+                path.quadTo(px(6f), py(10f), px(6.5f), py(14f))
+                path.quadTo(px(8f), py(20f), px(14f), py(20f))
+                path.quadTo(px(17f), py(20f), px(18f), py(15f))
                 path.close()
                 canvas.drawPath(path, p)
             }
-            "message" -> {
-                canvas.drawRoundRect(RectF(cx - s * 0.8f, cy - s * 0.65f, cx + s * 0.8f, cy + s * 0.45f), dpf(context, 4f), dpf(context, 4f), p)
+            "fingerprint" -> {
+                canvas.drawArc(RectF(px(4f), py(4f), px(20f), py(20f)), 200f, 140f, false, p)
+                canvas.drawArc(RectF(px(7f), py(7f), px(17f), py(17f)), 210f, 120f, false, p)
+                canvas.drawArc(RectF(px(10f), py(10f), px(14f), py(14f)), 220f, 100f, false, p)
+                ln(12f, 11f, 12f, 19f)
             }
-            "chevron" -> {
-                canvas.drawLine(cx - s * 0.3f, cy - s * 0.6f, cx + s * 0.3f, cy, p)
-                canvas.drawLine(cx + s * 0.3f, cy, cx - s * 0.3f, cy + s * 0.6f, p)
+            "help" -> {
+                cr(12f, 12f, 9f)
+                ln(9.5f, 9.5f, 12f, 9f)
+                ln(12f, 9f, 14.5f, 10.5f)
+                ln(14.5f, 10.5f, 12f, 13f)
+                ln(12f, 13f, 12f, 15f)
+                cr(12f, 17.5f, 0.8f, true)
             }
             else -> {
-                canvas.drawRoundRect(RectF(cx - s * 0.8f, cy - s, cx + s * 0.8f, cy + s), dpf(context, 3f), dpf(context, 3f), p)
-                canvas.drawLine(cx - s * 0.4f, cy - s * 0.3f, cx + s * 0.4f, cy - s * 0.3f, p)
-                canvas.drawLine(cx - s * 0.4f, cy + s * 0.2f, cx + s * 0.4f, cy + s * 0.2f, p)
+                rr(4f, 4f, 20f, 20f, 3f)
+                ln(8f, 9f, 16f, 9f)
+                ln(8f, 14f, 16f, 14f)
             }
         }
     }
