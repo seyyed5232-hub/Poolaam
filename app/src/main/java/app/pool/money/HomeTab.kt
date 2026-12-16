@@ -15,7 +15,6 @@ private var smsCatState = "خوراکی"
 private class TimelineRailView(c: android.content.Context) : View(c) {
     var isFirst = false
     var isLast = false
-    var activeColor = NC.WHITE
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
@@ -30,11 +29,11 @@ private class TimelineRailView(c: android.content.Context) : View(c) {
         if (!isLast) canvas.drawLine(cx, cy, cx, height.toFloat(), linePaint)
 
         val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = activeColor
+            color = Color.parseColor("#666666")
             style = Paint.Style.STROKE
-            strokeWidth = dp(context, 2).toFloat().coerceAtLeast(2f)
+            strokeWidth = dpf(context, 1.5f).coerceAtLeast(2f)
         }
-        canvas.drawCircle(cx, cy, dp(context, 4).toFloat().coerceAtLeast(4f), ringPaint)
+        canvas.drawCircle(cx, cy, dpf(context, 4.5f).coerceAtLeast(4f), ringPaint)
     }
 }
 
@@ -140,7 +139,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     if (heroPageState < 0 || heroPageState >= heroPagesCount) heroPageState = 0
 
     // Hero swipeable container
-    val heroHost = FrameLayout(this)
+    val heroHost = FrameLayout(this).apply { isClickable = true }
     val heroLp = LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT,
         dp(act, 136)
@@ -244,22 +243,30 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
 
     showHeroPage(heroPageState, false)
 
-    // Swipe detection
+    // Swipe detection with parent intercept blocked
     var downX = 0f
+    var downY = 0f
     heroHost.setOnTouchListener { _, ev ->
-        when (ev.action) {
+        when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 downX = ev.x
+                downY = ev.y
+                heroHost.parent?.requestDisallowInterceptTouchEvent(true)
                 true
             }
-            MotionEvent.ACTION_UP -> {
+            MotionEvent.ACTION_MOVE -> true
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 val dx = ev.x - downX
-                val threshold = dp(act, 28).toFloat()
-                if (dx < -threshold) {
-                    showHeroPage(heroPageState - 1, true)
-                } else if (dx > threshold) {
-                    showHeroPage(heroPageState + 1, true)
+                val dy = ev.y - downY
+                val threshold = dp(act, 20).toFloat()
+                if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) >= threshold) {
+                    if (dx < 0) {
+                        showHeroPage(heroPageState - 1, true)
+                    } else {
+                        showHeroPage(heroPageState + 1, true)
+                    }
                 }
+                heroHost.parent?.requestDisallowInterceptTouchEvent(false)
                 true
             }
             else -> true
@@ -282,14 +289,14 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     )
     c.addView(topWrap)
 
-    // Pending SMS card
+    // Pending SMS card: #101010 background, only 7dp dot red
     val pending = txs.firstOrNull { it.status == "pending" }
     if (pending != null) {
         val accName = accounts.firstOrNull { it.id == pending.accountId }?.name ?: "بانک"
         val smsCard = LinearLayout(this)
         smsCard.orientation = LinearLayout.VERTICAL
         smsCard.layoutDirection = View.LAYOUT_DIRECTION_RTL
-        smsCard.background = roundBg(NC.RED, 0, 18)
+        smsCard.background = cardBg()
         smsCard.setPadding(dp(act, 16), dp(act, 14), dp(act, 16), dp(act, 14))
 
         val smsTop = LinearLayout(this)
@@ -297,10 +304,10 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         smsTop.gravity = Gravity.CENTER_VERTICAL
         smsTop.layoutDirection = View.LAYOUT_DIRECTION_RTL
         val redDot = View(this)
-        redDot.background = roundBg(NC.WHITE, 0, 4)
+        redDot.background = roundBg(NC.RED, 0, 4)
         smsTop.addView(redDot, LinearLayout.LayoutParams(dp(act, 7), dp(act, 7)))
         smsTop.addView(
-            txt("پیامک جدید از $accName", 13f, Color.parseColor("#FFD0D0"), 400).apply {
+            txt("پیامک جدید از $accName", 13f, NC.MUTED, 400).apply {
                 setPadding(dp(act, 8), 0, 0, 0)
             }
         )
@@ -313,10 +320,15 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         amtRow.setPadding(0, dp(act, 10), 0, dp(act, 8))
 
         val sign = if (pending.type == "in") "+" else "-"
-        amtRow.addView(mono("$sign${Money.fmt(pending.amount)}", 26f, NC.WHITE, false))
+        val pendingAmt = mono("$sign${Money.fmt(pending.amount)}", 26f, NC.WHITE, false).apply {
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            textDirection = View.TEXT_DIRECTION_LTR
+        }
+        amtRow.addView(pendingAmt)
+
         val balText = if (pending.balance != null) "مانده ${Money.fmt(pending.balance)}" else ""
         amtRow.addView(
-            txt(balText, 12f, Color.parseColor("#FFD0D0"), 400).apply {
+            txt(balText, 12f, NC.MUTED, 400).apply {
                 gravity = Gravity.LEFT
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                     leftMargin = dp(act, 8)
@@ -325,6 +337,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         )
         smsCard.addView(amtRow)
 
+        // Chips: selected gray, unselected #1a1a1a, register white
         val chipsRow = LinearLayout(this)
         chipsRow.orientation = LinearLayout.HORIZONTAL
         chipsRow.gravity = Gravity.CENTER_VERTICAL
@@ -332,16 +345,11 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         val cats = listOf("خوراکی", "حمل‌ونقل", "خانه")
         for (cat in cats) {
             val selected = (smsCatState == cat)
-            val chip = txt(
-                cat,
-                12f,
-                if (selected) NC.WHITE else Color.parseColor("#FFD0D0"),
-                500
-            ).apply {
+            val chip = txt(cat, 12f, NC.WHITE, 500).apply {
                 isSingleLine = true
                 gravity = Gravity.CENTER
-                background = if (selected) roundBg(Color.parseColor("#1A1A1A"), 0, 10)
-                else roundBg(Color.parseColor("#3A000000"), 0, 10)
+                background = if (selected) roundBg(Color.parseColor("#333333"), 0, 10)
+                else roundBg(Color.parseColor("#1A1A1A"), 0, 10)
                 setPadding(dp(act, 12), dp(act, 6), dp(act, 12), dp(act, 6))
                 setOnClickListener {
                     smsCatState = cat
@@ -455,6 +463,8 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
                 setPadding(0, dp(act, 16), 0, dp(act, 16))
             }
         )
+        val spacerEmpty = View(this)
+        c.addView(spacerEmpty, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(act, 96)))
         return
     }
 
@@ -489,7 +499,6 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             val rail = TimelineRailView(this).apply {
                 isFirst = (idx == 0)
                 isLast = (idx == list.size - 1)
-                activeColor = if (t.type == "in") NC.WHITE else NC.MUTED
             }
             row.addView(
                 rail,
@@ -550,7 +559,10 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             )
 
             val sign = if (t.type == "in") "+" else "-"
-            val amtView = mono("$sign${Money.fmt(t.amount)}", 16f, NC.WHITE, t.type == "in")
+            val amtView = mono("$sign${Money.fmt(t.amount)}", 16f, NC.WHITE, t.type == "in").apply {
+                layoutDirection = View.LAYOUT_DIRECTION_LTR
+                textDirection = View.TEXT_DIRECTION_LTR
+            }
             topLine.addView(amtView)
 
             textCol.addView(
@@ -579,4 +591,8 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         }
         c.addView(dayBox)
     }
+
+    // Bottom spacer so last item doesn't go under navigation
+    val spacer = View(this)
+    c.addView(spacer, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(act, 96)))
 }
