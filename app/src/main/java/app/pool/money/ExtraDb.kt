@@ -133,9 +133,15 @@ object ExtraDb {
             it.name.startsWith("تست A") || it.name.startsWith("تست B")
         }
         val first = accounts.getOrNull(0) ?: Repo.accounts(c).firstOrNull()
-            ?: Account(Repo.addAccount(c, "بانک تجارت", "demo-bank1", "6037"), "بانک تجارت", "demo-bank1", "6037")
+            ?: run {
+                val id = Repo.addAccount(c, "بانک تجارت", "demo-bank1", "6037")
+                Account(id, "بانک تجارت", "demo-bank1", "6037")
+            }
         val second = accounts.getOrNull(1)
-            ?: Account(Repo.addAccount(c, "بانک پاسارگاد", "demo-bank2", "4417"), "بانک پاسارگاد", "demo-bank2", "4417")
+            ?: run {
+                val id = Repo.addAccount(c, "بانک پاسارگاد", "demo-bank2", "4417")
+                Account(id, "بانک پاسارگاد", "demo-bank2", "4417")
+            }
         return Pair(first, second)
     }
 
@@ -187,7 +193,7 @@ object ExtraDb {
         val day = 86400000L
         val base = Jalali.todayStart()
 
-        val (acc1, acc2) = ensureTwoAccounts(c)
+        val (acc1, _) = ensureTwoAccounts(c)
 
         if (Repo.txs(c, 1).isEmpty()) {
             val samples = listOf(
@@ -225,7 +231,7 @@ object ExtraDb {
                     )
                 )
             }
-            // Demo transfer between two accounts (yesterday)
+            // Demo transfer between accounts (yesterday)
             addDemoTransfer(c, base - day + 11 * 3600000L)
         }
 
