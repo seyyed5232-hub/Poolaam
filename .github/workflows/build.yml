@@ -48,6 +48,9 @@ jobs:
           curl -fsSL -o app/src/main/res/font/space_grotesk_light.ttf "https://github.com/google/fonts/raw/main/ofl/spacegrotesk/SpaceGrotesk%5Bwght%5D.ttf" || true
           ls -la app/src/main/res/font || true
 
+      - name: Run unit tests
+        run: gradle testDebugUnitTest --no-daemon
+
       - name: Build APK
         run: gradle assembleDebug --no-daemon
 
