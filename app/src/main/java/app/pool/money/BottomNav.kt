@@ -13,7 +13,6 @@ import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
 import android.text.TextUtils
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.View
@@ -22,7 +21,6 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 
-// ===== Colors from prompt =====
 private val NB_BG = Color.parseColor("#000000")
 private val NB_OFF_SURF = Color.parseColor("#0F0F0F")
 private val NB_ON_SURF = Color.parseColor("#151515")
@@ -33,7 +31,6 @@ private val NB_ICON_OFF = Color.parseColor("#4A4A4A")
 private val NB_RED = Color.parseColor("#E5202A")
 private val NB_RED_SOFT = Color.argb(36, 229, 32, 42)
 
-// ===== Persian digits =====
 fun faNum(n: Number): String {
     val s = n.toString()
     val sb = StringBuilder(s.length)
@@ -58,7 +55,6 @@ fun moneyFa(amount: Long): String {
     return sb.toString()
 }
 
-// ===== Model =====
 data class NavTab(
     val id: String,
     val title: String,
@@ -69,7 +65,6 @@ data class NavTab(
     val widgetKind: String
 )
 
-// ===== Message builders =====
 object NavMessages {
     fun home(ctx: Context): NavTab {
         val txs = Repo.txs(ctx, 200)
@@ -235,7 +230,6 @@ object NavMessages {
     }
 }
 
-// ===== Animated icon view =====
 private class AnimatedIconView(
     c: Context,
     private val kind: String,
@@ -268,8 +262,6 @@ private class AnimatedIconView(
         return ((elapsed / periodSec) % 1f + 1f) % 1f
     }
 
-    private fun smooth(t: Float): Float = (kotlin.math.cos(t * Math.PI).toFloat() * -0.5f + 0.5f)
-
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val w = width.toFloat()
@@ -292,12 +284,7 @@ private class AnimatedIconView(
     }
 
     private fun drawPath(canvas: Canvas, d: String, p: Paint) {
-        val path = android.graphics.Path()
-        try {
-            val parser = Class.forName("android.util.PathParser")
-            // fallback to manual if PathParser unavailable
-        } catch (_: Throwable) {}
-        // manual construction
+        val path = Path()
         when (d) {
             "M3.5 11 12 4l8.5 7" -> {
                 path.moveTo(3.5f, 11f); path.lineTo(12f, 4f); path.lineTo(20.5f, 11f)
@@ -337,19 +324,17 @@ private class AnimatedIconView(
         val sp = phaseSec(4.5f)
         val spLift = kotlin.math.sin(sp * 2 * Math.PI).toFloat() * -1.5f
 
-        val bodyP = Paint(stroke)
-        // body trim
-        val trim = (phaseSec(5f) / 0.55f).coerceIn(0f, 1f)
-        bodyP.pathEffect = android.graphics.DashPathEffect(
-            floatArrayOf(50f * trim + 0.001f, 50f), 0f
-        )
-        // roof lifted
         val roofP = Paint(stroke)
         canvas.save()
         canvas.translate(0f, spLift)
         drawPath(canvas, "M3.5 11 12 4l8.5 7", roofP)
         canvas.restore()
 
+        val bodyP = Paint(stroke)
+        val trim = (phaseSec(5f) / 0.55f).coerceIn(0f, 1f)
+        bodyP.pathEffect = android.graphics.DashPathEffect(
+            floatArrayOf(50f * trim + 0.001f, 50f), 0f
+        )
         drawPath(canvas, "M5.5 10v10h13V10", bodyP)
 
         val doorP = Paint(stroke)
@@ -359,7 +344,6 @@ private class AnimatedIconView(
         drawPath(canvas, "M10 20v-5h4v5", doorP)
         canvas.restore()
 
-        // spark
         val sparkPhase = phaseSec(4f)
         val sparkScale = 0.5f + 0.6f * (0.5f + 0.5f * kotlin.math.sin(sparkPhase * 2 * Math.PI)).toFloat()
         val sparkRot = sparkPhase * 90f
@@ -374,10 +358,6 @@ private class AnimatedIconView(
     }
 
     private fun drawReport(canvas: Canvas) {
-        fun barPhase(delay: Float) = ((phaseSec(3.6f) - delay) % 1f + 1f) % 1f
-        fun scaleFor(phase: Float): Float = 1f - 0.55f * smooth(phase * 2 * Math.PI).let {
-            (0.5f + 0.5f * kotlin.math.sin(phase * 2 * Math.PI)).toFloat()
-        }
         val bars = listOf(
             Triple("M6 20v-5", 0f, 6f),
             Triple("M12 20v-8", 0.3f, 12f),
@@ -391,7 +371,6 @@ private class AnimatedIconView(
             drawPath(canvas, d, stroke)
             canvas.restore()
         }
-        // trend line trim
         val trimP = Paint(stroke)
         val trimPhase = (phaseSec(5f) / 0.55f).coerceIn(0f, 1f)
         trimP.pathEffect = android.graphics.DashPathEffect(
@@ -399,7 +378,6 @@ private class AnimatedIconView(
         )
         drawPath(canvas, "M4 9l5-3 4 2 6-4", trimP)
 
-        // dot pop
         val dotPhase = phaseSec(5f)
         val dotScale = when {
             dotPhase < 0.45f -> 0f
@@ -416,12 +394,9 @@ private class AnimatedIconView(
     }
 
     private fun drawLoan(canvas: Canvas) {
-        // rect
         val r = RectF(4f, 5f, 20f, 20f)
         canvas.drawRoundRect(r, 3f, 3f, stroke)
-        // divider
         canvas.drawLine(4f, 10f, 20f, 10f, stroke)
-        // rings
         val swing = kotlin.math.sin(phaseSec(4.2f) * 2 * Math.PI).toFloat() * 8f
         canvas.save()
         canvas.rotate(swing, 8f, 3f)
@@ -431,7 +406,6 @@ private class AnimatedIconView(
         canvas.rotate(swing, 16f, 3f)
         canvas.drawLine(16f, 3f, 16f, 7f, stroke)
         canvas.restore()
-        // check trim
         val trimP = Paint(stroke)
         val trimPhase = (phaseSec(5f) / 0.55f).coerceIn(0f, 1f)
         trimP.pathEffect = android.graphics.DashPathEffect(
@@ -442,14 +416,11 @@ private class AnimatedIconView(
 
     private fun drawMe(canvas: Canvas) {
         val bob = kotlin.math.sin(phaseSec(4.5f) * 2 * Math.PI).toFloat() * -1.2f
-        // head
         canvas.save()
         canvas.translate(0f, bob)
         canvas.drawCircle(12f, 8.5f, 3.3f, stroke)
         canvas.restore()
-        // shoulders
         drawPath(canvas, "M5.5 20c.7-3.7 3.4-5.6 6.5-5.6s5.8 1.9 6.5 5.6", stroke)
-        // status dot
         val dotPhase = phaseSec(3f)
         val dotScale = 0.6f + 0.7f * (0.5f + 0.5f * kotlin.math.sin(dotPhase * 2 * Math.PI)).toFloat()
         val dotAlpha = (0.4f + 0.6f * (0.5f + 0.5f * kotlin.math.sin(dotPhase * 2 * Math.PI)).toFloat())
@@ -462,7 +433,6 @@ private class AnimatedIconView(
     }
 }
 
-// ===== Animated widget =====
 private class AnimatedWidgetView(
     c: Context,
     private val kind: String,
@@ -487,7 +457,6 @@ private class AnimatedWidgetView(
         val w = width.toFloat()
         val h = height.toFloat()
         if (w <= 0 || h <= 0) return
-
         when (kind) {
             "home" -> drawLedger(canvas, w, h)
             "report" -> drawEq(canvas, w, h)
@@ -591,14 +560,11 @@ private class AnimatedWidgetView(
         val ph2 = ((ph - 0.4f / 4.5f) % 1f + 1f) % 1f
         val rot2 = -12f * (0.5f + 0.5f * kotlin.math.sin(ph2 * 2 * Math.PI)).toFloat()
 
-        // second (behind, offset)
         card(w - cardW - dpf(context, 8f), 0f, Color.parseColor("#7A1118"), rot2)
-        // first (front, bottom-right)
         card(w - cardW, dpf(context, 3f), NB_RED, rot1)
     }
 }
 
-// ===== Idle icon (simple, no anim) =====
 private class IdleIconView(c: Context, kind: String) : View(c) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = NB_ICON_OFF
@@ -662,7 +628,6 @@ private class IdleIconView(c: Context, kind: String) : View(c) {
     }
 }
 
-// ===== Dot pattern background (active tab) =====
 private class DotPatternBgView(c: Context) : View(c) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
@@ -695,7 +660,7 @@ private class DotPatternBgView(c: Context) : View(c) {
                 val a = ((1f - fx) / 0.65f).coerceIn(0f, 1f)
                 val ra = 20 * a
                 if (ra > 1f) {
-                    p.alpha = (ra).toInt().coerceIn(0, 255)
+                    p.alpha = ra.toInt().coerceIn(0, 255)
                     canvas.drawCircle(x, y, r, p)
                 }
                 x += sp
@@ -704,20 +669,18 @@ private class DotPatternBgView(c: Context) : View(c) {
         }
         if (animating) {
             phase += 0.02f
-            if (phase * sp > sp) phase -= 1f / 16f * 16f // ~16s loop at ~60fps
+            if (phase > 1f) phase -= 1f
             postInvalidateOnAnimation()
         }
     }
 }
 
-// ===== Message ticker =====
 private class MessageTickerView(c: Context) : FrameLayout(c) {
     private val handler = Handler(Looper.getMainLooper())
     private var messages: List<String> = emptyList()
     private var index = 0
     private var running = false
     private var current: TextView? = null
-    private var next: TextView? = null
     private val animEnabled = Settings.Global.getFloat(
         c.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f
     ) > 0f
@@ -727,7 +690,6 @@ private class MessageTickerView(c: Context) : FrameLayout(c) {
         index = 0
         removeAllViews()
         current = null
-        next = null
         if (msgs.isEmpty()) return
         showFirst()
         if (msgs.size > 1 && animEnabled) startRotation()
@@ -788,7 +750,6 @@ private class MessageTickerView(c: Context) : FrameLayout(c) {
     }
 }
 
-// ===== One tab =====
 class NavTabView(c: Context) : FrameLayout(c) {
     private var tab: NavTab? = null
     private var isActive = false
@@ -804,6 +765,7 @@ class NavTabView(c: Context) : FrameLayout(c) {
     private var animProgress = ValueAnimator.ofFloat(0f, 1f)
     private var ringView: View? = null
     private var glowLayer: View? = null
+    private var glowWrap: FrameLayout? = null
 
     private val animEnabled = Settings.Global.getFloat(
         c.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f
@@ -831,20 +793,9 @@ class NavTabView(c: Context) : FrameLayout(c) {
     fun setActive(active: Boolean, animate: Boolean = true) {
         if (isActive == active) return
         isActive = active
-        if (animate && animEnabled) {
-            val from = (background as? GradientDrawable)
-            background = roundBg(if (active) NB_ON_SURF else NB_OFF_SURF, 0, 18)
-            startColorTransition(active)
-        } else {
-            applySurface()
-        }
+        applySurface()
         updateVisibility(animate)
         if (active) startActiveAnimations() else stopActiveAnimations()
-    }
-
-    private fun startColorTransition(active: Boolean) {
-        // Simpler: swap background, animate alpha of idle icon and content
-        // Colors change instantly to follow spec (500ms transition less visible with instant bg)
     }
 
     private fun buildIdleIcon() {
@@ -856,18 +807,15 @@ class NavTabView(c: Context) : FrameLayout(c) {
 
     private fun buildActiveContent() {
         val t = tab ?: return
-        // dot bg
         val dotBg = DotPatternBgView(context)
         addView(dotBg, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
 
-        // content row (horizontal, RTL)
         val row = LinearLayout(context)
         row.orientation = LinearLayout.HORIZONTAL
         row.layoutDirection = LinearLayout.LAYOUT_DIRECTION_RTL
         row.gravity = Gravity.CENTER_VERTICAL
         row.setPadding(dp(context, 8), 0, dp(context, 8), 0)
 
-        // icon box
         val boxWrap = FrameLayout(context)
         val box = FrameLayout(context)
         box.background = roundBg(NB_RED_SOFT, 0, 12)
@@ -875,28 +823,27 @@ class NavTabView(c: Context) : FrameLayout(c) {
         val anim = AnimatedIconView(context, t.iconKind, true)
         box.addView(anim, LayoutParams(dp(context, 26), dp(context, 26), Gravity.CENTER))
         iconAnimated = anim
+        iconBox = box
 
-        // glow layer (behind box)
         val glow = View(context)
         glow.background = roundBg(NB_RED_SOFT, 0, 12)
-        glowWrap = FrameLayout(context).apply {
+        val gw = FrameLayout(context).apply {
             addView(glow, LayoutParams(dp(context, 48), dp(context, 38), Gravity.CENTER))
             addView(boxWrap, LayoutParams(dp(context, 48), dp(context, 38), Gravity.CENTER))
         }
-        // ring
-        val ring = View(context)
-        ring.background = roundBg(Color.TRANSPARENT, NB_RED, 12)
-        glowWrap.addView(ring, LayoutParams(dp(context, 48), dp(context, 38), Gravity.CENTER))
-        ringView = ring
+        glowWrap = gw
         glowLayer = glow
 
-        // text column
+        val ring = View(context)
+        ring.background = roundBg(Color.TRANSPARENT, NB_RED, 12)
+        gw.addView(ring, LayoutParams(dp(context, 48), dp(context, 38), Gravity.CENTER))
+        ringView = ring
+
         val txtCol = LinearLayout(context)
         txtCol.orientation = LinearLayout.VERTICAL
         txtCol.layoutDirection = LinearLayout.LAYOUT_DIRECTION_RTL
         txtCol.gravity = Gravity.RIGHT
 
-        // row1: name + chip
         val row1 = LinearLayout(context)
         row1.orientation = LinearLayout.HORIZONTAL
         row1.gravity = Gravity.CENTER_VERTICAL
@@ -928,7 +875,6 @@ class NavTabView(c: Context) : FrameLayout(c) {
         ).apply { leftMargin = dp(context, 6) })
         txtCol.addView(row1)
 
-        // ticker
         val tickerV = MessageTickerView(context)
         tickerV.bind(t.messages)
         txtCol.addView(tickerV, LinearLayout.LayoutParams(
@@ -937,11 +883,10 @@ class NavTabView(c: Context) : FrameLayout(c) {
         ).apply { topMargin = dp(context, 3) })
         ticker = tickerV
 
-        // widget
         val widgetV = AnimatedWidgetView(context, t.widgetKind, true)
         widget = widgetV
 
-        row.addView(glowWrap, LinearLayout.LayoutParams(dp(context, 48), dp(context, 38)))
+        row.addView(gw, LinearLayout.LayoutParams(dp(context, 48), dp(context, 38)))
         row.addView(txtCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
             leftMargin = dp(context, 10)
             rightMargin = dp(context, 10)
@@ -949,23 +894,17 @@ class NavTabView(c: Context) : FrameLayout(c) {
         row.addView(widgetV, LinearLayout.LayoutParams(dp(context, 34), dp(context, 30)))
 
         addView(row, LayoutParams(LayoutParams.MATCH_PARENT, dp(context, 72), Gravity.CENTER_VERTICAL))
+        activeContent = row
 
-        // progress line
         val prog = View(context)
         prog.setBackgroundColor(NB_RED)
         prog.alpha = 0.8f
-        addView(prog, LayoutParams(LayoutParams.MATCH_PARENT, dp(context, 2), Gravity.BOTTOM))
         prog.scaleX = 0f
-        prog.pivotX = dp(context, 1).toFloat() // pivot right (start in RTL via layoutDirection)
-        prog.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        prog.layoutDirection = View.LAYOUT_DIRECTION_LTR
+        addView(prog, LayoutParams(LayoutParams.MATCH_PARENT, dp(context, 2), Gravity.BOTTOM))
+        prog.post { prog.pivotX = prog.width.toFloat() }
         progressLine = prog
-
-        activeContent = null // we'll animate row directly
-        // Use row as activeContent
-        activeContent = row
     }
-
-    private var glowWrap: FrameLayout? = null
 
     private fun updateVisibility(animate: Boolean) {
         val idle = idleIcon ?: return
@@ -992,19 +931,6 @@ class NavTabView(c: Context) : FrameLayout(c) {
 
     private fun startActiveAnimations() {
         if (!animEnabled) return
-        // glow + ring 4.5s loop
-        if (glowLayer != null && iconBox != null) {
-            animGlow = ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = 4500
-                repeatCount = ValueAnimator.INFINITE
-                addUpdateListener {
-                    val v = it.animatedValue as Float
-                    val alpha = (0.3f * (0.5f + 0.5f * kotlin.math.sin(v * 2 * Math.PI)).toFloat())
-                    // glow effect via alpha of a soft colored view (simplified: skip shadow)
-                }
-                start()
-            }
-        }
         ringView?.let { rv ->
             animRing = ValueAnimator.ofFloat(0f, 1f).apply {
                 duration = 4500
@@ -1050,7 +976,6 @@ class NavTabView(c: Context) : FrameLayout(c) {
     }
 }
 
-// ===== Main bottom nav =====
 class BottomNavBar(c: Context) : LinearLayout(c) {
     var activeIndex: Int = 0
     var onTabSelected: ((Int) -> Unit)? = null
@@ -1059,7 +984,6 @@ class BottomNavBar(c: Context) : LinearLayout(c) {
         c.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f
     ) > 0f
     private var layoutDone = false
-    private var pendingActiveIdx = -1
 
     init {
         orientation = HORIZONTAL
@@ -1071,7 +995,6 @@ class BottomNavBar(c: Context) : LinearLayout(c) {
     fun populate(tabData: Array<NavTab>, activeIdx: Int) {
         removeAllViews()
         activeIndex = activeIdx
-        pendingActiveIdx = activeIdx
         layoutDone = false
 
         val gap = dp(context, 6)
@@ -1086,7 +1009,7 @@ class BottomNavBar(c: Context) : LinearLayout(c) {
                 }
             }
             val lp = LayoutParams(
-                dp(context, 40), // placeholder, will be set on layout
+                dp(context, 40),
                 dp(context, 72)
             ).apply {
                 marginStart = if (i == 0) 0 else gap
@@ -1151,7 +1074,6 @@ class BottomNavBar(c: Context) : LinearLayout(c) {
     }
 }
 
-// ===== Helper for MainActivity =====
 object BottomNavHelper {
     fun tabIndexFor(tabValue: Int): Int = tabValue.coerceIn(0, 3)
 
