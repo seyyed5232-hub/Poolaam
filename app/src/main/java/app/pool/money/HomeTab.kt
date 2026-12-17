@@ -90,9 +90,9 @@ private class HeroDottedBgView(c: Context) : View(c) {
         lastFrameMs = nowMs
 
         if (energy > 0.01f) {
-            waveTime += dt * 6.6f
+            waveTime += dt * 6.4f
             if (!scrubbing) {
-                energy = (energy - dt * 0.75f).coerceAtLeast(0f)
+                energy = (energy - dt * 0.82f).coerceAtLeast(0f)
             }
             postInvalidateOnAnimation()
         }
@@ -102,15 +102,6 @@ private class HeroDottedBgView(c: Context) : View(c) {
         val yShift = (((phase * sp * 0.15f) % sp) + sp) % sp
         val baseAlpha = 54f
 
-        // Diagonal sweep + radial ripple (new animation type, same speed feel)
-        val sweepSpan = w + h + dpf(context, 120f)
-        val sweep = ((waveTime * 0.48f) % 1f) * sweepSpan - dpf(context, 40f)
-        val sigma = dpf(context, 52f)
-        val inv2Sigma2 = 1f / (2f * sigma * sigma)
-        val rippleCx = w * 0.70f
-        val rippleCy = h * 0.35f
-        val liftMax = dpf(context, 2.2f)
-
         var y = sp / 2f + yShift - sp
         while (y < h + sp) {
             val fy = (1f - y / h).coerceIn(0f, 1f)
@@ -119,19 +110,14 @@ private class HeroDottedBgView(c: Context) : View(c) {
                 val fx = (1f - x / w).coerceIn(0f, 1f)
                 val spatial = (0.20f + 0.80f * fx) * (0.25f + 0.75f * fy)
                 if (active) {
-                    val diag = x * 0.85f + y * 0.65f
-                    val dSweep = diag - sweep
-                    val beam = kotlin.math.exp((-dSweep * dSweep * inv2Sigma2).toDouble()).toFloat()
-                    val rx = x - rippleCx
-                    val ry = y - rippleCy
-                    val dist = kotlin.math.sqrt(rx * rx + ry * ry)
-                    val ripple = kotlin.math.sin(dist * 0.095f - waveTime * 4.4f)
-                    val boost = energy * (0.75f * beam + 0.30f * ripple)
-                    val wave = (1f + boost).coerceIn(0.35f, 2.6f)
-                    p.alpha = (baseAlpha * spatial * wave).toInt().coerceIn(0, 150)
-                    val lift = energy * beam * liftMax
-                    val radius = baseR * (1f + energy * (0.55f * beam + 0.16f * ripple.coerceAtLeast(0f)))
-                    canvas.drawCircle(x, y - lift, radius, p)
+                    val band1 = kotlin.math.sin(waveTime * 1.15f - x * 0.050f + y * 0.028f)
+                    val band2 = kotlin.math.sin(waveTime * 0.80f + x * 0.032f - y * 0.040f)
+                    val wave = 1f + energy * (0.20f * band1 + 0.10f * band2)
+                    p.alpha = (baseAlpha * spatial * wave).toInt().coerceIn(0, 104)
+                    val dx = energy * dpf(context, 1.1f) * kotlin.math.sin(waveTime * 0.85f + y * 0.045f)
+                    val dy = energy * dpf(context, 1.4f) * kotlin.math.sin(waveTime * 1.05f + x * 0.052f)
+                    val radius = baseR * (1f + energy * 0.26f * (0.5f + 0.5f * band1))
+                    canvas.drawCircle(x + dx, y + dy, radius, p)
                 } else {
                     p.alpha = (baseAlpha * spatial).toInt().coerceIn(0, 86)
                     canvas.drawCircle(x, y, baseR, p)
@@ -343,7 +329,7 @@ private class AccountsRailView(c: Context) : View(c) {
         pulseAnim?.cancel()
         pulseT = 0f
         pulseAnim = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 420
+            duration = 300
             interpolator = DecelerateInterpolator()
             addUpdateListener {
                 pulseT = it.animatedValue as Float
@@ -360,7 +346,7 @@ private class AccountsRailView(c: Context) : View(c) {
             return
         }
         overscrollAnim = ValueAnimator.ofFloat(overscroll, 0f).apply {
-            duration = 260
+            duration = 190
             interpolator = DecelerateInterpolator()
             addUpdateListener {
                 overscroll = it.animatedValue as Float
@@ -1224,7 +1210,6 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
 
     var railView: AccountsRailView? = null
     var settleAnimator: ValueAnimator? = null
-    var heroBounceAnim: ValueAnimator? = null
     var visualPos = committedIdx.toFloat()
     var lastDotDetent = committedIdx
 
@@ -1282,17 +1267,17 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             timeF.scaleY = 1f
         } else {
             val smooth = frac * frac * (3f - 2f * frac)
-            val slide = dpf(act, 26f)
+            val slide = dpf(act, 38f)
             timeF.translationX = -frac * slide
-            timeF.translationY = -frac * dpf(act, 5f)
+            timeF.translationY = -frac * dpf(act, 6f)
             timeF.alpha = (1f - smooth).coerceIn(0f, 1f)
-            timeF.scaleX = 1f - 0.02f * frac
-            timeF.scaleY = 1f - 0.02f * frac
+            timeF.scaleX = 1f - 0.03f * frac
+            timeF.scaleY = 1f - 0.03f * frac
             timeC.translationX = (1f - frac) * slide
-            timeC.translationY = (1f - frac) * dpf(act, 7f)
+            timeC.translationY = (1f - frac) * dpf(act, 10f)
             timeC.alpha = smooth.coerceIn(0f, 1f)
-            timeC.scaleX = 0.98f + 0.02f * frac
-            timeC.scaleY = 0.98f + 0.02f * frac
+            timeC.scaleX = 0.97f + 0.03f * frac
+            timeC.scaleY = 0.97f + 0.03f * frac
         }
     }
 
@@ -1312,55 +1297,26 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         }
     }
 
-    fun bounceHero(direction: Float) {
-        val heroView = getHeroAndTimeline(committedIdx).first
-        heroBounceAnim?.cancel()
-        val dir = if (direction >= 0f) -1f else 1f
-        val amp = dir * dpf(act, 12f)
-        heroView.translationY = 0f
-        heroBounceAnim = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 420
-            addUpdateListener { anim ->
-                val t = anim.animatedValue as Float
-                val decay = (1f - t) * (1f - t)
-                val wave = kotlin.math.cos(t * 2.5f * Math.PI.toFloat())
-                val extra = if (t < 0.35f) kotlin.math.sin(t / 0.35f * Math.PI).toFloat() * amp * 0.35f else 0f
-                heroView.translationY = amp * decay * wave + extra
-            }
-            addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) {
-                    heroView.translationY = 0f
-                }
-                override fun onAnimationCancel(animation: Animator) {
-                    heroView.translationY = 0f
-                }
-            })
-            start()
-        }
-    }
-
     fun animateToPos(targetIdx: Int) {
         val maxIdx = (railLabels.size - 1).coerceAtLeast(0)
         val target = targetIdx.coerceIn(0, maxIdx)
         settleAnimator?.cancel()
         settleAnimator = null
-        heroBounceAnim?.cancel()
         val start = visualPos
         if (Math.abs(start - target) < 0.001f) {
             selectedAccId = if (target == 0) null else railAccounts[target - 1].id
             committedIdx = target
             lastRailIndex = target
             applyVisualPos(target.toFloat())
-            bounceHero(0f)
             prepareNeighbors(target)
             return
         }
         val dist = Math.abs(target - start)
-        val dur = (360f + dist * 130f).toInt().coerceIn(380, 680)
+        val dur = (230f + dist * 85f).toInt().coerceIn(240, 450)
         var cancelled = false
         val anim = ValueAnimator.ofFloat(start, target.toFloat())
         anim.duration = dur.toLong()
-        anim.interpolator = PathInterpolator(0.22f, 1f, 0.36f, 1f)
+        anim.interpolator = PathInterpolator(0.16f, 1f, 0.3f, 1f)
         anim.addUpdateListener { applyVisualPos(it.animatedValue as Float) }
         anim.addListener(object : AnimatorListenerAdapter() {
             override fun onAnimationCancel(animation: Animator) {
@@ -1372,7 +1328,6 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
                     committedIdx = target
                     lastRailIndex = target
                     applyVisualPos(target.toFloat())
-                    bounceHero(if (target >= start) 1f else -1f)
                     pageCol.postDelayed({ prepareNeighbors(target) }, 120)
                 }
             }
@@ -1388,8 +1343,6 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         onStart = {
             settleAnimator?.cancel()
             settleAnimator = null
-            heroBounceAnim?.cancel()
-            getHeroAndTimeline(committedIdx).first.translationY = 0f
             lastDotDetent = Math.round(visualPos)
             dotBg.setScrubbing(true)
         }
