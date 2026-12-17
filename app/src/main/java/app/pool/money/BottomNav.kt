@@ -709,7 +709,7 @@ private class MessageTickerView(c: Context) : FrameLayout(c) {
             this.text = text
             setTextColor(NB_MUTED)
             textSize = 11f
-            typeface = fontText(400)
+            typeface = context.fontText(400)
             gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
@@ -852,7 +852,7 @@ class NavTabView(c: Context) : FrameLayout(c) {
             text = t.title
             setTextColor(NB_TEXT)
             textSize = 15f
-            typeface = fontText(500)
+            typeface = context.fontText(500)
             maxLines = 1
         }
         row1.addView(nameTv)
@@ -864,7 +864,7 @@ class NavTabView(c: Context) : FrameLayout(c) {
             background = if (t.chipAttention) roundBg(NB_RED, 0, 6)
                 else roundBg(Color.TRANSPARENT, Color.argb(115, 229, 32, 42), 6)
             setPadding(dp(context, 5), 0, dp(context, 5), 0)
-            typeface = fontText(500)
+            typeface = context.fontText(500)
             gravity = Gravity.CENTER
             minHeight = dp(context, 16)
             maxLines = 1
