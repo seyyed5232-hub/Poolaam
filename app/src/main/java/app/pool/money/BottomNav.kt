@@ -15,6 +15,7 @@ import android.text.TextUtils
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.View
+import android.view.ViewGroup
 import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -29,40 +30,22 @@ private val NB_ICON_OFF = NavTokens.iconOff
 private val NB_RED = NavTokens.red
 private val NB_RED_SOFT = NavTokens.redSoft
 
-private class AnimatedIconView(
-    c: Context,
-    private val kind: String,
-    private val animating: Boolean
-) : View(c) {
+private class AnimatedIconView(c: Context, private val kind: String, private val animating: Boolean) : View(c) {
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = NB_RED
-        style = Paint.Style.STROKE
-        strokeWidth = NavTokens.strokeActive
-        strokeCap = Paint.Cap.ROUND
-        strokeJoin = Paint.Join.ROUND
+        color = NB_RED; style = Paint.Style.STROKE; strokeWidth = NavTokens.strokeActive
+        strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
     }
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = NB_RED
-        style = Paint.Style.FILL
-    }
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = NB_RED; style = Paint.Style.FILL }
     private var t0 = 0L
     private var visible = true
 
     init { if (animating) postInvalidateOnAnimation() }
-
-    override fun onAttachedToWindow() {
-        super.onAttachedToWindow()
-        t0 = SystemClock.uptimeMillis()
-    }
-
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); t0 = SystemClock.uptimeMillis() }
     override fun onVisibilityChanged(changedView: View, visibility: Int) {
-        super.onVisibilityChanged(changedView, visibility)
-        visible = visibility == View.VISIBLE
+        super.onVisibilityChanged(changedView, visibility); visible = visibility == View.VISIBLE
     }
-
     override fun onWindowVisibilityChanged(visibility: Int) {
-        super.onWindowVisibilityChanged(visibility)
-        visible = visibility == View.VISIBLE
+        super.onWindowVisibilityChanged(visibility); visible = visibility == View.VISIBLE
     }
 
     private fun phaseSec(periodSec: Float): Float {
@@ -72,18 +55,13 @@ private class AnimatedIconView(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        val w = width.toFloat()
-        val h = height.toFloat()
+        val w = width.toFloat(); val h = height.toFloat()
         if (w <= 0 || h <= 0) return
         val scale = minOf(w, h) / 24f
-        canvas.save()
-        canvas.translate((w - 24f * scale) / 2f, (h - 24f * scale) / 2f)
-        canvas.scale(scale, scale)
+        canvas.save(); canvas.translate((w - 24f * scale) / 2f, (h - 24f * scale) / 2f); canvas.scale(scale, scale)
         when (kind) {
-            "home" -> drawHome(canvas)
-            "report" -> drawReport(canvas)
-            "loan" -> drawLoan(canvas)
-            "me" -> drawMe(canvas)
+            "home" -> drawHome(canvas); "report" -> drawReport(canvas)
+            "loan" -> drawLoan(canvas); "me" -> drawMe(canvas)
         }
         canvas.restore()
         if (animating && visible) postInvalidateOnAnimation()
@@ -136,8 +114,7 @@ private class AnimatedIconView(
         val sparkScale = 0.5f + 0.6f * (0.5f + 0.5f * kotlin.math.sin(sparkPhase * 2 * Math.PI)).toFloat()
         val sparkRot = sparkPhase * 90f
         val sparkAlpha = (0.3f + 0.7f * (0.5f + 0.5f * kotlin.math.sin(sparkPhase * 2 * Math.PI)).toFloat())
-        val sparkP = Paint(stroke)
-        sparkP.alpha = (sparkAlpha * 255).toInt().coerceIn(0, 255)
+        val sparkP = Paint(stroke); sparkP.alpha = (sparkAlpha * 255).toInt().coerceIn(0, 255)
         canvas.save(); canvas.rotate(sparkRot, 19f, 3.5f); canvas.scale(sparkScale, sparkScale, 19f, 3.5f)
         drawPath(canvas, "M19 2v3M17.5 3.5h3", sparkP)
         canvas.restore()
@@ -205,11 +182,13 @@ private class AnimatedWidgetView(c: Context, private val kind: String, private v
     private var visible = true
 
     init { if (animating) postInvalidateOnAnimation() }
-
     override fun onAttachedToWindow() { super.onAttachedToWindow(); t0 = SystemClock.uptimeMillis() }
-    override fun onVisibilityChanged(changedView: View, visibility: Int) { super.onVisibilityChanged(changedView, visibility); visible = visibility == View.VISIBLE }
-    override fun onWindowVisibilityChanged(visibility: Int) { super.onWindowVisibilityChanged(visibility); visible = visibility == View.VISIBLE }
-
+    override fun onVisibilityChanged(changedView: View, visibility: Int) {
+        super.onVisibilityChanged(changedView, visibility); visible = visibility == View.VISIBLE
+    }
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility); visible = visibility == View.VISIBLE
+    }
     private fun phase(period: Float) = (((SystemClock.uptimeMillis() - t0) / 1000f) / period % 1f + 1f) % 1f
 
     override fun onDraw(canvas: Canvas) {
@@ -217,18 +196,15 @@ private class AnimatedWidgetView(c: Context, private val kind: String, private v
         val w = width.toFloat(); val h = height.toFloat()
         if (w <= 0 || h <= 0) return
         when (kind) {
-            "home" -> drawLedger(canvas, w, h)
-            "report" -> drawEq(canvas, w, h)
-            "loan" -> drawSquares(canvas, w, h)
-            "me" -> drawCards(canvas, w, h)
+            "home" -> drawLedger(canvas, w, h); "report" -> drawEq(canvas, w, h)
+            "loan" -> drawSquares(canvas, w, h); "me" -> drawCards(canvas, w, h)
         }
         if (animating && visible) postInvalidateOnAnimation()
     }
 
     private fun drawLedger(canvas: Canvas, w: Float, h: Float) {
         val lineH = dpf(context, 3f); val gap = dpf(context, 5f)
-        val totalH = lineH * 3 + gap * 2
-        val startY = (h - totalH) / 2f
+        val totalH = lineH * 3 + gap * 2; val startY = (h - totalH) / 2f
         for (i in 0..2) {
             val delay = i * 0.5f
             val ph = (((phase(4.8f) - delay / 4.8f) % 1f) + 1f) % 1f
@@ -242,8 +218,7 @@ private class AnimatedWidgetView(c: Context, private val kind: String, private v
     }
 
     private fun drawEq(canvas: Canvas, w: Float, h: Float) {
-        val bars = 5
-        val barW = dpf(context, 4f)
+        val bars = 5; val barW = dpf(context, 4f)
         val totalW = barW * bars
         val gap = (w - totalW) / (bars - 1).coerceAtLeast(1)
         val r = dpf(context, 2f)
@@ -260,8 +235,7 @@ private class AnimatedWidgetView(c: Context, private val kind: String, private v
     }
 
     private fun drawSquares(canvas: Canvas, w: Float, h: Float) {
-        val side = dpf(context, 5f)
-        val count = 5
+        val side = dpf(context, 5f); val count = 5
         val gap = (w - side * count) / (count - 1).coerceAtLeast(1)
         val cy = h / 2f
         for (i in 0 until count) {
@@ -282,7 +256,6 @@ private class AnimatedWidgetView(c: Context, private val kind: String, private v
     private fun drawCards(canvas: Canvas, w: Float, h: Float) {
         val cardW = dpf(context, 20f); val cardH = dpf(context, 14f)
         val r = dpf(context, 4f); val strokeW = dpf(context, 1.4f)
-
         fun card(bx: Float, by: Float, color: Int, rot: Float) {
             val p1 = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color; style = Paint.Style.STROKE; strokeWidth = strokeW }
             val bgP = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = NB_ON_SURF; style = Paint.Style.FILL }
@@ -291,7 +264,6 @@ private class AnimatedWidgetView(c: Context, private val kind: String, private v
             canvas.drawRoundRect(RectF(bx, by, bx + cardW, by + cardH), r, r, p1)
             canvas.restore()
         }
-
         val ph = phase(4.5f)
         val rot1 = -12f * (0.5f + 0.5f * kotlin.math.sin(ph * 2 * Math.PI)).toFloat()
         val ph2 = ((ph - 0.4f / 4.5f) % 1f + 1f) % 1f
@@ -360,9 +332,12 @@ private class DotPatternBgView(c: Context) : View(c) {
         animating = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
         if (animating) postInvalidateOnAnimation()
     }
-
-    override fun onVisibilityChanged(changedView: View, visibility: Int) { super.onVisibilityChanged(changedView, visibility); visible = visibility == View.VISIBLE }
-    override fun onWindowVisibilityChanged(visibility: Int) { super.onWindowVisibilityChanged(visibility); visible = visibility == View.VISIBLE }
+    override fun onVisibilityChanged(changedView: View, visibility: Int) {
+        super.onVisibilityChanged(changedView, visibility); visible = visibility == View.VISIBLE
+    }
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility); visible = visibility == View.VISIBLE
+    }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
@@ -477,8 +452,7 @@ class NavTabView(c: Context) : FrameLayout(c) {
             else activeContent?.alpha = 0f
             stopActiveAnimations()
         }
-        applySurface()
-        updateVisibility(animate)
+        applySurface(); updateVisibility(animate)
         if (active) startActiveAnimations()
     }
 
@@ -499,7 +473,8 @@ class NavTabView(c: Context) : FrameLayout(c) {
         row.layoutDirection = LinearLayout.LAYOUT_DIRECTION_RTL
         row.gravity = Gravity.CENTER_VERTICAL
         row.setPadding(dp(context, NavTokens.innerPadH), 0, dp(context, NavTokens.innerPadH), 0)
-        row.clipChildren = true; row.clipToPadding = true
+        row.clipChildren = true
+        row.clipToPadding = true
 
         val boxWrap = FrameLayout(context)
         val box = FrameLayout(context)
@@ -524,7 +499,8 @@ class NavTabView(c: Context) : FrameLayout(c) {
         txtCol.orientation = LinearLayout.VERTICAL
         txtCol.layoutDirection = LinearLayout.LAYOUT_DIRECTION_RTL
         txtCol.gravity = Gravity.RIGHT
-        txtCol.clipChildren = true; txtCol.clipToPadding = true
+        txtCol.clipChildren = true
+        txtCol.clipToPadding = true
 
         val row1 = LinearLayout(context)
         row1.orientation = LinearLayout.HORIZONTAL
@@ -549,14 +525,14 @@ class NavTabView(c: Context) : FrameLayout(c) {
         txtCol.addView(row1)
 
         val tickerV = MessageTickerView(context); tickerV.bind(t.messages)
-        tickerV.clipChildren = true; tickerV.clipToPadding = true
+        tickerV.clipChildren = true
+        tickerV.clipToPadding = true
         txtCol.addView(tickerV, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(context, 28)).apply {
             topMargin = dp(context, 3)
         })
         ticker = tickerV
 
         val widgetV = AnimatedWidgetView(context, t.widgetKind, true)
-        widgetV.clipChildren = true; widgetV.clipToPadding = true
         widget = widgetV
 
         row.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(context, NavTokens.rowHeight))
