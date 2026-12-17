@@ -1,0 +1,305 @@
+package app.pool.money
+
+import java.util.Calendar
+
+object ReportCalc {
+
+    private const val DAY_MS = 86_400_000L
+
+    private fun cal(): Calendar = Calendar.getInstance()
+
+    private fun startOfDay(ts: Long): Long {
+        val c = cal()
+        c.timeInMillis = ts
+        c.set(Calendar.HOUR_OF_DAY, 0)
+        c.set(Calendar.MINUTE, 0)
+        c.set(Calendar.SECOND, 0)
+        c.set(Calendar.MILLISECOND, 0)
+        return c.timeInMillis
+    }
+
+    private fun addDays(ts: Long, days: Int): Long {
+        val c = cal()
+        c.timeInMillis = ts
+        c.add(Calendar.DAY_OF_YEAR, days)
+        return c.timeInMillis
+    }
+
+    private fun jalaliMonthLength(jy: Int, jm: Int): Int {
+        if (jm <= 6) return 31
+        if (jm <= 11) return 30
+        // اسفند: ۲۹ یا ۳۰
+        return if (Jalali.isLeap(jy)) 30 else 29
+    }
+
+    fun periodRange(period: ReportPeriod, offset: Int, now: Long): Triple<Long, Long, String> {
+        val today = startOfDay(now)
+        return when (period) {
+            ReportPeriod.WEEK -> {
+                val end = addDays(today, 1 - offset * 7)
+                val start = addDays(end, -7)
+                val s = Jalali.fromMillis(start)
+                val e = Jalali.fromMillis(end - DAY_MS)
+                val text = if (s.jm == e.jm) {
+                    "${faNumS(s.jd)} تا ${faNumS(e.jd)} ${Jalali.monthName(e.jm)}"
+                } else {
+                    "${faNumS(s.jd)} ${Jalali.monthName(s.jm)} تا ${faNumS(e.jd)} ${Jalali.monthName(e.jm)}"
+                }
+                Triple(start, end, text)
+            }
+            ReportPeriod.MONTH -> {
+                val jd = Jalali.fromMillis(today)
+                var ym = jd.jy * 100 + jd.jm
+                // کم‌کردن offset ماه‌به‌ماه
+                var y = jd.jy
+                var m = jd.jm - offset
+                while (m <= 0) { m += 12; y -= 1 }
+                val start = Jalali.toMillis(y, m, 1)
+                val nextY: Int
+                val nextM: Int
+                if (m == 12) { nextY = y + 1; nextM = 1 } else { nextY = y; nextM = m + 1 }
+                val end = Jalali.toMillis(nextY, nextM, 1)
+                val text = "${Jalali.monthName(m)} ${faNumS(y)}"
+                Triple(start, end, text)
+            }
+            ReportPeriod.YEAR -> {
+                val jd = Jalali.fromMillis(today)
+                val y = jd.jy - offset
+                val start = Jalali.toMillis(y, 1, 1)
+                val end = Jalali.toMillis(y + 1, 1, 1)
+                val text = faNumS(y)
+                Triple(start, end, text)
+            }
+        }
+    }
+
+    private fun rowSlices(period: ReportPeriod, start: Long, end: Long): List<Triple<String, Long, Long>> {
+        return when (period) {
+            ReportPeriod.WEEK -> {
+                val out = ArrayList<Triple<String, Long, Long>>(7)
+                var d = start
+                while (d < end) {
+                    val label = Jalali.weekdayFa(d)
+                    out.add(Triple(label, d, d + DAY_MS))
+                    d += DAY_MS
+                }
+                out
+            }
+            ReportPeriod.MONTH -> {
+                val jd = Jalali.fromMillis(start)
+                val len = jalaliMonthLength(jd.jy, jd.jm)
+                val out = ArrayList<Triple<String, Long, Long>>(6)
+                var from = 1
+                while (from <= len) {
+                    val to = minOf(from + 4, len)
+                    val s = Jalali.toMillis(jd.jy, jd.jm, from)
+                    val e = if (to == len) end else Jalali.toMillis(jd.jy, jd.jm, to + 1)
+                    out.add(Triple("${faNumS(from)}–${faNumS(to)}", s, e))
+                    from += 5
+                }
+                out
+            }
+            ReportPeriod.YEAR -> {
+                val jd = Jalali.fromMillis(start)
+                val out = ArrayList<Triple<String, Long, Long>>(12)
+                for (m in 1..12) {
+                    val s = Jalali.toMillis(jd.jy, m, 1)
+                    val e = if (m == 12) end else Jalali.toMillis(jd.jy, m + 1, 1)
+                    out.add(Triple(Jalali.monthName(m), s, e))
+                }
+                out
+            }
+        }
+    }
+
+    fun categoryNameOf(tx: Tx): String {
+        val parts = tx.note.split("·").map { it.trim() }
+        val name = parts.getOrNull(1).orEmpty()
+        return if (name.isEmpty()) "بدون دسته" else name
+    }
+
+    fun titleOf(tx: Tx): String {
+        val parts = tx.note.split("·").map { it.trim() }
+        val t = parts.getOrNull(0).orEmpty()
+        return if (t.isEmpty()) "تراکنش" else t
+    }
+
+    /**
+     * خروجی: لیست دسته‌ها با رنگ و جمع؛ سه دسته‌ی برتر + «سایر» اگر بیش از ۴ دسته داشتیم.
+     * دسته‌ها بر اساس مجموع دوره جاری نزولی مرتب می‌شن.
+     */
+    fun buildCategories(
+        currentTxs: List<Tx>,
+        prevTxs: List<Tx>
+    ): Triple<List<ReportCategory>, LongArray, LongArray> {
+        val currentByCat = currentTxs.groupBy { categoryNameOf(it) }
+            .mapValues { (_, list) -> list.sumOf { it.amount } }
+        val prevByCat = prevTxs.groupBy { categoryNameOf(it) }
+            .mapValues { (_, list) -> list.sumOf { it.amount } }
+
+        val sortedCurrent = currentByCat.entries.sortedByDescending { it.value }
+
+        val cats = ArrayList<ReportCategory>()
+        val curTotals = ArrayList<Long>()
+        val prevTotals = ArrayList<Long>()
+
+        if (sortedCurrent.size <= 4) {
+            var idx = 0
+            for ((name, total) in sortedCurrent) {
+                cats.add(ReportCategory(
+                    name = name,
+                    color = ReportTokens.catColors[idx.coerceAtMost(3)],
+                    total = total,
+                    isOther = false
+                ))
+                curTotals.add(total)
+                prevTotals.add(prevByCat[name] ?: 0L)
+                idx++
+            }
+        } else {
+            val top3 = sortedCurrent.take(3)
+            var idx = 0
+            for ((name, total) in top3) {
+                cats.add(ReportCategory(
+                    name = name,
+                    color = ReportTokens.catColors[idx],
+                    total = total,
+                    isOther = false
+                ))
+                curTotals.add(total)
+                prevTotals.add(prevByCat[name] ?: 0L)
+                idx++
+            }
+            val top3Names = top3.map { it.first }.toSet()
+            val otherCur = sortedCurrent.drop(3).sumOf { it.value }
+            val otherPrev = prevByCat.filterKeys { it !in top3Names }.values.sum()
+            cats.add(ReportCategory(
+                name = "سایر",
+                color = ReportTokens.catColors[3],
+                total = otherCur,
+                isOther = true
+            ))
+            curTotals.add(otherCur)
+            prevTotals.add(otherPrev)
+        }
+
+        return Triple(cats, curTotals.toLongArray(), prevTotals.toLongArray())
+    }
+
+    private fun mapToCategoryIndex(
+        tx: Tx,
+        cats: List<ReportCategory>
+    ): Int {
+        val name = categoryNameOf(tx)
+        for (i in cats.indices) {
+            val c = cats[i]
+            if (!c.isOther && c.name == name) return i
+        }
+        val otherIdx = cats.indexOfFirst { it.isOther }
+        return if (otherIdx >= 0) otherIdx else cats.lastIndex.coerceAtLeast(0)
+    }
+
+    fun buildReport(
+        period: ReportPeriod,
+        offset: Int,
+        accountId: Long?,
+        allTxs: List<Tx>,
+        now: Long
+    ): ReportData {
+        val filtered = allTxs.filter {
+            it.status == "saved" && it.type == "out" && it.groupId == null &&
+                    (accountId == null || it.accountId == accountId)
+        }
+
+        val (curStart, curEnd, rangeText) = periodRange(period, offset, now)
+        val (prevStart, prevEnd, _) = periodRange(period, offset + 1, now)
+
+        val curTxs = filtered.filter { it.ts in curStart until curEnd }
+        val prevTxs = filtered.filter { it.ts in prevStart until prevEnd }
+
+        val (cats, curTotals, prevTotals) = buildCategories(curTxs, prevTxs)
+
+        val curSlices = rowSlices(period, curStart, curEnd)
+        val prevSlices = rowSlices(period, prevStart, prevEnd)
+
+        val rows = ArrayList<ReportRow>(curSlices.size)
+        for (i in curSlices.indices) {
+            val (label, rs, re) = curSlices[i]
+            val rowAmounts = LongArray(cats.size)
+            val rowPrev = LongArray(cats.size)
+            val txByCat = List(cats.size) { ArrayList<Tx>() }
+
+            curTxs.filter { it.ts in rs until re }.forEach { tx ->
+                val ci = mapToCategoryIndex(tx, cats)
+                rowAmounts[ci] += tx.amount
+                txByCat[ci].add(tx)
+            }
+
+            if (i < prevSlices.size) {
+                val (_, prs, pre) = prevSlices[i]
+                prevTxs.filter { it.ts in prs until pre }.forEach { tx ->
+                    val ci = mapToCategoryIndex(tx, cats)
+                    rowPrev[ci] += tx.amount
+                }
+            }
+
+            for (c in txByCat.indices) {
+                txByCat[c].sortByDescending { it.amount }
+            }
+
+            rows.add(ReportRow(
+                label = label,
+                startTs = rs,
+                endTs = re,
+                amounts = rowAmounts,
+                prevAmounts = rowPrev,
+                transactions = txByCat
+            ))
+        }
+
+        val total = curTotals.sum()
+        val prevTotal = prevTotals.sum()
+
+        val heroLabel = when (period) {
+            ReportPeriod.WEEK -> if (offset == 0) "خرج ۷ روز اخیر" else "خرج هفته"
+            ReportPeriod.MONTH -> if (offset == 0) "خرج این ماه" else "خرج ماه"
+            ReportPeriod.YEAR -> if (offset == 0) "خرج امسال" else "خرج سال"
+        }
+        val periodWord = when (period) {
+            ReportPeriod.WEEK -> if (offset == 0) "این هفته" else "آن هفته"
+            ReportPeriod.MONTH -> if (offset == 0) "این ماه" else "آن ماه"
+            ReportPeriod.YEAR -> if (offset == 0) "امسال" else "آن سال"
+        }
+        val unitWord = if (period == ReportPeriod.YEAR) "ماهانه" else "روزانه"
+
+        return ReportData(
+            period = period,
+            offset = offset,
+            accountId = accountId,
+            rangeText = rangeText,
+            heroLabel = heroLabel,
+            heroPeriodWord = periodWord,
+            unitWord = unitWord,
+            total = total,
+            prevTotal = prevTotal,
+            categories = cats,
+            categoryTotals = curTotals,
+            prevCategoryTotals = prevTotals,
+            rows = rows,
+            prevHasData = prevTotal > 0
+        )
+    }
+
+    fun sortRowsByAmount(rows: List<ReportRow>, selectedCatIdx: Int?): List<ReportRow> {
+        return rows.sortedByDescending { row ->
+            if (selectedCatIdx != null) row.amounts.getOrElse(selectedCatIdx) { 0L } else row.total
+        }
+    }
+
+    private fun faNumS(n: Number): String {
+        val s = n.toString()
+        val sb = StringBuilder(s.length)
+        for (c in s) sb.append(if (c in '0'..'9') ('۰' + (c - '0')) else c)
+        return sb.toString()
+    }
+}
