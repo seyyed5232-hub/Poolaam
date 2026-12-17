@@ -23,13 +23,13 @@ private data class MsgDef(
     val chipAttention: Boolean = attention
 )
 
-private fun faDigits(s: String): String {
+internal fun faDigits(s: String): String {
     val sb = StringBuilder(s.length)
     for (c in s) sb.append(if (c in '0'..'9') ('۰' + (c - '0')) else c)
     return sb.toString()
 }
 
-private fun faNumS(n: Number): String = faDigits(n.toString())
+internal fun faNumS(n: Number): String = faDigits(n.toString())
 
 fun compactToman(amount: Long): String {
     val abs = kotlin.math.abs(amount)
@@ -52,16 +52,21 @@ fun compactToman(amount: Long): String {
     }
 }
 
-private fun shortName(name: String): String {
+internal fun shortName(name: String): String {
     val t = name.trim()
     return if (t.length <= NavTokens.nameMaxChars) t else t.take(NavTokens.nameMaxChars) + "…"
 }
 
-private fun cap24(s: String): String =
+internal fun cap24(s: String): String =
     if (s.length <= NavTokens.msgMaxChars) s else s.take(NavTokens.msgMaxChars - 1) + "…"
 
-private fun capShort(s: String): String =
+internal fun capShort(s: String): String =
     if (s.length <= NavTokens.shortMaxChars) s else s.take(NavTokens.shortMaxChars - 1) + "…"
+
+internal fun finalizeMessage(rawText: String, rawShort: String): String {
+    val s = capShort(rawShort)
+    return if (rawText.length > NavTokens.msgMaxChars) s else cap24(rawText)
+}
 
 private fun pickVariant(id: String, dayOfYear: Int, variants: List<String>): String {
     if (variants.size == 1) return variants[0]
@@ -132,8 +137,8 @@ private fun buildTab(
         }
     }
 
-    val resolved = chosen.take(NavTokens.maxMessages).map { d ->
-        Pair(cap24(d.text), capShort(d.short))
+    val messages = chosen.take(NavTokens.maxMessages).map { d ->
+        finalizeMessage(d.text, d.short)
     }
 
     val first = chosen.firstOrNull()
@@ -145,10 +150,6 @@ private fun buildTab(
         else -> defaultChip
     }
     val chipAtt = first?.chipAttention == true
-
-    val messages = resolved.map { (text, short) ->
-        if (text.length > NavTokens.msgMaxChars) short else text
-    }
 
     return NavTab(
         id = id,
