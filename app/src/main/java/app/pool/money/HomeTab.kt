@@ -8,7 +8,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
 import android.os.SystemClock
 import android.text.TextUtils
@@ -45,73 +44,6 @@ private fun blendColor(c1: Int, c2: Int, f: Float): Int {
     return Color.argb(a, r, g, b)
 }
 
-private class PendingIndicatorView(c: Context) : View(c) {
-    var total: Int = 1
-    var current: Int = 1
-    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
-
-    override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
-        if (total <= 1) return
-        val w = width.toFloat()
-        val h = height.toFloat()
-        if (w <= 0f || h <= 0f) return
-
-        val slots = if (total <= 7) total else 7
-        val activeIdx = if (total <= 7) {
-            (current - 1).coerceIn(0, slots - 1)
-        } else {
-            Math.round((current - 1).toFloat() * (slots - 1) / (total - 1).coerceAtLeast(1))
-                .coerceIn(0, slots - 1)
-        }
-
-        val barW = dpf(context, 2.2f).coerceAtLeast(2f)
-        val gap = dpf(context, 3.4f).coerceAtLeast(2.5f)
-        val totalW = slots * barW + (slots - 1) * gap
-        val startX = (w - totalW) / 2f
-        val cy = h / 2f
-        val fullH = h * 0.74f
-        val shortH = fullH * 0.58f
-        val r = barW / 2f
-
-        for (i in 0 until slots) {
-            val cx = startX + totalW - barW / 2f - i * (barW + gap)
-            when {
-                i == activeIdx -> {
-                    glow.color = NC.RED
-                    glow.alpha = 68
-                    val gr = dpf(context, 5.2f)
-                    canvas.drawRoundRect(
-                        RectF(cx - gr, cy - fullH * 0.62f, cx + gr, cy + fullH * 0.62f),
-                        gr, gr, glow
-                    )
-
-                    p.color = NC.RED
-                    canvas.drawRoundRect(
-                        RectF(cx - barW / 2f, cy - fullH / 2f, cx + barW / 2f, cy + fullH / 2f),
-                        r, r, p
-                    )
-                }
-                i < activeIdx -> {
-                    p.color = Color.parseColor("#A0A0A0")
-                    canvas.drawRoundRect(
-                        RectF(cx - barW / 2f, cy - shortH / 2f, cx + barW / 2f, cy + shortH / 2f),
-                        r, r, p
-                    )
-                }
-                else -> {
-                    p.color = Color.parseColor("#2A2A2A")
-                    canvas.drawRoundRect(
-                        RectF(cx - barW / 2f, cy - shortH / 2f, cx + barW / 2f, cy + shortH / 2f),
-                        r, r, p
-                    )
-                }
-            }
-        }
-    }
-}
-
 private class HeroDottedBgView(c: Context) : View(c) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
     private val sp = dp(c, 9).toFloat().coerceAtLeast(6f)
@@ -132,17 +64,17 @@ private class HeroDottedBgView(c: Context) : View(c) {
 
     fun setScrubbing(active: Boolean) {
         scrubbing = active
-        energy = if (active) maxOf(energy, 1.15f) else maxOf(energy, 1.30f)
+        energy = if (active) maxOf(energy, 0.85f) else maxOf(energy, 0.95f)
         invalidate()
     }
 
-    fun kick(amount: Float = 0.42f) {
-        energy = (energy + amount).coerceAtMost(1.7f)
+    fun kick(amount: Float = 0.26f) {
+        energy = (energy + amount).coerceAtMost(1.15f)
         invalidate()
     }
 
     fun kickSettle() {
-        energy = maxOf(energy, 1.35f)
+        energy = maxOf(energy, 0.95f)
         invalidate()
     }
 
@@ -158,9 +90,9 @@ private class HeroDottedBgView(c: Context) : View(c) {
         lastFrameMs = nowMs
 
         if (energy > 0.01f) {
-            waveTime += dt * 8.8f
+            waveTime += dt * 6.4f
             if (!scrubbing) {
-                energy = (energy - dt * 0.62f).coerceAtLeast(0f)
+                energy = (energy - dt * 0.82f).coerceAtLeast(0f)
             }
             postInvalidateOnAnimation()
         }
@@ -178,13 +110,13 @@ private class HeroDottedBgView(c: Context) : View(c) {
                 val fx = (1f - x / w).coerceIn(0f, 1f)
                 val spatial = (0.20f + 0.80f * fx) * (0.25f + 0.75f * fy)
                 if (active) {
-                    val band1 = kotlin.math.sin(waveTime * 1.25f - x * 0.055f + y * 0.030f)
-                    val band2 = kotlin.math.sin(waveTime * 0.85f + x * 0.035f - y * 0.045f)
-                    val wave = 1f + energy * (0.30f * band1 + 0.16f * band2)
-                    p.alpha = (baseAlpha * spatial * wave).toInt().coerceIn(0, 132)
-                    val dx = energy * dpf(context, 1.6f) * kotlin.math.sin(waveTime * 0.9f + y * 0.05f)
-                    val dy = energy * dpf(context, 2.0f) * kotlin.math.sin(waveTime * 1.15f + x * 0.06f)
-                    val radius = baseR * (1f + energy * 0.42f * (0.5f + 0.5f * band1))
+                    val band1 = kotlin.math.sin(waveTime * 1.15f - x * 0.050f + y * 0.028f)
+                    val band2 = kotlin.math.sin(waveTime * 0.80f + x * 0.032f - y * 0.040f)
+                    val wave = 1f + energy * (0.20f * band1 + 0.10f * band2)
+                    p.alpha = (baseAlpha * spatial * wave).toInt().coerceIn(0, 104)
+                    val dx = energy * dpf(context, 1.1f) * kotlin.math.sin(waveTime * 0.85f + y * 0.045f)
+                    val dy = energy * dpf(context, 1.4f) * kotlin.math.sin(waveTime * 1.05f + x * 0.052f)
+                    val radius = baseR * (1f + energy * 0.26f * (0.5f + 0.5f * band1))
                     canvas.drawCircle(x + dx, y + dy, radius, p)
                 } else {
                     p.alpha = (baseAlpha * spatial).toInt().coerceIn(0, 86)
@@ -1000,30 +932,13 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         smsTop.addView(titleWrap, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
         if (M > 1) {
-            val counterRow = LinearLayout(this)
-            counterRow.orientation = LinearLayout.HORIZONTAL
-            counterRow.gravity = Gravity.CENTER_VERTICAL
-            counterRow.layoutDirection = View.LAYOUT_DIRECTION_RTL
-
-            val indicator = PendingIndicatorView(this).apply {
-                total = M
-                current = N
-            }
-            counterRow.addView(indicator, LinearLayout.LayoutParams(dp(act, 34), dp(act, 14)).apply {
+            val counterText = mono("$N از $M", 12f, NC.MUTED, false).apply {
                 gravity = Gravity.CENTER_VERTICAL
-            })
-            counterRow.addView(
-                mono("$N از $M", 12f, NC.MUTED, false).apply {
-                    gravity = Gravity.CENTER_VERTICAL
-                },
-                LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply {
-                    rightMargin = dp(act, 12)
-                }
-            )
-            smsTop.addView(counterRow)
+            }
+            smsTop.addView(counterText, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { rightMargin = dp(act, 10) })
         }
         smsCard.addView(smsTop)
 
@@ -1436,7 +1351,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             val detent = Math.round(pos).coerceIn(0, (railLabels.size - 1).coerceAtLeast(0))
             if (detent != lastDotDetent) {
                 lastDotDetent = detent
-                dotBg.kick(0.40f)
+                dotBg.kick(0.24f)
             }
             applyVisualPos(pos)
         }
