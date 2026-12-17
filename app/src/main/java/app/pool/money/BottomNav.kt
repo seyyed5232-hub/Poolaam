@@ -194,13 +194,10 @@ private class AnimatedWidgetView(c: Context, private val kind: String, private v
         super.onDraw(canvas)
         val w = width.toFloat(); val h = height.toFloat()
         if (w <= 0 || h <= 0) return
-        canvas.save()
-        canvas.clipRect(0f, 0f, w, h)
         when (kind) {
             "home" -> drawLedger(canvas, w, h); "report" -> drawEq(canvas, w, h)
             "loan" -> drawSquares(canvas, w, h); "me" -> drawCards(canvas, w, h)
         }
-        canvas.restore()
         if (animating && visible) postInvalidateOnAnimation()
     }
 
@@ -256,34 +253,23 @@ private class AnimatedWidgetView(c: Context, private val kind: String, private v
     }
 
     private fun drawCards(canvas: Canvas, w: Float, h: Float) {
-        val cardW = minOf(dpf(context, 18f), w - dpf(context, 4f)).coerceAtLeast(dpf(context, 12f))
-        val cardH = minOf(dpf(context, 12.5f), h - dpf(context, 4f)).coerceAtLeast(dpf(context, 9f))
-        val r = dpf(context, 3.5f)
-        val strokeW = dpf(context, 1.3f)
-
+        val cardW = dpf(context, 20f); val cardH = dpf(context, 14f)
+        val r = dpf(context, 4f); val strokeW = dpf(context, 1.4f)
         fun card(bx: Float, by: Float, color: Int, rot: Float) {
             val p1 = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color; style = Paint.Style.STROKE; strokeWidth = strokeW }
             val bgP = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = NB_ON_SURF; style = Paint.Style.FILL }
-            canvas.save()
-            canvas.rotate(rot, bx + cardW / 2f, by + cardH / 2f)
+            canvas.save(); canvas.rotate(rot, bx + cardW, by + cardH)
             canvas.drawRoundRect(RectF(bx, by, bx + cardW, by + cardH), r, r, bgP)
             canvas.drawRoundRect(RectF(bx, by, bx + cardW, by + cardH), r, r, p1)
             canvas.restore()
         }
-
         val ph = phase(4.5f)
-        val rot1 = -10f * (0.5f + 0.5f * kotlin.math.sin(ph * 2 * Math.PI)).toFloat()
+        val rot1 = -12f * (0.5f + 0.5f * kotlin.math.sin(ph * 2 * Math.PI)).toFloat()
         val ph2 = ((ph - 0.4f / 4.5f) % 1f + 1f) % 1f
-        val rot2 = -10f * (0.5f + 0.5f * kotlin.math.sin(ph2 * 2 * Math.PI)).toFloat()
-
-        val endPad = dpf(context, 2f)
-        val bxFront = w - cardW - endPad
-        val byFront = h - cardH - dpf(context, 2f)
-        val bxBack = (bxFront - dpf(context, 4.5f)).coerceAtLeast(dpf(context, 1f))
-        val byBack = (byFront - dpf(context, 4.5f)).coerceAtLeast(dpf(context, 1f))
-
-        card(bxBack, byBack, Color.parseColor("#7A1118"), rot2)
-        card(bxFront, byFront, NB_RED, rot1)
+        val rot2 = -12f * (0.5f + 0.5f * kotlin.math.sin(ph2 * 2 * Math.PI)).toFloat()
+        val endPad = dpf(context, 6f)
+        card(w - cardW - endPad - dpf(context, 6f), 0f, Color.parseColor("#7A1118"), rot2)
+        card(w - cardW - endPad, dpf(context, 3f), NB_RED, rot1)
     }
 }
 
