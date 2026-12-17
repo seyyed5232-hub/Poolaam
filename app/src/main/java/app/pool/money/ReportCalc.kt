@@ -28,7 +28,6 @@ object ReportCalc {
     private fun jalaliMonthLength(jy: Int, jm: Int): Int {
         if (jm <= 6) return 31
         if (jm <= 11) return 30
-        // اسفند: ۲۹ یا ۳۰
         return if (Jalali.isLeap(jy)) 30 else 29
     }
 
@@ -49,8 +48,6 @@ object ReportCalc {
             }
             ReportPeriod.MONTH -> {
                 val jd = Jalali.fromMillis(today)
-                var ym = jd.jy * 100 + jd.jm
-                // کم‌کردن offset ماه‌به‌ماه
                 var y = jd.jy
                 var m = jd.jm - offset
                 while (m <= 0) { m += 12; y -= 1 }
@@ -124,10 +121,6 @@ object ReportCalc {
         return if (t.isEmpty()) "تراکنش" else t
     }
 
-    /**
-     * خروجی: لیست دسته‌ها با رنگ و جمع؛ سه دسته‌ی برتر + «سایر» اگر بیش از ۴ دسته داشتیم.
-     * دسته‌ها بر اساس مجموع دوره جاری نزولی مرتب می‌شن.
-     */
     fun buildCategories(
         currentTxs: List<Tx>,
         prevTxs: List<Tx>
@@ -186,10 +179,7 @@ object ReportCalc {
         return Triple(cats, curTotals.toLongArray(), prevTotals.toLongArray())
     }
 
-    private fun mapToCategoryIndex(
-        tx: Tx,
-        cats: List<ReportCategory>
-    ): Int {
+    private fun mapToCategoryIndex(tx: Tx, cats: List<ReportCategory>): Int {
         val name = categoryNameOf(tx)
         for (i in cats.indices) {
             val c = cats[i]
@@ -211,20 +201,33 @@ object ReportCalc {
                     (accountId == null || it.accountId == accountId)
         }
 
-        val (curStart, curEnd, rangeText) = periodRange(period, offset, now)
-        val (prevStart, prevEnd, _) = periodRange(period, offset + 1, now)
+        val curRange = periodRange(period, offset, now)
+        val curStart = curRange.first
+        val curEnd = curRange.second
+        val rangeText = curRange.third
+
+        val prevRange = periodRange(period, offset + 1, now)
+        val prevStart = prevRange.first
+        val prevEnd = prevRange.second
 
         val curTxs = filtered.filter { it.ts in curStart until curEnd }
         val prevTxs = filtered.filter { it.ts in prevStart until prevEnd }
 
-        val (cats, curTotals, prevTotals) = buildCategories(curTxs, prevTxs)
+        val categoriesResult = buildCategories(curTxs, prevTxs)
+        val cats = categoriesResult.first
+        val curTotals = categoriesResult.second
+        val prevTotals = categoriesResult.third
 
         val curSlices = rowSlices(period, curStart, curEnd)
         val prevSlices = rowSlices(period, prevStart, prevEnd)
 
         val rows = ArrayList<ReportRow>(curSlices.size)
         for (i in curSlices.indices) {
-            val (label, rs, re) = curSlices[i]
+            val slice = curSlices[i]
+            val label = slice.first
+            val rs = slice.second
+            val re = slice.third
+
             val rowAmounts = LongArray(cats.size)
             val rowPrev = LongArray(cats.size)
             val txByCat = List(cats.size) { ArrayList<Tx>() }
@@ -236,7 +239,9 @@ object ReportCalc {
             }
 
             if (i < prevSlices.size) {
-                val (_, prs, pre) = prevSlices[i]
+                val pSlice = prevSlices[i]
+                val prs = pSlice.second
+                val pre = pSlice.third
                 prevTxs.filter { it.ts in prs until pre }.forEach { tx ->
                     val ci = mapToCategoryIndex(tx, cats)
                     rowPrev[ci] += tx.amount
