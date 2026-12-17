@@ -34,6 +34,8 @@ jobs:
             DIR=$(dirname "$FILE")
             cp -rn "$DIR"/. . || true
           fi
+          # هر فایل تستی که اشتباهی داخل main آپلود شده باشد را حذف کن
+          find app/src/main -type f -name "*Test.kt" -delete 2>/dev/null || true
           ls -la
 
       - name: Download fonts
