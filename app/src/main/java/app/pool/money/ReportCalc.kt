@@ -25,10 +25,16 @@ object ReportCalc {
         return c.timeInMillis
     }
 
+    // تشخیص سال کبیسه شمسی با چرخه ۳۳ ساله (بدون نیاز به تابع isLeap در Jalali)
+    private fun isLeapJalali(jy: Int): Boolean {
+        val r = ((jy % 33) + 33) % 33
+        return r == 1 || r == 5 || r == 9 || r == 13 || r == 17 || r == 22 || r == 26 || r == 30
+    }
+
     private fun jalaliMonthLength(jy: Int, jm: Int): Int {
         if (jm <= 6) return 31
         if (jm <= 11) return 30
-        return if (Jalali.isLeap(jy)) 30 else 29
+        return if (isLeapJalali(jy)) 30 else 29
     }
 
     fun periodRange(period: ReportPeriod, offset: Int, now: Long): Triple<Long, Long, String> {
@@ -163,7 +169,7 @@ object ReportCalc {
                 prevTotals.add(prevByCat[name] ?: 0L)
                 idx++
             }
-            val top3Names = top3.map { it.first }.toSet()
+            val top3Names = top3.map { it.key }.toSet()
             val otherCur = sortedCurrent.drop(3).sumOf { it.value }
             val otherPrev = prevByCat.filterKeys { it !in top3Names }.values.sum()
             cats.add(ReportCategory(
