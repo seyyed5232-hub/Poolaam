@@ -7,20 +7,26 @@ object NavTokens {
     const val navPaddingBottom = 16
     const val rowHeight = 72
     const val tabGap = 8
-    const val inactiveWidth = 38
+    const val inactiveWidth = 46
     const val activeRadius = 18
 
     // داخل تب فعال
-    const val innerPadH = 8
-    const val iconBoxW = 44
+    const val innerPadH = 6
+    const val iconBoxW = 40
     const val iconBoxH = 36
-    const val widgetW = 28
+    const val widgetW = 26
     const val widgetH = 28
     const val iconSize = 24
 
     // خط آیکون (در واحد ۲۴×۲۴)
     const val strokeActive = 1.4f
     const val strokeInactive = 1.5f
+
+    // اندازه آیکون تب غیرفعال
+    const val inactiveIconSize = 24
+
+    // حداکثر عرض چیپ (dp)
+    const val chipMaxWidth = 52
 
     // زمان‌ها (ms)
     const val expandDuration = 600
