@@ -21,214 +21,15 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 
-private val NB_BG = Color.parseColor("#000000")
-private val NB_OFF_SURF = Color.parseColor("#0F0F0F")
-private val NB_ON_SURF = Color.parseColor("#151515")
-private val NB_DIVIDER = Color.parseColor("#1F1F1F")
-private val NB_TEXT = Color.parseColor("#F2F2F2")
-private val NB_MUTED = Color.parseColor("#7A7A7A")
-private val NB_ICON_OFF = Color.parseColor("#4A4A4A")
-private val NB_RED = Color.parseColor("#E5202A")
-private val NB_RED_SOFT = Color.argb(36, 229, 32, 42)
-
-fun faNum(n: Number): String {
-    val s = n.toString()
-    val sb = StringBuilder(s.length)
-    for (c in s) {
-        sb.append(if (c in '0'..'9') ('۰' + (c - '0')) else c)
-    }
-    return sb.toString()
-}
-
-fun moneyFa(amount: Long): String {
-    val formatted = Money.fmt(amount)
-    val sb = StringBuilder(formatted.length)
-    for (c in formatted) {
-        sb.append(
-            when {
-                c in '0'..'9' -> ('۰' + (c - '0'))
-                c == ',' -> '٬'
-                else -> c
-            }
-        )
-    }
-    return sb.toString()
-}
-
-data class NavTab(
-    val id: String,
-    val title: String,
-    val chip: String,
-    val chipAttention: Boolean,
-    val messages: List<String>,
-    val iconKind: String,
-    val widgetKind: String
-)
-
-object NavMessages {
-    fun home(ctx: Context): NavTab {
-        val txs = Repo.txs(ctx, 200)
-        val today = Jalali.todayStart()
-        val todayTxs = txs.filter { it.status == "saved" && it.ts >= today }
-        val pending = txs.count { it.status == "pending" }
-
-        if (pending > 0) {
-            return NavTab(
-                "home", "خانه", "${faNum(pending)} جدید", true,
-                listOf("${faNum(pending)} پیامک منتظر ثبته"), "home", "home"
-            )
-        }
-        val insts = ExtraDb.insts(ctx)
-        val nextInst = insts.minByOrNull { it.firstDueTs }
-        if (nextInst != null) {
-            val d = ((nextInst.firstDueTs - today) / 86400000L).toInt()
-            if (d == 0) return NavTab(
-                "home", "خانه", "امروز", true,
-                listOf("قسط ${nextInst.provider} امروز سررسیده"), "home", "home"
-            )
-            if (d == 1) return NavTab(
-                "home", "خانه", "فردا", true,
-                listOf("قسط ${nextInst.provider} فردا سررسید می‌شه"), "home", "home"
-            )
-        }
-        val salary = todayTxs.firstOrNull { it.type == "in" && it.amount >= 5000000L }
-        if (salary != null) {
-            return NavTab(
-                "home", "خانه", "درآمد", false,
-                listOf("حقوق ${moneyFa(salary.amount)} واریز شد"), "home", "home"
-            )
-        }
-        if (todayTxs.isNotEmpty()) {
-            val out = todayTxs.filter { it.type == "out" }.sumOf { it.amount }
-            val msgs = mutableListOf<String>()
-            msgs.add("امروز ${faNum(todayTxs.size)} تراکنش ثبت شد")
-            if (out > 0) msgs.add("خرج امروز ${moneyFa(out)}")
-            val last = todayTxs.maxByOrNull { it.ts }
-            if (last != null) {
-                val t = last.note.split("·").firstOrNull()?.trim().orEmpty().ifEmpty { "تراکنش" }
-                msgs.add("آخرین: $t ${moneyFa(last.amount)}")
-            }
-            return NavTab(
-                "home", "خانه", "${faNum(todayTxs.size)} امروز", false,
-                msgs.take(3), "home", "home"
-            )
-        }
-        if (txs.isNotEmpty()) {
-            return NavTab(
-                "home", "خانه", "۰ امروز", false,
-                listOf("امروز هنوز تراکنشی نداری"), "home", "home"
-            )
-        }
-        return NavTab(
-            "home", "خانه", "شروع", false,
-            listOf("هنوز تراکنشی نداری", "پیامک بانک رو فعال کن"), "home", "home"
-        )
-    }
-
-    fun report(ctx: Context): NavTab {
-        val txs = Repo.txs(ctx, 400).filter { it.status == "saved" && it.type == "out" }
-        if (txs.isEmpty()) {
-            return NavTab(
-                "report", "گزارش", "۰", false,
-                listOf("هنوز داده‌ای برای گزارش نیست", "با چند تراکنش پر می‌شه"),
-                "report", "report"
-            )
-        }
-        val today = Jalali.todayStart()
-        val weekStart = today - 7 * 86400000L
-        val prevStart = weekStart - 7 * 86400000L
-        val thisWeek = txs.filter { it.ts >= weekStart }
-        val prevWeek = txs.filter { it.ts in prevStart until weekStart }
-        val weekOut = thisWeek.sumOf { it.amount }
-
-        if (thisWeek.isEmpty()) {
-            val msg = if (prevWeek.isNotEmpty())
-                listOf("این هفته خرجی ثبت نشده", "هفته قبل ${moneyFa(prevWeek.sumOf { it.amount })} بود")
-            else listOf("این هفته خرجی ثبت نشده")
-            return NavTab("report", "گزارش", "۷ روز", false, msg, "report", "report")
-        }
-
-        val byCat = thisWeek.groupBy {
-            it.note.split("·").getOrNull(1)?.trim().orEmpty().ifEmpty { "سایر" }
-        }
-        val topCat = byCat.maxByOrNull { it.value.sumOf { t -> t.amount } }?.key ?: "سایر"
-
-        val prevOut = prevWeek.sumOf { it.amount }
-        val cmp = if (prevOut > 0) {
-            val pct = ((weekOut - prevOut).toDouble() / prevOut * 100).toInt()
-            when {
-                Math.abs(pct) < 1 -> "مثل هفته قبل"
-                pct > 0 -> "${faNum(pct)}٪ بیشتر از هفته قبل"
-                else -> "${faNum(-pct)}٪ کمتر از هفته قبل"
-            }
-        } else null
-
-        val msgs = mutableListOf<String>()
-        msgs.add("خرج هفته ${moneyFa(weekOut)}")
-        msgs.add("بیشترین خرج: $topCat")
-        if (cmp != null) msgs.add(cmp)
-
-        return NavTab("report", "گزارش", "۷ روز", false, msgs.take(3), "report", "report")
-    }
-
-    fun loan(ctx: Context): NavTab {
-        val insts = ExtraDb.insts(ctx)
-        if (insts.isEmpty()) {
-            return NavTab(
-                "loan", "اقساط", "۰", false,
-                listOf("قسطی ثبت نشده", "از همین‌جا اضافه کن"),
-                "loan", "loan"
-            )
-        }
-        val today = Jalali.todayStart()
-        val sorted = insts.sortedBy { it.firstDueTs }
-        val first = sorted.first()
-        val days = ((first.firstDueTs - today) / 86400000L).toInt()
-
-        if (days < 0) {
-            return NavTab(
-                "loan", "اقساط", "معوق", true,
-                listOf("قسط ${first.provider} ${faNum(-days)} روز دیرتر شده"),
-                "loan", "loan"
-            )
-        }
-        if (days == 0) {
-            return NavTab(
-                "loan", "اقساط", "امروز", true,
-                listOf("قسط ${first.provider} امروز سررسیده"),
-                "loan", "loan"
-            )
-        }
-
-        val soon = sorted.count { ((it.firstDueTs - today) / 86400000L).toInt() in 0..7 }
-        val total = sorted.sumOf { it.instAmount }
-        val msgs = mutableListOf<String>()
-        if (soon > 1) msgs.add("${faNum(soon)} قسط در ۷ روز آینده")
-        msgs.add("${first.provider} ${moneyFa(first.instAmount)}")
-        msgs.add("مانده کل ${moneyFa(total)}")
-
-        return NavTab(
-            "loan", "اقساط", "${faNum(days)} روز", false,
-            msgs.take(3), "loan", "loan"
-        )
-    }
-
-    fun me(ctx: Context): NavTab {
-        val accs = Repo.accounts(ctx)
-        val msgs = mutableListOf<String>()
-        msgs.add("مجوز پیامک فعال است")
-        msgs.add("سقف ماه ۸٬۰۰۰٬۰۰۰")
-        if (accs.isNotEmpty()) {
-            msgs.add("${faNum(accs.size)} حساب متصل")
-        } else {
-            msgs.add("هنوز بانکی از پیامک اضافه نشده")
-        }
-        return NavTab(
-            "me", "من", "بودجه ۶۸٪", false,
-            msgs.take(3), "me", "me"
-        )
-    }
-}
+private val NB_BG = NavTokens.bg
+private val NB_OFF_SURF = NavTokens.offSurf
+private val NB_ON_SURF = NavTokens.onSurf
+private val NB_DIVIDER = NavTokens.divider
+private val NB_TEXT = NavTokens.text
+private val NB_MUTED = NavTokens.muted
+private val NB_ICON_OFF = NavTokens.iconOff
+private val NB_RED = NavTokens.red
+private val NB_RED_SOFT = NavTokens.redSoft
 
 private class AnimatedIconView(
     c: Context,
@@ -238,7 +39,7 @@ private class AnimatedIconView(
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = NB_RED
         style = Paint.Style.STROKE
-        strokeWidth = dpf(c, 1.8f).coerceAtLeast(2f)
+        strokeWidth = NavTokens.strokeActive
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
     }
@@ -247,6 +48,7 @@ private class AnimatedIconView(
         style = Paint.Style.FILL
     }
     private var t0 = 0L
+    private var visible = true
 
     init {
         if (animating) postInvalidateOnAnimation()
@@ -255,6 +57,16 @@ private class AnimatedIconView(
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         t0 = SystemClock.uptimeMillis()
+    }
+
+    override fun onVisibilityChanged(changedView: View, visibility: Int) {
+        super.onVisibilityChanged(changedView, visibility)
+        visible = visibility == View.VISIBLE
+    }
+
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        visible = visibility == View.VISIBLE
     }
 
     private fun phaseSec(periodSec: Float): Float {
@@ -280,7 +92,7 @@ private class AnimatedIconView(
         }
         canvas.restore()
 
-        if (animating) postInvalidateOnAnimation()
+        if (animating && visible) postInvalidateOnAnimation()
     }
 
     private fun drawPath(canvas: Canvas, d: String, p: Paint) {
@@ -322,7 +134,7 @@ private class AnimatedIconView(
 
     private fun drawHome(canvas: Canvas) {
         val sp = phaseSec(4.5f)
-        val spLift = kotlin.math.sin(sp * 2 * Math.PI).toFloat() * -1.5f
+        val spLift = kotlin.math.sin(sp * 2 * Math.PI).toFloat() * -2.0f
 
         val roofP = Paint(stroke)
         canvas.save()
@@ -338,7 +150,7 @@ private class AnimatedIconView(
         drawPath(canvas, "M5.5 10v10h13V10", bodyP)
 
         val doorP = Paint(stroke)
-        val doorScale = 1f - 0.3f * (0.5f + 0.5f * kotlin.math.sin(sp * 2 * Math.PI)).toFloat()
+        val doorScale = 1f - 0.45f * (0.5f + 0.5f * kotlin.math.sin(sp * 2 * Math.PI)).toFloat()
         canvas.save()
         canvas.scale(1f, doorScale, 12f, 20f)
         drawPath(canvas, "M10 20v-5h4v5", doorP)
@@ -365,7 +177,7 @@ private class AnimatedIconView(
         )
         for ((d, delay, cx) in bars) {
             val ph = ((phaseSec(3.6f) - delay / 3.6f) % 1f + 1f) % 1f
-            val sc = 1f - 0.55f * (0.5f + 0.5f * kotlin.math.sin(ph * 2 * Math.PI)).toFloat()
+            val sc = 1f - 0.65f * (0.5f + 0.5f * kotlin.math.sin(ph * 2 * Math.PI)).toFloat()
             canvas.save()
             canvas.scale(1f, sc, cx, 20f)
             drawPath(canvas, d, stroke)
@@ -397,7 +209,7 @@ private class AnimatedIconView(
         val r = RectF(4f, 5f, 20f, 20f)
         canvas.drawRoundRect(r, 3f, 3f, stroke)
         canvas.drawLine(4f, 10f, 20f, 10f, stroke)
-        val swing = kotlin.math.sin(phaseSec(4.2f) * 2 * Math.PI).toFloat() * 8f
+        val swing = kotlin.math.sin(phaseSec(4.2f) * 2 * Math.PI).toFloat() * 10f
         canvas.save()
         canvas.rotate(swing, 8f, 3f)
         canvas.drawLine(8f, 3f, 8f, 7f, stroke)
@@ -415,7 +227,7 @@ private class AnimatedIconView(
     }
 
     private fun drawMe(canvas: Canvas) {
-        val bob = kotlin.math.sin(phaseSec(4.5f) * 2 * Math.PI).toFloat() * -1.2f
+        val bob = kotlin.math.sin(phaseSec(4.5f) * 2 * Math.PI).toFloat() * -1.5f
         canvas.save()
         canvas.translate(0f, bob)
         canvas.drawCircle(12f, 8.5f, 3.3f, stroke)
@@ -440,6 +252,7 @@ private class AnimatedWidgetView(
 ) : View(c) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private var t0 = 0L
+    private var visible = true
 
     init {
         if (animating) postInvalidateOnAnimation()
@@ -448,6 +261,16 @@ private class AnimatedWidgetView(
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         t0 = SystemClock.uptimeMillis()
+    }
+
+    override fun onVisibilityChanged(changedView: View, visibility: Int) {
+        super.onVisibilityChanged(changedView, visibility)
+        visible = visibility == View.VISIBLE
+    }
+
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        visible = visibility == View.VISIBLE
     }
 
     private fun phase(period: Float) = (((SystemClock.uptimeMillis() - t0) / 1000f) / period % 1f + 1f) % 1f
@@ -463,7 +286,7 @@ private class AnimatedWidgetView(
             "loan" -> drawSquares(canvas, w, h)
             "me" -> drawCards(canvas, w, h)
         }
-        if (animating) postInvalidateOnAnimation()
+        if (animating && visible) postInvalidateOnAnimation()
     }
 
     private fun drawLedger(canvas: Canvas, w: Float, h: Float) {
@@ -533,10 +356,10 @@ private class AnimatedWidgetView(
     }
 
     private fun drawCards(canvas: Canvas, w: Float, h: Float) {
-        val cardW = dpf(context, 24f)
-        val cardH = dpf(context, 16f)
+        val cardW = dpf(context, 20f)
+        val cardH = dpf(context, 14f)
         val r = dpf(context, 4f)
-        val strokeW = dpf(context, 1.5f)
+        val strokeW = dpf(context, 1.4f)
 
         fun card(bx: Float, by: Float, color: Int, rot: Float) {
             val p1 = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -560,8 +383,9 @@ private class AnimatedWidgetView(
         val ph2 = ((ph - 0.4f / 4.5f) % 1f + 1f) % 1f
         val rot2 = -12f * (0.5f + 0.5f * kotlin.math.sin(ph2 * 2 * Math.PI)).toFloat()
 
-        card(w - cardW - dpf(context, 8f), 0f, Color.parseColor("#7A1118"), rot2)
-        card(w - cardW, dpf(context, 3f), NB_RED, rot1)
+        val endPad = dpf(context, 6f)
+        card(w - cardW - endPad - dpf(context, 6f), 0f, Color.parseColor("#7A1118"), rot2)
+        card(w - cardW - endPad, dpf(context, 3f), NB_RED, rot1)
     }
 }
 
@@ -569,7 +393,7 @@ private class IdleIconView(c: Context, kind: String) : View(c) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = NB_ICON_OFF
         style = Paint.Style.STROKE
-        strokeWidth = dpf(c, 1.7f).coerceAtLeast(1.7f)
+        strokeWidth = NavTokens.strokeInactive
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
     }
@@ -637,6 +461,7 @@ private class DotPatternBgView(c: Context) : View(c) {
     private val r = dpf(c, 0.5f).coerceAtLeast(0.5f)
     private var phase = 0f
     private var animating = false
+    private var visible = true
 
     init {
         animating = Settings.Global.getFloat(
@@ -644,6 +469,16 @@ private class DotPatternBgView(c: Context) : View(c) {
             Settings.Global.ANIMATOR_DURATION_SCALE, 1f
         ) > 0f
         if (animating) postInvalidateOnAnimation()
+    }
+
+    override fun onVisibilityChanged(changedView: View, visibility: Int) {
+        super.onVisibilityChanged(changedView, visibility)
+        visible = visibility == View.VISIBLE
+    }
+
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        visible = visibility == View.VISIBLE
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -667,7 +502,7 @@ private class DotPatternBgView(c: Context) : View(c) {
             }
             y += sp
         }
-        if (animating) {
+        if (animating && visible) {
             phase += 0.02f
             if (phase > 1f) phase -= 1f
             postInvalidateOnAnimation()
@@ -700,7 +535,10 @@ private class MessageTickerView(c: Context) : FrameLayout(c) {
         tv.alpha = 0f
         tv.translationY = dpf(context, 6f)
         addView(tv, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-        tv.animate().alpha(1f).translationY(0f).setStartDelay(600).setDuration(650).start()
+        tv.animate().alpha(1f).translationY(0f)
+            .setStartDelay(NavTokens.msgStartDelay)
+            .setDuration(NavTokens.msgFadeMs)
+            .start()
         current = tv
     }
 
@@ -719,7 +557,7 @@ private class MessageTickerView(c: Context) : FrameLayout(c) {
 
     private fun startRotation() {
         running = true
-        handler.postDelayed({ rotate() }, 3600L)
+        handler.postDelayed({ rotate() }, NavTokens.msgHoldMs)
     }
 
     private fun rotate() {
@@ -730,13 +568,13 @@ private class MessageTickerView(c: Context) : FrameLayout(c) {
         n.alpha = 0f
         n.translationY = dpf(context, 6f)
         addView(n, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-        n.animate().alpha(1f).translationY(0f).setDuration(650).start()
-        old?.animate()?.alpha(0f)?.translationY(-dpf(context, 6f))?.setDuration(650)
+        n.animate().alpha(1f).translationY(0f).setDuration(NavTokens.msgFadeMs).start()
+        old?.animate()?.alpha(0f)?.translationY(-dpf(context, 6f))?.setDuration(NavTokens.msgFadeMs)
             ?.withEndAction {
                 if (old.parent === this) removeView(old)
             }?.start()
         current = n
-        handler.postDelayed({ rotate() }, 3600L)
+        handler.postDelayed({ rotate() }, NavTokens.msgHoldMs)
     }
 
     fun stop() {
@@ -760,12 +598,12 @@ class NavTabView(c: Context) : FrameLayout(c) {
     private var widget: View? = null
     private var ticker: MessageTickerView? = null
     private var progressLine: View? = null
-    private var animGlow = ValueAnimator.ofFloat(0f, 1f)
     private var animRing = ValueAnimator.ofFloat(0f, 1f)
     private var animProgress = ValueAnimator.ofFloat(0f, 1f)
     private var ringView: View? = null
     private var glowLayer: View? = null
     private var glowWrap: FrameLayout? = null
+    private var activeRow: View? = null
 
     private val animEnabled = Settings.Global.getFloat(
         c.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f
@@ -777,7 +615,7 @@ class NavTabView(c: Context) : FrameLayout(c) {
     }
 
     private fun applySurface() {
-        background = roundBg(if (isActive) NB_ON_SURF else NB_OFF_SURF, 0, 18)
+        background = roundBg(if (isActive) NB_ON_SURF else NB_OFF_SURF, 0, NavTokens.activeRadius)
     }
 
     fun bind(tab: NavTab, active: Boolean) {
@@ -788,14 +626,25 @@ class NavTabView(c: Context) : FrameLayout(c) {
         buildIdleIcon()
         buildActiveContent()
         updateVisibility(animate = false)
+        if (active) startActiveAnimations()
     }
 
     fun setActive(active: Boolean, animate: Boolean = true) {
         if (isActive == active) return
         isActive = active
+        if (!active) {
+            // محتوای تب قبلی اول محو شود
+            activeContent?.animate()?.cancel()
+            if (animEnabled && animate) {
+                activeContent?.animate()?.alpha(0f)?.setDuration(NavTokens.contentOutDur.toLong())?.start()
+            } else {
+                activeContent?.alpha = 0f
+            }
+            stopActiveAnimations()
+        }
         applySurface()
         updateVisibility(animate)
-        if (active) startActiveAnimations() else stopActiveAnimations()
+        if (active) startActiveAnimations()
     }
 
     private fun buildIdleIcon() {
@@ -814,35 +663,39 @@ class NavTabView(c: Context) : FrameLayout(c) {
         row.orientation = LinearLayout.HORIZONTAL
         row.layoutDirection = LinearLayout.LAYOUT_DIRECTION_RTL
         row.gravity = Gravity.CENTER_VERTICAL
-        row.setPadding(dp(context, 8), 0, dp(context, 8), 0)
+        row.setPadding(dp(context, NavTokens.innerPadH), 0, dp(context, NavTokens.innerPadH), 0)
+        row.clipChildren = true
+        row.clipToPadding = true
 
         val boxWrap = FrameLayout(context)
         val box = FrameLayout(context)
         box.background = roundBg(NB_RED_SOFT, 0, 12)
-        boxWrap.addView(box, LayoutParams(dp(context, 48), dp(context, 38), Gravity.CENTER))
+        boxWrap.addView(box, LayoutParams(dp(context, NavTokens.iconBoxW), dp(context, NavTokens.iconBoxH), Gravity.CENTER))
         val anim = AnimatedIconView(context, t.iconKind, true)
-        box.addView(anim, LayoutParams(dp(context, 26), dp(context, 26), Gravity.CENTER))
+        box.addView(anim, LayoutParams(dp(context, NavTokens.iconSize), dp(context, NavTokens.iconSize), Gravity.CENTER))
         iconAnimated = anim
         iconBox = box
 
         val glow = View(context)
         glow.background = roundBg(NB_RED_SOFT, 0, 12)
         val gw = FrameLayout(context).apply {
-            addView(glow, LayoutParams(dp(context, 48), dp(context, 38), Gravity.CENTER))
-            addView(boxWrap, LayoutParams(dp(context, 48), dp(context, 38), Gravity.CENTER))
+            addView(glow, LayoutParams(dp(context, NavTokens.iconBoxW), dp(context, NavTokens.iconBoxH), Gravity.CENTER))
+            addView(boxWrap, LayoutParams(dp(context, NavTokens.iconBoxW), dp(context, NavTokens.iconBoxH), Gravity.CENTER))
         }
         glowWrap = gw
         glowLayer = glow
 
         val ring = View(context)
         ring.background = roundBg(Color.TRANSPARENT, NB_RED, 12)
-        gw.addView(ring, LayoutParams(dp(context, 48), dp(context, 38), Gravity.CENTER))
+        gw.addView(ring, LayoutParams(dp(context, NavTokens.iconBoxW), dp(context, NavTokens.iconBoxH), Gravity.CENTER))
         ringView = ring
 
         val txtCol = LinearLayout(context)
         txtCol.orientation = LinearLayout.VERTICAL
         txtCol.layoutDirection = LinearLayout.LAYOUT_DIRECTION_RTL
         txtCol.gravity = Gravity.RIGHT
+        txtCol.clipChildren = true
+        txtCol.clipToPadding = true
 
         val row1 = LinearLayout(context)
         row1.orientation = LinearLayout.HORIZONTAL
@@ -868,6 +721,7 @@ class NavTabView(c: Context) : FrameLayout(c) {
             gravity = Gravity.CENTER
             minHeight = dp(context, 16)
             maxLines = 1
+            maxWidth = dp(context, 64)
         }
         row1.addView(chipTv, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -877,6 +731,8 @@ class NavTabView(c: Context) : FrameLayout(c) {
 
         val tickerV = MessageTickerView(context)
         tickerV.bind(t.messages)
+        tickerV.clipChildren = true
+        tickerV.clipToPadding = true
         txtCol.addView(tickerV, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             dp(context, 28)
@@ -884,17 +740,32 @@ class NavTabView(c: Context) : FrameLayout(c) {
         ticker = tickerV
 
         val widgetV = AnimatedWidgetView(context, t.widgetKind, true)
+        widgetV.clipChildren = true
+        widgetV.clipToPadding = true
         widget = widgetV
 
-        row.addView(gw, LinearLayout.LayoutParams(dp(context, 48), dp(context, 38)))
-        row.addView(txtCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-            leftMargin = dp(context, 10)
-            rightMargin = dp(context, 10)
-        })
-        row.addView(widgetV, LinearLayout.LayoutParams(dp(context, 34), dp(context, 30)))
+        val fixedActiveW = dp(context, 260)
+        row.layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            dp(context, NavTokens.rowHeight)
+        )
 
-        addView(row, LayoutParams(LayoutParams.MATCH_PARENT, dp(context, 72), Gravity.CENTER_VERTICAL))
+        row.addView(gw, LinearLayout.LayoutParams(
+            dp(context, NavTokens.iconBoxW),
+            dp(context, NavTokens.iconBoxH)
+        ))
+        row.addView(txtCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+            leftMargin = dp(context, 8)
+            rightMargin = dp(context, 8)
+        })
+        row.addView(widgetV, LinearLayout.LayoutParams(
+            dp(context, NavTokens.widgetW),
+            dp(context, NavTokens.widgetH)
+        ))
+
+        addView(row, LayoutParams(LayoutParams.MATCH_PARENT, dp(context, NavTokens.rowHeight), Gravity.CENTER_VERTICAL))
         activeContent = row
+        activeRow = row
 
         val prog = View(context)
         prog.setBackgroundColor(NB_RED)
@@ -913,18 +784,20 @@ class NavTabView(c: Context) : FrameLayout(c) {
 
         if (isActive) {
             idle.animate().cancel()
-            if (anim) idle.animate().alpha(0f).setDuration(250).start() else idle.alpha = 0f
+            if (anim) idle.animate().alpha(0f).setDuration(NavTokens.idleFade.toLong()).start() else idle.alpha = 0f
             content?.let {
                 it.animate().cancel()
                 it.alpha = 0f
-                it.animate().alpha(1f).setStartDelay(350).setDuration(500).start()
+                it.animate().alpha(1f)
+                    .setStartDelay(NavTokens.contentInDelay.toLong())
+                    .setDuration(NavTokens.contentInDur.toLong())
+                    .start()
             }
         } else {
             idle.animate().cancel()
-            if (anim) idle.animate().alpha(1f).setDuration(250).start() else idle.alpha = 1f
+            if (anim) idle.animate().alpha(1f).setDuration(NavTokens.idleFade.toLong()).start() else idle.alpha = 1f
             content?.let {
-                it.animate().cancel()
-                it.animate().alpha(0f).setDuration(200).start()
+                if (!anim) it.alpha = 0f
             }
         }
     }
@@ -932,8 +805,9 @@ class NavTabView(c: Context) : FrameLayout(c) {
     private fun startActiveAnimations() {
         if (!animEnabled) return
         ringView?.let { rv ->
+            animRing.cancel()
             animRing = ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = 4500
+                duration = NavTokens.ringCycle.toLong()
                 repeatCount = ValueAnimator.INFINITE
                 addUpdateListener {
                     val p = it.animatedValue as Float
@@ -950,24 +824,31 @@ class NavTabView(c: Context) : FrameLayout(c) {
             }
         }
         progressLine?.let { pl ->
-            animProgress = ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = 3600
-                repeatCount = ValueAnimator.INFINITE
-                interpolator = android.view.animation.LinearInterpolator()
-                startDelay = 600
-                addUpdateListener {
-                    pl.scaleX = it.animatedValue as Float
+            val showProgress = (tab?.messages?.size ?: 0) > 1
+            if (showProgress) {
+                animProgress.cancel()
+                animProgress = ValueAnimator.ofFloat(0f, 1f).apply {
+                    duration = NavTokens.progressDur.toLong()
+                    repeatCount = ValueAnimator.INFINITE
+                    interpolator = android.view.animation.LinearInterpolator()
+                    startDelay = NavTokens.progressStartDelay.toLong()
+                    addUpdateListener {
+                        pl.scaleX = it.animatedValue as Float
+                    }
+                    start()
                 }
-                start()
+                pl.visibility = View.VISIBLE
+            } else {
+                pl.visibility = View.GONE
             }
         }
     }
 
     private fun stopActiveAnimations() {
-        animGlow.cancel()
         animRing.cancel()
         animProgress.cancel()
         ticker?.stop()
+        progressLine?.visibility = View.GONE
     }
 
     override fun onDetachedFromWindow() {
@@ -989,7 +870,12 @@ class BottomNavBar(c: Context) : LinearLayout(c) {
         orientation = HORIZONTAL
         layoutDirection = LinearLayout.LAYOUT_DIRECTION_RTL
         setBackgroundColor(NB_BG)
-        setPadding(dp(c, 12), dp(c, 12), dp(c, 12), dp(c, 16))
+        setPadding(
+            dp(c, NavTokens.navPaddingH),
+            dp(c, NavTokens.navPaddingTop),
+            dp(c, NavTokens.navPaddingH),
+            dp(c, NavTokens.navPaddingBottom)
+        )
     }
 
     fun populate(tabData: Array<NavTab>, activeIdx: Int) {
@@ -997,7 +883,7 @@ class BottomNavBar(c: Context) : LinearLayout(c) {
         activeIndex = activeIdx
         layoutDone = false
 
-        val gap = dp(context, 6)
+        val gap = dp(context, NavTokens.tabGap)
         for (i in 0..3) {
             val tv = NavTabView(context)
             tv.bind(tabData[i], active = i == activeIdx)
@@ -1009,8 +895,8 @@ class BottomNavBar(c: Context) : LinearLayout(c) {
                 }
             }
             val lp = LayoutParams(
-                dp(context, 40),
-                dp(context, 72)
+                dp(context, NavTokens.inactiveWidth),
+                dp(context, NavTokens.rowHeight)
             ).apply {
                 marginStart = if (i == 0) 0 else gap
             }
@@ -1028,14 +914,14 @@ class BottomNavBar(c: Context) : LinearLayout(c) {
     }
 
     private fun computeActiveWidth(): Int {
-        val inactW = dp(context, 40)
-        val gap = dp(context, 6)
+        val inactW = dp(context, NavTokens.inactiveWidth)
+        val gap = dp(context, NavTokens.tabGap)
         val usable = width - paddingLeft - paddingRight - gap * 3
         return (usable - inactW * 3).coerceAtLeast(inactW)
     }
 
     private fun applyWidths(idx: Int, animate: Boolean) {
-        val inactW = dp(context, 40)
+        val inactW = dp(context, NavTokens.inactiveWidth)
         val activeW = computeActiveWidth()
         if (!animate || !animEnabled) {
             for (i in 0..3) {
@@ -1049,7 +935,7 @@ class BottomNavBar(c: Context) : LinearLayout(c) {
         val from = IntArray(4) { i -> (tabs[i]?.layoutParams as LayoutParams).width }
         val to = IntArray(4) { i -> if (i == idx) activeW else inactW }
         ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 600
+            duration = NavTokens.expandDuration.toLong()
             interpolator = PathInterpolator(0.3f, 0.8f, 0.2f, 1f)
             addUpdateListener { anim ->
                 val p = anim.animatedValue as Float
@@ -1071,18 +957,5 @@ class BottomNavBar(c: Context) : LinearLayout(c) {
         tabs[old]?.setActive(false)
         tabs[newIdx]?.setActive(true)
         applyWidths(newIdx, animate = true)
-    }
-}
-
-object BottomNavHelper {
-    fun tabIndexFor(tabValue: Int): Int = tabValue.coerceIn(0, 3)
-
-    fun buildTabs(act: MainActivity): Array<NavTab> {
-        return arrayOf(
-            NavMessages.home(act),
-            NavMessages.report(act),
-            NavMessages.loan(act),
-            NavMessages.me(act)
-        )
     }
 }
