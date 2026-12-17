@@ -15,7 +15,6 @@ import android.text.TextUtils
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.View
-import android.view.ViewGroup
 import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -459,7 +458,8 @@ class NavTabView(c: Context) : FrameLayout(c) {
     private fun buildIdleIcon() {
         val t = tab ?: return
         val iv = IdleIconView(context, t.iconKind)
-        addView(iv, LayoutParams(dp(context, 22), dp(context, 22), Gravity.CENTER))
+        val sz = dp(context, NavTokens.inactiveIconSize)
+        addView(iv, LayoutParams(sz, sz, Gravity.CENTER))
         idleIcon = iv
     }
 
@@ -517,7 +517,7 @@ class NavTabView(c: Context) : FrameLayout(c) {
             background = if (t.chipAttention) roundBg(NB_RED, 0, 6) else roundBg(Color.TRANSPARENT, Color.argb(115, 229, 32, 42), 6)
             setPadding(dp(context, 5), 0, dp(context, 5), 0)
             typeface = context.fontText(500); gravity = Gravity.CENTER
-            minHeight = dp(context, 16); maxLines = 1; maxWidth = dp(context, 64)
+            minHeight = dp(context, 16); maxLines = 1; maxWidth = dp(context, NavTokens.chipMaxWidth)
         }
         row1.addView(chipTv, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
             leftMargin = dp(context, 6)
