@@ -25,7 +25,8 @@ class ReportCalcTest {
         balance = null,
         fee = 0L,
         note = note,
-        status = status
+        status = status,
+        raw = ""
     )
 
     private fun shamsi(y: Int, m: Int, d: Int): Long = Jalali.toMillis(y, m, d)
