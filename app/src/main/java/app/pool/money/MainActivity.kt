@@ -5,16 +5,13 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.TextView
 import android.widget.Toast
 
 class MainActivity : Activity() {
@@ -25,11 +22,7 @@ class MainActivity : Activity() {
     internal var searchQuery = ""
     private lateinit var root: LinearLayout
     private lateinit var contentHost: FrameLayout
-    private val navItems = ArrayList<LinearLayout>()
-    private val navIcons = ArrayList<IconView>()
-    private val navTexts = ArrayList<TextView>()
-    private val navLines = ArrayList<View>()
-    private var navBadge: View? = null
+    private var bottomNav: BottomNavBar? = null
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -90,102 +83,35 @@ class MainActivity : Activity() {
 
     private fun buildNavBar() {
         val divider = View(this)
-        divider.setBackgroundColor(NC.STROKE)
+        divider.setBackgroundColor(Color.parseColor("#1F1F1F"))
         root.addView(
             divider,
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(this, 1))
         )
 
-        val navWrap = LinearLayout(this)
-        navWrap.orientation = LinearLayout.HORIZONTAL
-        navWrap.gravity = Gravity.CENTER_VERTICAL
-        navWrap.layoutDirection = View.LAYOUT_DIRECTION_RTL
-        navWrap.setBackgroundColor(NC.BG)
-        navWrap.setPadding(dp(this, 6), dp(this, 8), dp(this, 6), dp(this, 14))
-
-        val labels = arrayOf("خانه", "گزارش", "اقساط", "کیف")
-        val icons = arrayOf("home", "chart", "calendar", "wallet")
-
-        for (i in 0..3) {
-            val item = LinearLayout(this)
-            item.orientation = LinearLayout.VERTICAL
-            item.gravity = Gravity.CENTER_HORIZONTAL
-            item.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-
-            val line = View(this)
-            line.setBackgroundColor(NC.RED)
-            item.addView(
-                line,
-                LinearLayout.LayoutParams(dp(this, 16), dp(this, 2)).apply {
-                    bottomMargin = dp(this@MainActivity, 8)
-                }
-            )
-
-            val iconWrap = FrameLayout(this)
-            val ic = IconView(this)
-            ic.kind = icons[i]
-            iconWrap.addView(ic, FrameLayout.LayoutParams(dp(this, 22), dp(this, 22), Gravity.CENTER))
-
-            if (i == 0) {
-                val badge = View(this)
-                badge.background = roundBg(NC.RED, 0, 3)
-                badge.visibility = View.GONE
-                val lpBadge = FrameLayout.LayoutParams(dp(this, 6), dp(this, 6)).apply {
-                    gravity = Gravity.TOP or Gravity.RIGHT
-                }
-                iconWrap.addView(badge, lpBadge)
-                navBadge = badge
-            }
-
-            item.addView(iconWrap, LinearLayout.LayoutParams(dp(this, 28), dp(this, 28)))
-
-            val tx = txt(labels[i], 11f, NC.WHITE, 400)
-            tx.gravity = Gravity.CENTER
-            item.addView(
-                tx,
-                LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { topMargin = dp(this@MainActivity, 4) }
-            )
-
-            item.setOnClickListener {
-                if (tab != i) {
-                    tab = i
-                    refresh(true)
-                    updateNav(true)
-                }
-            }
-
-            navWrap.addView(item)
-            navItems.add(item)
-            navIcons.add(ic)
-            navTexts.add(tx)
-            navLines.add(line)
+        val navBar = BottomNavBar(this)
+        val navTabs = BottomNavHelper.buildTabs(this)
+        navBar.populate(navTabs, tab.coerceIn(0, 3))
+        navBar.onTabSelected = { idx ->
+            tab = idx
+            refresh(true)
+            updateNav(true)
         }
-
         root.addView(
-            navWrap,
+            navBar,
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
         )
-
-        navWrap.post { updateNav(false) }
+        bottomNav = navBar
     }
 
     internal fun updateNav(animate: Boolean) {
-        if (navItems.isEmpty()) return
-        for (i in navItems.indices) {
-            val active = (i == tab)
-            navLines[i].visibility = if (active) View.VISIBLE else View.INVISIBLE
-            navIcons[i].color = if (active) NC.WHITE else NC.TAB_OFF
-            navIcons[i].invalidate()
-            navTexts[i].setTextColor(if (active) NC.WHITE else NC.TAB_OFF)
+        val nb = bottomNav ?: return
+        if (nb.activeIndex != tab) {
+            nb.selectTab(tab.coerceIn(0, 3))
         }
-        val hasPending = Repo.txs(this, 50).any { it.status == "pending" }
-        navBadge?.visibility = if (tab != 0 && hasPending) View.VISIBLE else View.GONE
     }
 
     internal fun toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_SHORT).show()
@@ -206,6 +132,12 @@ class MainActivity : Activity() {
             2 -> buildInstallments(content)
             else -> buildMore(content)
         }
+
+        // padding پایین برای اینکه محتوا زیر نوار جدید نره (ارتفاع نوار ~100dp)
+        content.addView(View(this), LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            dp(this, 110)
+        ))
 
         scroll.addView(content)
         contentHost.removeAllViews()
