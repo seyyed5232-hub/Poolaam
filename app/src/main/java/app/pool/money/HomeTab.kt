@@ -49,7 +49,7 @@ private class PendingIndicatorView(c: Context) : View(c) {
     var total: Int = 1
     var current: Int = 1
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val cells = 6
+    private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
@@ -58,40 +58,54 @@ private class PendingIndicatorView(c: Context) : View(c) {
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
 
-        val side = dpf(context, 3.4f).coerceAtLeast(2.5f)
-        val gap = ((w - cells * side) / (cells - 1).coerceAtLeast(1)).coerceAtLeast(dpf(context, 2f))
+        val slots = if (total <= 7) total else 7
+        val activeIdx = if (total <= 7) {
+            (current - 1).coerceIn(0, slots - 1)
+        } else {
+            Math.round((current - 1).toFloat() * (slots - 1) / (total - 1).coerceAtLeast(1))
+                .coerceIn(0, slots - 1)
+        }
+
+        val barW = dpf(context, 2.2f).coerceAtLeast(2f)
+        val gap = dpf(context, 3.4f).coerceAtLeast(2.5f)
+        val totalW = slots * barW + (slots - 1) * gap
+        val startX = (w - totalW) / 2f
         val cy = h / 2f
-        val ratio = (current.toFloat() / total.toFloat()).coerceIn(0.05f, 1f)
-        val fillUnits = ratio * cells
-        val activeIdx = (kotlin.math.ceil(fillUnits.toDouble()).toInt() - 1).coerceIn(0, cells - 1)
+        val fullH = h * 0.74f
+        val shortH = fullH * 0.58f
+        val r = barW / 2f
 
-        for (i in 0 until cells) {
-            val cx = w - side / 2f - i * (side + gap)
-            val coverage = (fillUnits - i).coerceIn(0f, 1f)
-
+        for (i in 0 until slots) {
+            val cx = startX + totalW - barW / 2f - i * (barW + gap)
             when {
-                i < activeIdx -> {
-                    p.style = Paint.Style.FILL
-                    p.color = Color.parseColor("#8C8C8C")
-                    val rect = RectF(cx - side / 2f, cy - side / 2f, cx + side / 2f, cy + side / 2f)
-                    canvas.drawRoundRect(rect, dpf(context, 1.1f), dpf(context, 1.1f), p)
-                }
                 i == activeIdx -> {
-                    val capW = (side + dpf(context, 3.8f) * coverage).coerceIn(side, side + dpf(context, 5.2f))
-                    val capH = dpf(context, 5.4f)
-                    p.style = Paint.Style.FILL
-                    p.color = NC.WHITE
-                    val rect = RectF(cx - capW / 2f, cy - capH / 2f, cx + capW / 2f, cy + capH / 2f)
-                    canvas.drawRoundRect(rect, capH / 2f, capH / 2f, p)
+                    glow.color = NC.RED
+                    glow.alpha = 68
+                    val gr = dpf(context, 5.2f)
+                    canvas.drawRoundRect(
+                        RectF(cx - gr, cy - fullH * 0.62f, cx + gr, cy + fullH * 0.62f),
+                        gr, gr, glow
+                    )
 
                     p.color = NC.RED
-                    canvas.drawCircle(cx, cy, dpf(context, 1.35f), p)
+                    canvas.drawRoundRect(
+                        RectF(cx - barW / 2f, cy - fullH / 2f, cx + barW / 2f, cy + fullH / 2f),
+                        r, r, p
+                    )
+                }
+                i < activeIdx -> {
+                    p.color = Color.parseColor("#A0A0A0")
+                    canvas.drawRoundRect(
+                        RectF(cx - barW / 2f, cy - shortH / 2f, cx + barW / 2f, cy + shortH / 2f),
+                        r, r, p
+                    )
                 }
                 else -> {
-                    p.style = Paint.Style.FILL
-                    p.color = Color.parseColor("#282828")
-                    val rect = RectF(cx - side / 2f, cy - side / 2f, cx + side / 2f, cy + side / 2f)
-                    canvas.drawRoundRect(rect, dpf(context, 1.1f), dpf(context, 1.1f), p)
+                    p.color = Color.parseColor("#2A2A2A")
+                    canvas.drawRoundRect(
+                        RectF(cx - barW / 2f, cy - shortH / 2f, cx + barW / 2f, cy + shortH / 2f),
+                        r, r, p
+                    )
                 }
             }
         }
@@ -995,7 +1009,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
                 total = M
                 current = N
             }
-            counterRow.addView(indicator, LinearLayout.LayoutParams(dp(act, 46), dp(act, 16)).apply {
+            counterRow.addView(indicator, LinearLayout.LayoutParams(dp(act, 34), dp(act, 14)).apply {
                 gravity = Gravity.CENTER_VERTICAL
             })
             counterRow.addView(
