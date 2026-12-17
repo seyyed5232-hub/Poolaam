@@ -23,25 +23,30 @@ private data class MsgDef(
     val chipAttention: Boolean = attention
 )
 
-private fun faNumS(n: Number): String {
-    val s = n.toString()
+private fun faDigits(s: String): String {
     val sb = StringBuilder(s.length)
     for (c in s) sb.append(if (c in '0'..'9') ('۰' + (c - '0')) else c)
     return sb.toString()
 }
+
+private fun faNumS(n: Number): String = faDigits(n.toString())
 
 fun compactToman(amount: Long): String {
     val abs = kotlin.math.abs(amount)
     return when {
         abs >= 1_000_000 -> {
             val v = amount / 1_000_000.0
-            val s = String.format(java.util.Locale.US, "%.1f", v).replace(".0", "").replace('.', '٫')
-            faNumS(s) + " میلیون"
+            val s = String.format(java.util.Locale.US, "%.1f", v)
+                .replace(".0", "")
+                .replace('.', '٫')
+            faDigits(s) + " میلیون"
         }
         abs >= 1_000 -> {
             val v = amount / 1_000.0
-            val s = String.format(java.util.Locale.US, "%.1f", v).replace(".0", "").replace('.', '٫')
-            faNumS(s) + " هزار"
+            val s = String.format(java.util.Locale.US, "%.1f", v)
+                .replace(".0", "")
+                .replace('.', '٫')
+            faDigits(s) + " هزار"
         }
         else -> faNumS(amount)
     }
@@ -145,7 +150,15 @@ private fun buildTab(
         if (text.length > NavTokens.msgMaxChars) short else text
     }
 
-    return NavTab(id = id, title = title, chip = chip, chipAttention = chipAtt, messages = messages, iconKind = iconKind, widgetKind = widgetKind)
+    return NavTab(
+        id = id,
+        title = title,
+        chip = chip,
+        chipAttention = chipAtt,
+        messages = messages,
+        iconKind = iconKind,
+        widgetKind = widgetKind
+    )
 }
 
 object NavMessages {
@@ -188,7 +201,14 @@ object NavMessages {
             val v = if (isSalary) pickVariant("home_salary", dayOfYear, listOf("حقوق $amt واریز شد", "$amt حقوق واریز شد"))
             else pickVariant("home_income", dayOfYear, listOf("$amt واریز شد", "$amt به حسابت اومد"))
             val nToday = faNumS(todayTxs.size)
-            defs.add(MsgDef(if (isSalary) "home_salary" else "home_income", "income", if (isSalary) 5 else 6, false, v, if (isSalary) "حقوق واریز شد" else "واریز شد", "$nToday امروز", false))
+            defs.add(
+                MsgDef(
+                    if (isSalary) "home_salary" else "home_income",
+                    "income", if (isSalary) 5 else 6, false, v,
+                    if (isSalary) "حقوق واریز شد" else "واریز شد",
+                    "$nToday امروز", false
+                )
+            )
         }
 
         if (todayTxs.isNotEmpty()) {
