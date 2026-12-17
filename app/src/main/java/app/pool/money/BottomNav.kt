@@ -256,24 +256,34 @@ private class AnimatedWidgetView(c: Context, private val kind: String, private v
     }
 
     private fun drawCards(canvas: Canvas, w: Float, h: Float) {
-        val cardW = dpf(context, 16f); val cardH = dpf(context, 12f)
-        val r = dpf(context, 4f); val strokeW = dpf(context, 1.4f)
+        val cardW = minOf(dpf(context, 18f), w - dpf(context, 4f)).coerceAtLeast(dpf(context, 12f))
+        val cardH = minOf(dpf(context, 12.5f), h - dpf(context, 4f)).coerceAtLeast(dpf(context, 9f))
+        val r = dpf(context, 3.5f)
+        val strokeW = dpf(context, 1.3f)
+
         fun card(bx: Float, by: Float, color: Int, rot: Float) {
             val p1 = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color; style = Paint.Style.STROKE; strokeWidth = strokeW }
             val bgP = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = NB_ON_SURF; style = Paint.Style.FILL }
-            canvas.save(); canvas.rotate(rot, bx + cardW, by + cardH)
+            canvas.save()
+            canvas.rotate(rot, bx + cardW / 2f, by + cardH / 2f)
             canvas.drawRoundRect(RectF(bx, by, bx + cardW, by + cardH), r, r, bgP)
             canvas.drawRoundRect(RectF(bx, by, bx + cardW, by + cardH), r, r, p1)
             canvas.restore()
         }
+
         val ph = phase(4.5f)
-        val rot1 = -12f * (0.5f + 0.5f * kotlin.math.sin(ph * 2 * Math.PI)).toFloat()
+        val rot1 = -10f * (0.5f + 0.5f * kotlin.math.sin(ph * 2 * Math.PI)).toFloat()
         val ph2 = ((ph - 0.4f / 4.5f) % 1f + 1f) % 1f
-        val rot2 = -12f * (0.5f + 0.5f * kotlin.math.sin(ph2 * 2 * Math.PI)).toFloat()
+        val rot2 = -10f * (0.5f + 0.5f * kotlin.math.sin(ph2 * 2 * Math.PI)).toFloat()
+
         val endPad = dpf(context, 2f)
-        val offset = dpf(context, 4f)
-        card(w - cardW - endPad - offset, 0f, Color.parseColor("#7A1118"), rot2)
-        card(w - cardW - endPad, dpf(context, 2f), NB_RED, rot1)
+        val bxFront = w - cardW - endPad
+        val byFront = h - cardH - dpf(context, 2f)
+        val bxBack = (bxFront - dpf(context, 4.5f)).coerceAtLeast(dpf(context, 1f))
+        val byBack = (byFront - dpf(context, 4.5f)).coerceAtLeast(dpf(context, 1f))
+
+        card(bxBack, byBack, Color.parseColor("#7A1118"), rot2)
+        card(bxFront, byFront, NB_RED, rot1)
     }
 }
 
@@ -346,21 +356,15 @@ private class DotPatternBgView(c: Context) : View(c) {
         super.onDraw(canvas)
         val w = width.toFloat(); val h = height.toFloat()
         if (w <= 0 || h <= 0) return
-        val wavePhase = phase * 2f * Math.PI.toFloat()
+        val shift = (phase * sp) % sp
         var y = sp / 2f
         while (y < h) {
-            var x = sp / 2f
-            while (x < w) {
+            var x = sp / 2f + shift - sp
+            while (x < w + sp) {
                 val fx = (x / w).coerceIn(0f, 1f)
-                val spatial = ((1f - fx) / 0.65f).coerceIn(0f, 1f)
-                val wave = 0.5f + 0.5f * kotlin.math.sin(wavePhase - (x + y) * 0.015f).toFloat()
-                val intensity = spatial * (0.35f + 0.65f * wave)
-                val ra = 22f * intensity
-                if (ra > 1f) {
-                    p.alpha = ra.toInt().coerceIn(0, 255)
-                    val rr = r * (0.7f + 0.6f * wave)
-                    canvas.drawCircle(x, y, rr, p)
-                }
+                val a = ((1f - fx) / 0.65f).coerceIn(0f, 1f)
+                val ra = 20 * a
+                if (ra > 1f) { p.alpha = ra.toInt().coerceIn(0, 255); canvas.drawCircle(x, y, r, p) }
                 x += sp
             }
             y += sp
