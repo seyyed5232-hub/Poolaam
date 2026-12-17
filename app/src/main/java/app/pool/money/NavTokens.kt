@@ -43,7 +43,7 @@ object NavTokens {
     const val dotPatternPeriod = 16000
 
     // متن‌ها
-    const val msgMaxChars = 24
+    const val msgMaxChars = 20
     const val shortMaxChars = 16
     const val nameMaxChars = 6
     const val chipMaxChars = 8
