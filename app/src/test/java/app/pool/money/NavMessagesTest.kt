@@ -21,14 +21,14 @@ class NavMessagesTest {
 
     @Test
     fun shortName_limitsToSixCharsPlusEllipsis() {
-        assertEquals("اسنپ‌پی", shortName("اسنپ‌پی"))
-        assertEquals("سوپرم…", shortName("سوپرمارکت"))
+        assertEquals("اسنپ", shortName("اسنپ"))
+        assertEquals("اسنپ‌پ…", shortName("اسنپ‌پی"))
+        assertEquals("سوپرما…", shortName("سوپرمارکت"))
     }
 
     @Test
     fun finalizeMessage_fallsBackToShortWhenRawTextExceeds24() {
-        val worstName = shortName("سوپرمارکت") // 6 + …
-        val worstAmt = compactToman(12_700_000L) // ۱۲٫۷ میلیون
+        val worstAmt = compactToman(12_700_000L)
         val longText = "بزرگ‌ترین خرج: $worstAmt"
         val shortText = "بزرگ‌ترین خرج"
         assertTrue(longText.length > NavTokens.msgMaxChars)
