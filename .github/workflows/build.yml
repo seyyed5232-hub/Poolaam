@@ -22,6 +22,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
+          cache-disabled: true
 
       - name: Prepare source from base zip
         run: |
@@ -34,8 +35,13 @@ jobs:
             DIR=$(dirname "$FILE")
             cp -rn "$DIR"/. . || true
           fi
-          # هر فایل تستی که اشتباهی داخل main آپلود شده باشد را حذف کن
+          # پاک‌سازی هر فایل تستی که در main باشد
           find app/src/main -type f -name "*Test.kt" -delete 2>/dev/null || true
+          # پاک‌سازی کش و بیلد قدیمی
+          rm -rf app/build .gradle ~/.gradle/caches/transforms-* ~/.gradle/caches/build-cache-* || true
+          find app/src/main -type f -name "*Test.kt" || true
+          echo "--- list test dir ---"
+          find app/src/test -type f 2>/dev/null || true
           ls -la
 
       - name: Download fonts
@@ -51,7 +57,7 @@ jobs:
           ls -la app/src/main/res/font || true
 
       - name: Run unit tests
-        run: gradle testDebugUnitTest --no-daemon
+        run: gradle testDebugUnitTest --no-daemon --rerun-tasks
 
       - name: Build APK
         run: gradle assembleDebug --no-daemon
