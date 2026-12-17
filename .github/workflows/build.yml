@@ -35,13 +35,8 @@ jobs:
             DIR=$(dirname "$FILE")
             cp -rn "$DIR"/. . || true
           fi
-          # پاک‌سازی هر فایل تستی که در main باشد
           find app/src/main -type f -name "*Test.kt" -delete 2>/dev/null || true
-          # پاک‌سازی کش و بیلد قدیمی
-          rm -rf app/build .gradle ~/.gradle/caches/transforms-* ~/.gradle/caches/build-cache-* || true
-          find app/src/main -type f -name "*Test.kt" || true
-          echo "--- list test dir ---"
-          find app/src/test -type f 2>/dev/null || true
+          rm -rf app/build .gradle || true
           ls -la
 
       - name: Download fonts
@@ -52,12 +47,21 @@ jobs:
           curl -fsSL -o app/src/main/res/font/vazirmatn_medium.ttf https://github.com/rastikerdar/vazirmatn/raw/master/fonts/ttf/Vazirmatn-Medium.ttf || true
           curl -fsSL -o app/src/main/res/font/space_mono_regular.ttf https://github.com/google/fonts/raw/main/ofl/spacemono/SpaceMono-Regular.ttf || true
           curl -fsSL -o app/src/main/res/font/space_mono_bold.ttf https://github.com/google/fonts/raw/main/ofl/spacemono/SpaceMono-Bold.ttf || true
-          curl -fsSL -o app/src/main/res/font/space_grotesk_light.ttf https://github.com/google/fonts/raw/main/ofl/spacegrotesk/static/SpaceGrotesk-Light.ttf || \
-          curl -fsSL -o app/src/main/res/font/space_grotesk_light.ttf "https://github.com/google/fonts/raw/main/ofl/spacegrotesk/SpaceGrotesk%5Bwght%5D.ttf" || true
-          ls -la app/src/main/res/font || true
+          curl -fsSL -o app/src/main/res/font/space_grotesk_light.ttf https://github.com/google/fonts/raw/main/ofl/spacegrotesk/static/SpaceGrotesk-Light.ttf || true
+
+      - name: Configure Maven mirror
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/mirror.gradle << 'EOF'
+          allprojects {
+              repositories {
+                  maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }
+              }
+          }
+          EOF
 
       - name: Run unit tests
-        run: gradle testDebugUnitTest --no-daemon --rerun-tasks
+        run: gradle testDebugUnitTest --no-daemon
 
       - name: Build APK
         run: gradle assembleDebug --no-daemon
@@ -66,4 +70,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: pool-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/debug/app-debug.apkص
