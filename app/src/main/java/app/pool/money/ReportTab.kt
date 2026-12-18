@@ -76,19 +76,13 @@ private class FilterIconView(c: Context) : View(c) {
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        val w = width.toFloat()
-        val h = height.toFloat()
+        val w = width.toFloat(); val h = height.toFloat()
         if (w <= 0 || h <= 0) return
         val s = minOf(w, h) / 24f
-        canvas.save()
-        canvas.translate((w - 24f * s) / 2f, (h - 24f * s) / 2f)
-        canvas.scale(s, s)
-        canvas.drawLine(4f, 7f, 13f, 7f, p)
-        canvas.drawLine(17f, 7f, 20f, 7f, p)
-        canvas.drawLine(4f, 17f, 7f, 17f, p)
-        canvas.drawLine(11f, 17f, 20f, 17f, p)
-        canvas.drawCircle(15f, 7f, 2f, p)
-        canvas.drawCircle(9f, 17f, 2f, p)
+        canvas.save(); canvas.translate((w - 24f * s) / 2f, (h - 24f * s) / 2f); canvas.scale(s, s)
+        canvas.drawLine(4f, 7f, 13f, 7f, p); canvas.drawLine(17f, 7f, 20f, 7f, p)
+        canvas.drawLine(4f, 17f, 7f, 17f, p); canvas.drawLine(11f, 17f, 20f, 17f, p)
+        canvas.drawCircle(15f, 7f, 2f, p); canvas.drawCircle(9f, 17f, 2f, p)
         canvas.restore()
     }
 }
@@ -125,14 +119,23 @@ internal class ReportScreen(private val act: MainActivity) {
     private var filterDot: View? = null
     private var mainHolder: FrameLayout? = null
 
-    // دوره‌ها به ترتیب: روز، هفته، ماه، سال
+    // ترتیب: روز، هفته، ماه، سال
     private val periodOrder = arrayOf(ReportPeriod.DAY, ReportPeriod.WEEK, ReportPeriod.MONTH, ReportPeriod.YEAR)
     private val periodWords = arrayOf("روز", "هفته", "ماه", "سال")
 
+    // عناصر جمله چرخان
+    private var phrasePre: TextView? = null       // «خرج این» یا «خرج»
     private var periodWordTv: TextView? = null
+    private var wordUnderline: View? = null
+    private var redSquare: View? = null
     private var periodDots: Array<View> = emptyArray()
-    private var heroWrap: LinearLayout? = null
 
+    // متن بازه (زیر نقطه‌ها) + فلش‌های جلو/عقب
+    private var rangeTv: TextView? = null
+    private var prevArrow: TextView? = null
+    private var nextArrow: TextView? = null
+
+    // Hero + content
     private var currentHeroNum: TextView? = null
     private var currentHeroLabel: TextView? = null
     private var currentHeroSub: TextView? = null
@@ -141,10 +144,6 @@ internal class ReportScreen(private val act: MainActivity) {
     private var currentStripHint: TextView? = null
     private var currentRows: LinearLayout? = null
     private var currentRowViews: ArrayList<RowViewHolder> = ArrayList()
-
-    // فلش‌های جلو/عقب کنار مبلغ Hero
-    private var heroPrevArrow: TextView? = null
-    private var heroNextArrow: TextView? = null
 
     fun build(c: LinearLayout) {
         ReportState.accountId = getSavedAccountId(act)
@@ -191,59 +190,60 @@ internal class ReportScreen(private val act: MainActivity) {
         header.addView(filterBtn, LinearLayout.LayoutParams(dp(act, 40), dp(act, 40)))
         c.addView(header, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
-        // ===== Phrase Switcher (طرح ۳) =====
-        // جمله: «خرج این [کلمه]» + نقطه‌ها زیرش
+        // ===== Phrase: «خرج این [کلمه]» + مربع قرمز + خط زیر =====
         val phraseWrap = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(0, dp(act, 22), 0, 0)
+            setPadding(0, dp(act, 24), 0, 0)
         }
 
-        val phrasePre = TextView(act).apply {
-            text = "خرج این "
-            setTextColor(ReportTokens.text)
-            textSize = 22f
-            typeface = act.fontText(400)
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-        }
-        phraseWrap.addView(phrasePre)
-
-        // کلمه چرخان با خط زیرش
-        val wordWrap = FrameLayout(act).apply {
-            setPadding(0, 0, 0, dp(act, 2))
-        }
+        // کلمه چرخان با خط زیرش (wrap در FrameLayout)
+        val wordBox = FrameLayout(act)
         periodWordTv = TextView(act).apply {
             text = periodWords[periodIndex(ReportState.period)]
             setTextColor(ReportTokens.text)
-            textSize = 22f
+            textSize = 24f
             typeface = act.fontText(600)
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(0, 0, 0, dp(act, 2))
+            setPadding(0, 0, 0, dp(act, 3))
         }
-        wordWrap.addView(periodWordTv, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT))
-        val underline = View(act).apply { background = roundBg(ReportTokens.dim, 0, 0) }
-        wordWrap.addView(underline, FrameLayout.LayoutParams(dp(act, 48), dp(act, 1), Gravity.BOTTOM or Gravity.RIGHT))
-        wordWrap.setOnClickListener { cyclePeriod() }
+        wordBox.addView(periodWordTv, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.RIGHT or Gravity.TOP))
 
-        phraseWrap.addView(wordWrap, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+        // خط زیر کلمه (طولش با انیمیشن تنظیم می‌شه)
+        wordUnderline = View(act).apply { background = roundBg(ReportTokens.dim, 0, 0) }
+        wordBox.addView(wordUnderline, FrameLayout.LayoutParams(dp(act, 36), dp(act, 1), Gravity.RIGHT or Gravity.BOTTOM))
+
+        wordBox.setOnClickListener { cyclePeriod() }
+        phraseWrap.addView(wordBox, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+
+        // مربع قرمز سمت چپ خط (با انیمیشن جابه‌جا می‌شه)
+        val redSquareWrap = FrameLayout(act)
+        redSquare = View(act).apply {
+            background = roundBg(ReportTokens.red, 0, 0)
+        }
+        redSquareWrap.addView(redSquare, FrameLayout.LayoutParams(dp(act, 7), dp(act, 7), Gravity.CENTER_VERTICAL or Gravity.RIGHT))
+        phraseWrap.addView(redSquareWrap, LinearLayout.LayoutParams(dp(act, 14), dp(act, 30)).apply {
             leftMargin = dp(act, 6)
-            rightMargin = dp(act, 6)
         })
 
-        val redDot = View(act).apply { background = roundBg(ReportTokens.red, 0, 0) }
-        phraseWrap.addView(redDot, LinearLayout.LayoutParams(dp(act, 7), dp(act, 7)).apply {
-            leftMargin = dp(act, 8)
-            gravity = Gravity.BOTTOM
-        })
+        // «خرج این» یا «خرج» (به‌صورت پویا)
+        phrasePre = TextView(act).apply {
+            setTextColor(ReportTokens.text)
+            textSize = 24f
+            typeface = act.fontText(400)
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        phraseWrap.addView(phrasePre)
 
         c.addView(phraseWrap, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
-        // ===== ۴ نقطه زیرش =====
+        // ===== نقطه‌ها =====
         val dotsRow = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(0, dp(act, 6), 0, 0)
+            setPadding(0, dp(act, 4), 0, 0)
         }
         val dots = ArrayList<View>()
         for (i in 0..3) {
@@ -256,103 +256,48 @@ internal class ReportScreen(private val act: MainActivity) {
         periodDots = dots.toTypedArray()
         c.addView(dotsRow)
 
-        // ===== Hero (با فلش‌های جلو/عقب کنار عدد) =====
-        heroWrap = LinearLayout(act).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-            gravity = Gravity.RIGHT
-            setPadding(0, dp(act, 16), 0, 0)
-        }
-
-        val heroLabel = TextView(act).apply {
-            setTextColor(ReportTokens.muted)
-            textSize = ReportTokens.heroLabelSize
-            typeface = act.fontText(400)
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-        }
-        currentHeroLabel = heroLabel
-        heroWrap!!.addView(heroLabel)
-
-        val heroBigRow = LinearLayout(act).apply {
+        // ===== ردیف بازه (زیر نقطه‌ها) با فلش‌های جلو/عقب =====
+        val rangeRow = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(0, dp(act, 8), 0, 0)
         }
-
-        val heroNum = TextView(act).apply {
-            setTextColor(ReportTokens.text)
-            textSize = ReportTokens.heroBigSize
-            typeface = act.fontGroteskLight()
-            layoutDirection = View.LAYOUT_DIRECTION_LTR
-            gravity = Gravity.RIGHT
-            letterSpacing = ReportTokens.heroLetterSpacing
-            includeFontPadding = false
-            setLineSpacing(0f, ReportTokens.heroLineHeightMult)
-        }
-        currentHeroNum = heroNum
-        heroBigRow.addView(heroNum, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-
-        // فلش‌های جلو/عقب
-        heroPrevArrow = TextView(act).apply {
+        prevArrow = TextView(act).apply {
             text = "›"
-            textSize = 22f
+            textSize = 18f
             typeface = act.fontSpaceMono()
             gravity = Gravity.CENTER
-            setPadding(dp(act, 8), dp(act, 4), dp(act, 8), dp(act, 4))
+            setPadding(dp(act, 12), dp(act, 6), dp(act, 12), dp(act, 6))
             setOnClickListener {
-                if (ReportState.offset > 0) {
-                    ReportState.offset -= 1
-                    reload()
-                }
+                if (ReportState.offset > 0) { ReportState.offset -= 1; reload() }
             }
         }
-        heroBigRow.addView(heroPrevArrow, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-
-        heroNextArrow = TextView(act).apply {
-            text = "‹"
-            textSize = 22f
-            typeface = act.fontSpaceMono()
-            gravity = Gravity.CENTER
-            setPadding(dp(act, 8), dp(act, 4), dp(act, 8), dp(act, 4))
-            setOnClickListener {
-                if (data.canGoPrev) {
-                    ReportState.offset += 1
-                    reload()
-                }
-            }
-        }
-        heroBigRow.addView(heroNextArrow, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-
-        heroWrap!!.addView(heroBigRow)
-
-        val heroSub = TextView(act).apply {
+        rangeTv = TextView(act).apply {
             setTextColor(ReportTokens.muted)
-            textSize = ReportTokens.heroSubSize
+            textSize = 13f
             typeface = act.fontSpaceMono()
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-            minHeight = dp(act, 18)
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
         }
-        currentHeroSub = heroSub
-        heroWrap!!.addView(heroSub)
-
-        heroWrap!!.setOnClickListener {
-            if (ReportState.selectedCategory >= 0 || ReportState.selectedRow >= 0) {
-                ReportState.selectedCategory = -1
-                ReportState.selectedRow = -1
-                currentStrip?.setSelected(-1, true)
-                currentLegend?.let { refreshLegend(it) }
-                refreshStripHint()
-                rebuildRowsAndHero()
+        nextArrow = TextView(act).apply {
+            text = "‹"
+            textSize = 18f
+            typeface = act.fontSpaceMono()
+            gravity = Gravity.CENTER
+            setPadding(dp(act, 12), dp(act, 6), dp(act, 12), dp(act, 6))
+            setOnClickListener {
+                if (data.canGoPrev) { ReportState.offset += 1; reload() }
             }
         }
+        rangeRow.addView(nextArrow)
+        rangeRow.addView(rangeTv, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        rangeRow.addView(prevArrow)
+        c.addView(rangeRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
-        // ===== Host for rest of content =====
+        // ===== Host for the rest =====
         mainHolder = FrameLayout(act)
         c.addView(mainHolder, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        // هیرو داخل mainHolder ساخته می‌شه، پس اینجا فقط رفرنس نگه می‌داریم
-        heroWrap!!.removeAllViews()
 
         filterBtn.setOnClickListener { openAccountSheet() }
 
@@ -362,8 +307,7 @@ internal class ReportScreen(private val act: MainActivity) {
     private fun periodIndex(p: ReportPeriod): Int = periodOrder.indexOf(p).coerceAtLeast(0)
 
     private fun cyclePeriod() {
-        val cur = periodIndex(ReportState.period)
-        val next = (cur + 1) % 4
+        val next = (periodIndex(ReportState.period) + 1) % 4
         ReportState.period = periodOrder[next]
         ReportState.offset = 0
         reload()
@@ -382,21 +326,28 @@ internal class ReportScreen(private val act: MainActivity) {
         else filterDot?.animate()?.scaleX(dotTarget)?.scaleY(dotTarget)
             ?.setDuration(ReportTokens.filterDotIn.toLong())?.start()
 
-        // آپدیت کلمه چرخان
+        // متن «خرج این» یا «خرج»
+        phrasePre?.text = if (ReportState.offset == 0) "خرج این" else "خرج"
+
+        // کلمه چرخان + اندازه‌گیری خط زیر
         val word = periodWords[periodIndex(ReportState.period)]
         periodWordTv?.text = word
+        periodWordTv?.post { updateUnderline(width = true) }
 
-        // آپدیت نقطه‌ها
+        // نقطه‌ها
         for (i in 0..3) {
             val active = i == periodIndex(ReportState.period)
             periodDots.getOrNull(i)?.setBackgroundColor(if (active) ReportTokens.red else ReportTokens.dim)
         }
 
-        // آپدیت فلش‌ها
-        heroPrevArrow?.alpha = if (ReportState.offset > 0) 1f else 0.35f
-        heroPrevArrow?.setTextColor(if (ReportState.offset > 0) ReportTokens.text else ReportTokens.dim)
-        heroNextArrow?.alpha = if (data.canGoPrev) 1f else 0.35f
-        heroNextArrow?.setTextColor(if (data.canGoPrev) ReportTokens.text else ReportTokens.dim)
+        // متن بازه + فلش‌ها
+        rangeTv?.text = data.rangeText
+        val prevEnabled = ReportState.offset > 0
+        val nextEnabled = data.canGoPrev
+        prevArrow?.alpha = if (prevEnabled) 1f else 0.35f
+        prevArrow?.setTextColor(if (prevEnabled) ReportTokens.text else ReportTokens.dim)
+        nextArrow?.alpha = if (nextEnabled) 1f else 0.35f
+        nextArrow?.setTextColor(if (nextEnabled) ReportTokens.text else ReportTokens.dim)
 
         // ===== Content =====
         val content = LinearLayout(act).apply {
@@ -404,21 +355,16 @@ internal class ReportScreen(private val act: MainActivity) {
             layoutDirection = View.LAYOUT_DIRECTION_RTL
         }
 
-        // Hero
+        // Hero label (با فاصله‌ی بیشتر از نقطه‌ها)
         val heroLbl = TextView(act).apply {
             setTextColor(ReportTokens.muted)
             textSize = ReportTokens.heroLabelSize
             typeface = act.fontText(400)
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             text = heroLabelText()
+            setPadding(0, dp(act, 18), 0, 0)
         }
         content.addView(heroLbl)
-
-        val heroRow = LinearLayout(act).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-        }
 
         val heroNum = TextView(act).apply {
             setTextColor(ReportTokens.text)
@@ -431,37 +377,7 @@ internal class ReportScreen(private val act: MainActivity) {
             setLineSpacing(0f, ReportTokens.heroLineHeightMult)
             text = fmtNum(heroValue())
         }
-        heroRow.addView(heroNum, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-
-        val prevArrowHero = TextView(act).apply {
-            text = "›"
-            textSize = 20f
-            typeface = act.fontSpaceMono()
-            gravity = Gravity.CENTER
-            setPadding(dp(act, 6), dp(act, 4), dp(act, 6), dp(act, 4))
-            setTextColor(if (ReportState.offset > 0) ReportTokens.text else ReportTokens.dim)
-            alpha = if (ReportState.offset > 0) 1f else 0.35f
-            setOnClickListener {
-                if (ReportState.offset > 0) { ReportState.offset -= 1; reload() }
-            }
-        }
-        heroRow.addView(prevArrowHero)
-
-        val nextArrowHero = TextView(act).apply {
-            text = "‹"
-            textSize = 20f
-            typeface = act.fontSpaceMono()
-            gravity = Gravity.CENTER
-            setPadding(dp(act, 6), dp(act, 4), dp(act, 6), dp(act, 4))
-            setTextColor(if (data.canGoPrev) ReportTokens.text else ReportTokens.dim)
-            alpha = if (data.canGoPrev) 1f else 0.35f
-            setOnClickListener {
-                if (data.canGoPrev) { ReportState.offset += 1; reload() }
-            }
-        }
-        heroRow.addView(nextArrowHero)
-
-        content.addView(heroRow)
+        content.addView(heroNum, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
         val heroSub = TextView(act).apply {
             setTextColor(ReportTokens.muted)
@@ -581,12 +497,57 @@ internal class ReportScreen(private val act: MainActivity) {
         animateHeroCount(heroNum, heroValue())
     }
 
+    // انیمیشن خط زیر کلمه + جابه‌جایی مربع قرمز به لبه‌ی چپ خط
+    private fun updateUnderline(width: Boolean) {
+        val tv = periodWordTv ?: return
+        val ul = wordUnderline ?: return
+        val box = tv.parent as? FrameLayout ?: return
+
+        val textW = tv.paint.measureText(tv.text.toString()).toInt().coerceAtLeast(dp(act, 18))
+        val targetW = textW + dp(act, 4)
+
+        val lp = ul.layoutParams as FrameLayout.LayoutParams
+        val startW = lp.width
+        if (motionOff) {
+            lp.width = targetW
+            ul.layoutParams = lp
+            // مربع قرمز: در RTL، سمت راست چسبیده به کلمه است. مربع در یک FrameLayout جداست.
+            redSquare?.translationX = 0f
+        } else {
+            ValueAnimator.ofInt(startW, targetW).apply {
+                duration = 360
+                interpolator = ReportTokens.curve
+                addUpdateListener {
+                    val w = it.animatedValue as Int
+                    val lp2 = ul.layoutParams as FrameLayout.LayoutParams
+                    lp2.width = w
+                    ul.layoutParams = lp2
+                }
+                start()
+            }
+            // مربع قرمز کنار لبه‌ی چپ خط است؛ چون هر دو در layout افقی RTL هستن
+            // مربع خودش leftMargin=6 داره و به اندازه‌ی کلمه نمی‌چسبه؛ حرکت نرم:
+            val boxW = textW.toFloat()
+            val targetShift = 0f // کنار خط می‌مونه، فقط خط تغییر عرض می‌ده
+            redSquare?.animate()?.translationX(targetShift)?.setDuration(360)
+                ?.setInterpolator(ReportTokens.curve)?.start()
+        }
+    }
+
     private fun heroLabelText(): String = when {
         ReportState.selectedCategory >= 0 && ReportState.selectedRow >= 0 ->
             "${data.categories.getOrNull(ReportState.selectedCategory)?.name.orEmpty()} · ${data.rows.getOrNull(ReportState.selectedRow)?.label.orEmpty()}"
         ReportState.selectedCategory >= 0 -> data.categories.getOrNull(ReportState.selectedCategory)?.name.orEmpty()
         ReportState.selectedRow >= 0 -> data.rows.getOrNull(ReportState.selectedRow)?.label.orEmpty()
-        else -> data.heroLabel
+        else -> {
+            // «خرج امروز / خرج ۷ روز اخیر / خرج این ماه / خرج امسال»
+            when (data.period) {
+                ReportPeriod.DAY -> if (ReportState.offset == 0) "خرج امروز" else "خرج آن روز"
+                ReportPeriod.WEEK -> if (ReportState.offset == 0) "خرج ۷ روز اخیر" else "خرج هفته"
+                ReportPeriod.MONTH -> if (ReportState.offset == 0) "خرج این ماه" else "خرج ماه"
+                ReportPeriod.YEAR -> if (ReportState.offset == 0) "خرج امسال" else "خرج سال"
+            }
+        }
     }
 
     private fun heroValue(): Long = when {
@@ -717,343 +678,4 @@ internal class ReportScreen(private val act: MainActivity) {
 
         val ordered: List<Pair<Int, ReportRow>> = if (ReportState.sortByAmount) {
             val base = if (ReportState.selectedCategory >= 0)
-                ReportCalc.sortRowsByAmount(d.rows, ReportState.selectedCategory)
-            else ReportCalc.sortRowsByAmount(d.rows, null)
-            base.map { row -> d.rows.indexOf(row).coerceAtLeast(0) to row }
-        } else {
-            d.rows.mapIndexed { i, row -> i to row }
-        }
-
-        var sMax = 1L
-        for (row in d.rows) {
-            if (row.total > sMax) sMax = row.total
-            if (ReportState.compareOn && row.prevTotal > sMax) sMax = row.prevTotal
-        }
-
-        val holderByIdx = HashMap<Int, RowViewHolder>()
-        for ((origIdx, row) in ordered) {
-            val holder = buildRow(rowsCol, origIdx, row, d, sMax = sMax)
-            currentRowViews.add(holder)
-            holderByIdx[origIdx] = holder
-        }
-
-        if (!motionOff) {
-            rowsCol.post {
-                for ((origIdx, holder) in holderByIdx) {
-                    val oldTop = prevTops[origIdx] ?: continue
-                    val newTop = holder.root.top
-                    val delta = (oldTop - newTop).toFloat()
-                    if (Math.abs(delta) > 1f) {
-                        holder.root.translationY = delta
-                        holder.root.animate().translationY(0f)
-                            .setDuration(ReportTokens.rowReorder.toLong())
-                            .setInterpolator(ReportTokens.curve).start()
-                    }
-                }
-            }
-        }
-    }
-
-    private fun buildRow(
-        parent: LinearLayout,
-        index: Int,
-        row: ReportRow,
-        d: ReportData,
-        sMax: Long,
-        isDisabled: Boolean = false
-    ): RowViewHolder {
-        val rowWrap = LinearLayout(act).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-        }
-        val rowTop = LinearLayout(act).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(0, dp(act, 15), 0, 0)
-        }
-        val label = TextView(act).apply {
-            text = row.label
-            textSize = ReportTokens.rowLabelSize
-            typeface = act.fontText(400)
-            setTextColor(ReportTokens.muted)
-            maxLines = 1
-            width = dp(act, 58)
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-        }
-        rowTop.addView(label)
-
-        val lineWrap = FrameLayout(act)
-        val track = View(act).apply { background = roundBg(ReportTokens.lineTrack, 0, 2) }
-        lineWrap.addView(track, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(act, 3), Gravity.CENTER_VERTICAL))
-
-        val fillLine = View(act).apply { background = roundBg(ReportTokens.text, 0, 2) }
-        lineWrap.addView(fillLine, FrameLayout.LayoutParams(0, dp(act, 3), Gravity.RIGHT or Gravity.CENTER_VERTICAL))
-
-        val fillCat = View(act).apply { background = roundBg(ReportTokens.red, 0, 2) }
-        lineWrap.addView(fillCat, FrameLayout.LayoutParams(0, dp(act, 3), Gravity.RIGHT or Gravity.CENTER_VERTICAL))
-
-        val tick = View(act).apply { background = roundBg(ReportTokens.compareTick, 0, 1) }
-        lineWrap.addView(tick, FrameLayout.LayoutParams(dp(act, 2), dp(act, 9), Gravity.RIGHT or Gravity.CENTER_VERTICAL))
-        tick.translationY = -dpf(act, 3f)
-        tick.alpha = if (ReportState.compareOn) 1f else 0f
-
-        rowTop.addView(lineWrap, LinearLayout.LayoutParams(0, dp(act, 12), 1f).apply {
-            rightMargin = dp(act, 8); leftMargin = dp(act, 8)
-        })
-
-        val amt = TextView(act).apply {
-            textSize = ReportTokens.rowAmountSize
-            typeface = act.fontSpaceMono()
-            layoutDirection = View.LAYOUT_DIRECTION_LTR
-            gravity = Gravity.LEFT
-            width = dp(act, 74)
-            text = if (isDisabled || row.total == 0L) "—" else fmtNum(row.total)
-            setTextColor(if (isDisabled || row.total == 0L) ReportTokens.dim else ReportTokens.muted)
-        }
-        rowTop.addView(amt)
-        rowWrap.addView(rowTop)
-
-        val expandHost = FrameLayout(act)
-        rowWrap.addView(expandHost, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-
-        val holder = RowViewHolder(index, rowWrap, label, amt, fillLine, fillCat, tick, expandHost)
-
-        rowTop.setOnClickListener {
-            if (isDisabled) return@setOnClickListener
-            ReportState.selectedRow = if (ReportState.selectedRow == index) -1 else index
-            refreshRowSelection()
-            rebuildRowsAndHero()
-        }
-
-        rowWrap.post {
-            val w = lineWrap.width
-            if (w <= 0) return@post
-            val denom = sMax.coerceAtLeast(1L).toFloat()
-            val frac = (row.total.toFloat() / denom).coerceIn(0f, 1f)
-            val fracCat = if (ReportState.selectedCategory >= 0)
-                (row.amounts.getOrElse(ReportState.selectedCategory) { 0L }.toFloat() / denom).coerceIn(0f, 1f)
-            else 0f
-            val targetW = (w * frac).toInt()
-            val targetCatW = (w * fracCat).toInt()
-
-            fillLine.background = roundBg(
-                if (ReportState.selectedCategory >= 0) ReportTokens.lineGrayFiltered else ReportTokens.text,
-                0, 2
-            )
-            if (motionOff) {
-                setWidth(fillLine, targetW); setWidth(fillCat, targetCatW)
-            } else {
-                ValueAnimator.ofFloat(0f, 1f).apply {
-                    duration = ReportTokens.rowGrow.toLong()
-                    startDelay = (index * ReportTokens.rowDelay).toLong()
-                    interpolator = ReportTokens.curve
-                    addUpdateListener {
-                        val p = it.animatedValue as Float
-                        setWidth(fillLine, (targetW * p).toInt())
-                        setWidth(fillCat, (targetCatW * p).toInt())
-                    }
-                    start()
-                }
-            }
-
-            if (ReportState.compareOn && row.prevTotal > 0) {
-                val prevFrac = (row.prevTotal.toFloat() / denom).coerceIn(0f, 1f)
-                val targetTx = w * prevFrac
-                val tickW = tick.width
-                val target = (targetTx - tickW / 2f).coerceIn(0f, w - tickW.toFloat())
-                tick.translationX = -target
-                if (!motionOff) { tick.alpha = 0f; tick.animate().alpha(1f).setDuration(ReportTokens.rowTickFade.toLong()).start() }
-                else tick.alpha = 1f
-            } else tick.alpha = 0f
-        }
-        parent.addView(rowWrap)
-        return holder
-    }
-
-    private fun setWidth(v: View, w: Int) { val lp = v.layoutParams; lp.width = w; v.layoutParams = lp }
-
-    private fun refreshRowSelection() {
-        for (holder in currentRowViews) {
-            val selected = (holder.index == ReportState.selectedRow)
-            holder.label.setTextColor(if (selected) ReportTokens.text else ReportTokens.muted)
-            holder.amount.setTextColor(if (selected) ReportTokens.text else ReportTokens.muted)
-            holder.root.alpha = if (ReportState.selectedRow >= 0 && !selected) 0.45f else 1f
-            if (selected) {
-                val expanded = buildExpandedTx(holder.index)
-                holder.expandHost.removeAllViews()
-                holder.expandHost.addView(expanded)
-                if (!motionOff) {
-                    holder.expandHost.alpha = 0f
-                    holder.expandHost.animate().alpha(1f)
-                        .setDuration(ReportTokens.rowExpand.toLong())
-                        .setInterpolator(ReportTokens.curve).start()
-                }
-            } else holder.expandHost.removeAllViews()
-        }
-    }
-
-    private fun buildExpandedTx(rowIndex: Int): View {
-        val d = data
-        val row = d.rows.getOrNull(rowIndex) ?: return View(act)
-        val col = LinearLayout(act).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-        }
-        val catFilter = ReportState.selectedCategory
-        val catsToShow = if (catFilter >= 0) listOf(catFilter) else d.categories.indices.toList()
-        val allTx = ArrayList<Pair<Int, Tx>>()
-        for (ci in catsToShow) for (tx in row.transactions.getOrNull(ci).orEmpty()) allTx.add(ci to tx)
-        allTx.sortByDescending { it.second.amount }
-
-        if (allTx.isEmpty()) {
-            col.addView(TextView(act).apply {
-                text = "تراکنشی نیست"
-                setTextColor(ReportTokens.dim)
-                textSize = ReportTokens.txTitleSize
-                typeface = act.fontText(400)
-                setPadding(0, dp(act, 10), 0, dp(act, 4))
-                layoutDirection = View.LAYOUT_DIRECTION_RTL
-            })
-            return col
-        }
-
-        val shown = allTx.take(4)
-        for ((ci, tx) in shown) {
-            val txRow = LinearLayout(act).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                layoutDirection = View.LAYOUT_DIRECTION_RTL
-                setPadding(dp(act, 68), dp(act, 10), 0, 0)
-            }
-            txRow.addView(View(act).apply { background = roundBg(d.categories[ci].color, 0, 0) },
-                LinearLayout.LayoutParams(dp(act, 6), dp(act, 6)).apply { leftMargin = dp(act, 8) })
-            txRow.addView(TextView(act).apply {
-                text = ReportCalc.titleOf(tx)
-                setTextColor(Color.parseColor("#B4B4B4"))
-                textSize = ReportTokens.txTitleSize
-                typeface = act.fontText(400)
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-                layoutDirection = View.LAYOUT_DIRECTION_RTL
-            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                leftMargin = dp(act, 8); rightMargin = dp(act, 8)
-            })
-            txRow.addView(TextView(act).apply {
-                text = fmtNum(tx.amount)
-                setTextColor(ReportTokens.muted)
-                textSize = ReportTokens.txAmountSize
-                typeface = act.fontSpaceMono()
-                layoutDirection = View.LAYOUT_DIRECTION_LTR
-            })
-            txRow.setOnClickListener { act.showTxDetailsSheet(tx, tx.accountId.toString()) }
-            col.addView(txRow)
-        }
-
-        val rest = allTx.size - shown.size
-        if (rest > 0) {
-            col.addView(TextView(act).apply {
-                text = "${faDigit(rest.toLong())} مورد دیگر"
-                setTextColor(ReportTokens.dim)
-                textSize = ReportTokens.txAmountSize
-                typeface = act.fontText(400)
-                setPadding(dp(act, 68), dp(act, 8), 0, 0)
-                layoutDirection = View.LAYOUT_DIRECTION_RTL
-            })
-        }
-        return col
-    }
-
-    private fun animateHeroCount(tv: TextView, target: Long) {
-        if (motionOff) { tv.text = fmtNum(target); return }
-        val startText = tv.text?.toString()?.replace(",", "")?.toLongOrNull() ?: 0L
-        ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = ReportTokens.heroCount.toLong()
-            interpolator = ReportTokens.easeOutCubic
-            addUpdateListener {
-                val p = it.animatedValue as Float
-                val v = (startText + (target - startText) * p).toLong()
-                tv.text = fmtNum(v)
-            }
-            start()
-        }
-    }
-
-    private fun openAccountSheet() {
-        val dlg = Dialog(act)
-        dlg.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        val root = LinearLayout(act).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-            background = roundBgTop(ReportTokens.sheetBg, ReportTokens.sheetRadius)
-            setPadding(dp(act, 20), dp(act, 12), dp(act, 20), dp(act, 30))
-        }
-        root.addView(FrameLayout(act).apply {
-            addView(View(act).apply { background = roundBg(ReportTokens.handle, 0, 2) },
-                FrameLayout.LayoutParams(dp(act, 36), dp(act, 3), Gravity.CENTER))
-        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(act, 14)))
-
-        root.addView(TextView(act).apply {
-            text = "حساب"
-            setTextColor(ReportTokens.muted)
-            textSize = ReportTokens.sheetTitleSize
-            typeface = act.fontText(400)
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(0, dp(act, 8), 0, dp(act, 4))
-        })
-
-        val options = ArrayList<Pair<Long?, String>>()
-        options.add(Pair(null, "همه حساب‌ها"))
-        for (a in accounts) options.add(Pair(a.id, a.name))
-
-        for ((idx, opt) in options.withIndex()) {
-            val row = LinearLayout(act).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                layoutDirection = View.LAYOUT_DIRECTION_RTL
-                setPadding(0, dp(act, 14), 0, dp(act, 14))
-            }
-            row.addView(TextView(act).apply {
-                text = opt.second
-                textSize = ReportTokens.sheetRowSize
-                typeface = act.fontText(400)
-                setTextColor(if (ReportState.accountId == opt.first) ReportTokens.text else ReportTokens.muted)
-                layoutDirection = View.LAYOUT_DIRECTION_RTL
-            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-
-            val selected = ReportState.accountId == opt.first
-            row.addView(FrameLayout(act).apply {
-                background = roundBg(if (selected) ReportTokens.red else Color.TRANSPARENT,
-                    if (selected) 0 else Color.parseColor("#444444"), 1)
-            }, LinearLayout.LayoutParams(dp(act, 9), dp(act, 9)).apply { leftMargin = dp(act, 8) })
-
-            row.setOnClickListener {
-                ReportState.accountId = opt.first
-                ReportState.selectedCategory = -1
-                ReportState.selectedRow = -1
-                saveAccountId(act, opt.first)
-                dlg.dismiss()
-                reload()
-            }
-            root.addView(row)
-            if (idx < options.size - 1) {
-                root.addView(View(act).apply { setBackgroundColor(ReportTokens.divider) },
-                    LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1))
-            }
-        }
-        dlg.setContentView(root)
-        dlg.window?.apply {
-            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
-            setGravity(Gravity.BOTTOM)
-            addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            attributes = attributes.apply { dimAmount = 0.62f }
-        }
-        dlg.setCanceledOnTouchOutside(true)
-        dlg.show()
-    }
-}
-
-internal fun MainActivity.buildReport(c: LinearLayout) {
-    ReportScreen(this).build(c)
-}
+                ReportCalc.sortRowsByAmount(d.rows
