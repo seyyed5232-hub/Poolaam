@@ -6,6 +6,13 @@ object ReportCalc {
 
     private const val DAY_MS = 86_400_000L
 
+    fun maxOffset(period: ReportPeriod): Int = when (period) {
+        ReportPeriod.DAY -> 365
+        ReportPeriod.WEEK -> 52
+        ReportPeriod.MONTH -> 120
+        ReportPeriod.YEAR -> 100
+    }
+
     private fun cal(): Calendar = Calendar.getInstance()
 
     private fun startOfDay(ts: Long): Long {
@@ -25,7 +32,6 @@ object ReportCalc {
         return c.timeInMillis
     }
 
-    // تشخیص سال کبیسه شمسی با چرخه ۳۳ ساله (بدون نیاز به تابع isLeap در Jalali)
     private fun isLeapJalali(jy: Int): Boolean {
         val r = ((jy % 33) + 33) % 33
         return r == 1 || r == 5 || r == 9 || r == 13 || r == 17 || r == 22 || r == 26 || r == 30
@@ -39,9 +45,17 @@ object ReportCalc {
 
     fun periodRange(period: ReportPeriod, offset: Int, now: Long): Triple<Long, Long, String> {
         val today = startOfDay(now)
+        val off = offset.coerceIn(0, maxOffset(period))
         return when (period) {
+            ReportPeriod.DAY -> {
+                val start = addDays(today, -off)
+                val end = addDays(start, 1)
+                val jd = Jalali.fromMillis(start)
+                val text = "${faNumS(jd.jd)} ${Jalali.monthName(jd.jm)}"
+                Triple(start, end, text)
+            }
             ReportPeriod.WEEK -> {
-                val end = addDays(today, 1 - offset * 7)
+                val end = addDays(today, 1 - off * 7)
                 val start = addDays(end, -7)
                 val s = Jalali.fromMillis(start)
                 val e = Jalali.fromMillis(end - DAY_MS)
@@ -55,7 +69,7 @@ object ReportCalc {
             ReportPeriod.MONTH -> {
                 val jd = Jalali.fromMillis(today)
                 var y = jd.jy
-                var m = jd.jm - offset
+                var m = jd.jm - off
                 while (m <= 0) { m += 12; y -= 1 }
                 val start = Jalali.toMillis(y, m, 1)
                 val nextY: Int
@@ -67,7 +81,7 @@ object ReportCalc {
             }
             ReportPeriod.YEAR -> {
                 val jd = Jalali.fromMillis(today)
-                val y = jd.jy - offset
+                val y = jd.jy - off
                 val start = Jalali.toMillis(y, 1, 1)
                 val end = Jalali.toMillis(y + 1, 1, 1)
                 val text = faNumS(y)
@@ -78,12 +92,16 @@ object ReportCalc {
 
     private fun rowSlices(period: ReportPeriod, start: Long, end: Long): List<Triple<String, Long, Long>> {
         return when (period) {
+            ReportPeriod.DAY -> {
+                val out = ArrayList<Triple<String, Long, Long>>(1)
+                out.add(Triple("امروز", start, end))
+                out
+            }
             ReportPeriod.WEEK -> {
                 val out = ArrayList<Triple<String, Long, Long>>(7)
                 var d = start
                 while (d < end) {
-                    val label = Jalali.weekdayFa(d)
-                    out.add(Triple(label, d, d + DAY_MS))
+                    out.add(Triple(Jalali.weekdayFa(d), d, d + DAY_MS))
                     d += DAY_MS
                 }
                 out
@@ -137,7 +155,6 @@ object ReportCalc {
             .mapValues { (_, list) -> list.sumOf { it.amount } }
 
         val sortedCurrent = currentByCat.entries.sortedByDescending { it.value }
-
         val cats = ArrayList<ReportCategory>()
         val curTotals = ArrayList<Long>()
         val prevTotals = ArrayList<Long>()
@@ -145,12 +162,7 @@ object ReportCalc {
         if (sortedCurrent.size <= 4) {
             var idx = 0
             for ((name, total) in sortedCurrent) {
-                cats.add(ReportCategory(
-                    name = name,
-                    color = ReportTokens.catColors[idx.coerceAtMost(3)],
-                    total = total,
-                    isOther = false
-                ))
+                cats.add(ReportCategory(name, ReportTokens.catColors[idx.coerceAtMost(3)], total, false))
                 curTotals.add(total)
                 prevTotals.add(prevByCat[name] ?: 0L)
                 idx++
@@ -159,12 +171,7 @@ object ReportCalc {
             val top3 = sortedCurrent.take(3)
             var idx = 0
             for ((name, total) in top3) {
-                cats.add(ReportCategory(
-                    name = name,
-                    color = ReportTokens.catColors[idx],
-                    total = total,
-                    isOther = false
-                ))
+                cats.add(ReportCategory(name, ReportTokens.catColors[idx], total, false))
                 curTotals.add(total)
                 prevTotals.add(prevByCat[name] ?: 0L)
                 idx++
@@ -172,16 +179,10 @@ object ReportCalc {
             val top3Names = top3.map { it.key }.toSet()
             val otherCur = sortedCurrent.drop(3).sumOf { it.value }
             val otherPrev = prevByCat.filterKeys { it !in top3Names }.values.sum()
-            cats.add(ReportCategory(
-                name = "سایر",
-                color = ReportTokens.catColors[3],
-                total = otherCur,
-                isOther = true
-            ))
+            cats.add(ReportCategory("سایر", ReportTokens.catColors[3], otherCur, true))
             curTotals.add(otherCur)
             prevTotals.add(otherPrev)
         }
-
         return Triple(cats, curTotals.toLongArray(), prevTotals.toLongArray())
     }
 
@@ -202,17 +203,17 @@ object ReportCalc {
         allTxs: List<Tx>,
         now: Long
     ): ReportData {
+        val safeOffset = offset.coerceIn(0, maxOffset(period))
         val filtered = allTxs.filter {
             it.status == "saved" && it.type == "out" && it.groupId == null &&
                     (accountId == null || it.accountId == accountId)
         }
-
-        val curRange = periodRange(period, offset, now)
+        val curRange = periodRange(period, safeOffset, now)
         val curStart = curRange.first
         val curEnd = curRange.second
         val rangeText = curRange.third
 
-        val prevRange = periodRange(period, offset + 1, now)
+        val prevRange = periodRange(period, safeOffset + 1, now)
         val prevStart = prevRange.first
         val prevEnd = prevRange.second
 
@@ -229,11 +230,7 @@ object ReportCalc {
 
         val rows = ArrayList<ReportRow>(curSlices.size)
         for (i in curSlices.indices) {
-            val slice = curSlices[i]
-            val label = slice.first
-            val rs = slice.second
-            val re = slice.third
-
+            val (label, rs, re) = curSlices[i]
             val rowAmounts = LongArray(cats.size)
             val rowPrev = LongArray(cats.size)
             val txByCat = List(cats.size) { ArrayList<Tx>() }
@@ -243,49 +240,43 @@ object ReportCalc {
                 rowAmounts[ci] += tx.amount
                 txByCat[ci].add(tx)
             }
-
             if (i < prevSlices.size) {
-                val pSlice = prevSlices[i]
-                val prs = pSlice.second
-                val pre = pSlice.third
+                val (_, prs, pre) = prevSlices[i]
                 prevTxs.filter { it.ts in prs until pre }.forEach { tx ->
                     val ci = mapToCategoryIndex(tx, cats)
                     rowPrev[ci] += tx.amount
                 }
             }
+            for (c in txByCat.indices) txByCat[c].sortByDescending { it.amount }
 
-            for (c in txByCat.indices) {
-                txByCat[c].sortByDescending { it.amount }
-            }
-
-            rows.add(ReportRow(
-                label = label,
-                startTs = rs,
-                endTs = re,
-                amounts = rowAmounts,
-                prevAmounts = rowPrev,
-                transactions = txByCat
-            ))
+            rows.add(ReportRow(label, rs, re, rowAmounts, rowPrev, txByCat))
         }
 
         val total = curTotals.sum()
         val prevTotal = prevTotals.sum()
 
         val heroLabel = when (period) {
-            ReportPeriod.WEEK -> if (offset == 0) "خرج ۷ روز اخیر" else "خرج هفته"
-            ReportPeriod.MONTH -> if (offset == 0) "خرج این ماه" else "خرج ماه"
-            ReportPeriod.YEAR -> if (offset == 0) "خرج امسال" else "خرج سال"
+            ReportPeriod.DAY -> if (safeOffset == 0) "خرج امروز" else "خرج آن روز"
+            ReportPeriod.WEEK -> if (safeOffset == 0) "خرج ۷ روز اخیر" else "خرج هفته"
+            ReportPeriod.MONTH -> if (safeOffset == 0) "خرج این ماه" else "خرج ماه"
+            ReportPeriod.YEAR -> if (safeOffset == 0) "خرج امسال" else "خرج سال"
         }
         val periodWord = when (period) {
-            ReportPeriod.WEEK -> if (offset == 0) "این هفته" else "آن هفته"
-            ReportPeriod.MONTH -> if (offset == 0) "این ماه" else "آن ماه"
-            ReportPeriod.YEAR -> if (offset == 0) "امسال" else "آن سال"
+            ReportPeriod.DAY -> if (safeOffset == 0) "امروز" else "آن روز"
+            ReportPeriod.WEEK -> if (safeOffset == 0) "این هفته" else "آن هفته"
+            ReportPeriod.MONTH -> if (safeOffset == 0) "این ماه" else "آن ماه"
+            ReportPeriod.YEAR -> if (safeOffset == 0) "امسال" else "آن سال"
         }
-        val unitWord = if (period == ReportPeriod.YEAR) "ماهانه" else "روزانه"
+        val unitWord = when (period) {
+            ReportPeriod.DAY -> "روزانه"
+            ReportPeriod.WEEK -> "روزانه"
+            ReportPeriod.MONTH -> "روزانه"
+            ReportPeriod.YEAR -> "ماهانه"
+        }
 
         return ReportData(
             period = period,
-            offset = offset,
+            offset = safeOffset,
             accountId = accountId,
             rangeText = rangeText,
             heroLabel = heroLabel,
@@ -297,7 +288,9 @@ object ReportCalc {
             categoryTotals = curTotals,
             prevCategoryTotals = prevTotals,
             rows = rows,
-            prevHasData = prevTotal > 0
+            prevHasData = prevTotal > 0,
+            canGoPrev = safeOffset < maxOffset(period),
+            canGoNext = safeOffset > 0
         )
     }
 
