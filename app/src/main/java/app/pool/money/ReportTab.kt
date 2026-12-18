@@ -20,7 +20,6 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import java.util.Locale
 
-// ===== State =====
 internal object ReportState {
     var period: ReportPeriod = ReportPeriod.MONTH
     var offset: Int = 0
@@ -73,7 +72,6 @@ private class FilterIconView(c: Context) : View(c) {
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
     }
-
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val w = width.toFloat(); val h = height.toFloat()
@@ -88,13 +86,11 @@ private class FilterIconView(c: Context) : View(c) {
 }
 
 private fun MainActivity.fontSpaceMono(): Typeface {
-    return try { Typeface.createFromAsset(assets, "space_mono_regular.ttf") }
-    catch (_: Throwable) { Typeface.MONOSPACE }
+    return try { Typeface.createFromAsset(assets, "space_mono_regular.ttf") } catch (_: Throwable) { Typeface.MONOSPACE }
 }
 
 private fun MainActivity.fontGroteskLight(): Typeface {
-    return try { Typeface.createFromAsset(assets, "space_grotesk_light.ttf") }
-    catch (_: Throwable) { Typeface.DEFAULT }
+    return try { Typeface.createFromAsset(assets, "space_grotesk_light.ttf") } catch (_: Throwable) { Typeface.DEFAULT }
 }
 
 private class RowViewHolder(
@@ -108,7 +104,6 @@ private class RowViewHolder(
     val expandHost: FrameLayout
 )
 
-// ===== Screen =====
 internal class ReportScreen(private val act: MainActivity) {
 
     private val motionOff = isMotionOff(act)
@@ -119,23 +114,19 @@ internal class ReportScreen(private val act: MainActivity) {
     private var filterDot: View? = null
     private var mainHolder: FrameLayout? = null
 
-    // ترتیب: روز، هفته، ماه، سال
     private val periodOrder = arrayOf(ReportPeriod.DAY, ReportPeriod.WEEK, ReportPeriod.MONTH, ReportPeriod.YEAR)
     private val periodWords = arrayOf("روز", "هفته", "ماه", "سال")
 
-    // عناصر جمله چرخان
-    private var phrasePre: TextView? = null       // «خرج این» یا «خرج»
+    private var phrasePre: TextView? = null
     private var periodWordTv: TextView? = null
     private var wordUnderline: View? = null
     private var redSquare: View? = null
     private var periodDots: Array<View> = emptyArray()
 
-    // متن بازه (زیر نقطه‌ها) + فلش‌های جلو/عقب
     private var rangeTv: TextView? = null
     private var prevArrow: TextView? = null
     private var nextArrow: TextView? = null
 
-    // Hero + content
     private var currentHeroNum: TextView? = null
     private var currentHeroLabel: TextView? = null
     private var currentHeroSub: TextView? = null
@@ -190,7 +181,8 @@ internal class ReportScreen(private val act: MainActivity) {
         header.addView(filterBtn, LinearLayout.LayoutParams(dp(act, 40), dp(act, 40)))
         c.addView(header, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
-        // ===== Phrase: «خرج این [کلمه]» + مربع قرمز + خط زیر =====
+        // ===== Phrase: «خرج این [کلمه]» + مربع قرمز + خط =====
+        // ترتیب راست به چپ: [خرج این] [کلمه با خط] [مربع قرمز]
         val phraseWrap = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -198,7 +190,17 @@ internal class ReportScreen(private val act: MainActivity) {
             setPadding(0, dp(act, 24), 0, 0)
         }
 
-        // کلمه چرخان با خط زیرش (wrap در FrameLayout)
+        // «خرج این» یا «خرج» سمت راست
+        phrasePre = TextView(act).apply {
+            setTextColor(ReportTokens.text)
+            textSize = 24f
+            typeface = act.fontText(400)
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        phraseWrap.addView(phrasePre, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+
+        // کلمه چرخان + خط زیر
         val wordBox = FrameLayout(act)
         periodWordTv = TextView(act).apply {
             text = periodWords[periodIndex(ReportState.period)]
@@ -210,32 +212,19 @@ internal class ReportScreen(private val act: MainActivity) {
         }
         wordBox.addView(periodWordTv, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.RIGHT or Gravity.TOP))
 
-        // خط زیر کلمه (طولش با انیمیشن تنظیم می‌شه)
         wordUnderline = View(act).apply { background = roundBg(ReportTokens.dim, 0, 0) }
         wordBox.addView(wordUnderline, FrameLayout.LayoutParams(dp(act, 36), dp(act, 1), Gravity.RIGHT or Gravity.BOTTOM))
-
         wordBox.setOnClickListener { cyclePeriod() }
-        phraseWrap.addView(wordBox, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-
-        // مربع قرمز سمت چپ خط (با انیمیشن جابه‌جا می‌شه)
-        val redSquareWrap = FrameLayout(act)
-        redSquare = View(act).apply {
-            background = roundBg(ReportTokens.red, 0, 0)
-        }
-        redSquareWrap.addView(redSquare, FrameLayout.LayoutParams(dp(act, 7), dp(act, 7), Gravity.CENTER_VERTICAL or Gravity.RIGHT))
-        phraseWrap.addView(redSquareWrap, LinearLayout.LayoutParams(dp(act, 14), dp(act, 30)).apply {
+        phraseWrap.addView(wordBox, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
             leftMargin = dp(act, 6)
         })
 
-        // «خرج این» یا «خرج» (به‌صورت پویا)
-        phrasePre = TextView(act).apply {
-            setTextColor(ReportTokens.text)
-            textSize = 24f
-            typeface = act.fontText(400)
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
+        // مربع قرمز سمت چپ خط (با انیمیشن)
+        redSquare = View(act).apply { background = roundBg(ReportTokens.red, 0, 0) }
+        phraseWrap.addView(redSquare, LinearLayout.LayoutParams(dp(act, 7), dp(act, 7)).apply {
+            leftMargin = dp(act, 6)
             gravity = Gravity.CENTER_VERTICAL
-        }
-        phraseWrap.addView(phrasePre)
+        })
 
         c.addView(phraseWrap, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
@@ -256,7 +245,7 @@ internal class ReportScreen(private val act: MainActivity) {
         periodDots = dots.toTypedArray()
         c.addView(dotsRow)
 
-        // ===== ردیف بازه (زیر نقطه‌ها) با فلش‌های جلو/عقب =====
+        // ===== ردیف بازه: [فلش عقب] [متن بازه] [فلش جلو]، راست‌چین =====
         val rangeRow = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -265,10 +254,10 @@ internal class ReportScreen(private val act: MainActivity) {
         }
         prevArrow = TextView(act).apply {
             text = "›"
-            textSize = 18f
+            textSize = 24f
             typeface = act.fontSpaceMono()
             gravity = Gravity.CENTER
-            setPadding(dp(act, 12), dp(act, 6), dp(act, 12), dp(act, 6))
+            setPadding(dp(act, 16), dp(act, 8), dp(act, 16), dp(act, 8))
             setOnClickListener {
                 if (ReportState.offset > 0) { ReportState.offset -= 1; reload() }
             }
@@ -282,25 +271,25 @@ internal class ReportScreen(private val act: MainActivity) {
         }
         nextArrow = TextView(act).apply {
             text = "‹"
-            textSize = 18f
+            textSize = 24f
             typeface = act.fontSpaceMono()
             gravity = Gravity.CENTER
-            setPadding(dp(act, 12), dp(act, 6), dp(act, 12), dp(act, 6))
+            setPadding(dp(act, 16), dp(act, 8), dp(act, 16), dp(act, 8))
             setOnClickListener {
                 if (data.canGoPrev) { ReportState.offset += 1; reload() }
             }
         }
-        rangeRow.addView(nextArrow)
-        rangeRow.addView(rangeTv, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        // راست‌چین: فلش راست (prev) اول، بعد متن، بعد فلش چپ (next)
         rangeRow.addView(prevArrow)
+        rangeRow.addView(rangeTv, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        rangeRow.addView(nextArrow)
         c.addView(rangeRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
-        // ===== Host for the rest =====
+        // ===== Host =====
         mainHolder = FrameLayout(act)
         c.addView(mainHolder, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
         filterBtn.setOnClickListener { openAccountSheet() }
-
         renderContent(false)
     }
 
@@ -326,21 +315,17 @@ internal class ReportScreen(private val act: MainActivity) {
         else filterDot?.animate()?.scaleX(dotTarget)?.scaleY(dotTarget)
             ?.setDuration(ReportTokens.filterDotIn.toLong())?.start()
 
-        // متن «خرج این» یا «خرج»
         phrasePre?.text = if (ReportState.offset == 0) "خرج این" else "خرج"
 
-        // کلمه چرخان + اندازه‌گیری خط زیر
         val word = periodWords[periodIndex(ReportState.period)]
         periodWordTv?.text = word
-        periodWordTv?.post { updateUnderline(width = true) }
+        periodWordTv?.post { updateUnderline() }
 
-        // نقطه‌ها
         for (i in 0..3) {
             val active = i == periodIndex(ReportState.period)
             periodDots.getOrNull(i)?.setBackgroundColor(if (active) ReportTokens.red else ReportTokens.dim)
         }
 
-        // متن بازه + فلش‌ها
         rangeTv?.text = data.rangeText
         val prevEnabled = ReportState.offset > 0
         val nextEnabled = data.canGoPrev
@@ -355,7 +340,6 @@ internal class ReportScreen(private val act: MainActivity) {
             layoutDirection = View.LAYOUT_DIRECTION_RTL
         }
 
-        // Hero label (با فاصله‌ی بیشتر از نقطه‌ها)
         val heroLbl = TextView(act).apply {
             setTextColor(ReportTokens.muted)
             textSize = ReportTokens.heroLabelSize
@@ -393,7 +377,6 @@ internal class ReportScreen(private val act: MainActivity) {
         currentHeroLabel = heroLbl
         currentHeroSub = heroSub
 
-        // Strip
         val strip = ShareStripView(act)
         strip.onCategoryChanged = { idx ->
             ReportState.selectedCategory = idx
@@ -497,22 +480,16 @@ internal class ReportScreen(private val act: MainActivity) {
         animateHeroCount(heroNum, heroValue())
     }
 
-    // انیمیشن خط زیر کلمه + جابه‌جایی مربع قرمز به لبه‌ی چپ خط
-    private fun updateUnderline(width: Boolean) {
+    private fun updateUnderline() {
         val tv = periodWordTv ?: return
         val ul = wordUnderline ?: return
-        val box = tv.parent as? FrameLayout ?: return
-
         val textW = tv.paint.measureText(tv.text.toString()).toInt().coerceAtLeast(dp(act, 18))
         val targetW = textW + dp(act, 4)
 
         val lp = ul.layoutParams as FrameLayout.LayoutParams
         val startW = lp.width
         if (motionOff) {
-            lp.width = targetW
-            ul.layoutParams = lp
-            // مربع قرمز: در RTL، سمت راست چسبیده به کلمه است. مربع در یک FrameLayout جداست.
-            redSquare?.translationX = 0f
+            lp.width = targetW; ul.layoutParams = lp
         } else {
             ValueAnimator.ofInt(startW, targetW).apply {
                 duration = 360
@@ -525,12 +502,6 @@ internal class ReportScreen(private val act: MainActivity) {
                 }
                 start()
             }
-            // مربع قرمز کنار لبه‌ی چپ خط است؛ چون هر دو در layout افقی RTL هستن
-            // مربع خودش leftMargin=6 داره و به اندازه‌ی کلمه نمی‌چسبه؛ حرکت نرم:
-            val boxW = textW.toFloat()
-            val targetShift = 0f // کنار خط می‌مونه، فقط خط تغییر عرض می‌ده
-            redSquare?.animate()?.translationX(targetShift)?.setDuration(360)
-                ?.setInterpolator(ReportTokens.curve)?.start()
         }
     }
 
@@ -539,14 +510,11 @@ internal class ReportScreen(private val act: MainActivity) {
             "${data.categories.getOrNull(ReportState.selectedCategory)?.name.orEmpty()} · ${data.rows.getOrNull(ReportState.selectedRow)?.label.orEmpty()}"
         ReportState.selectedCategory >= 0 -> data.categories.getOrNull(ReportState.selectedCategory)?.name.orEmpty()
         ReportState.selectedRow >= 0 -> data.rows.getOrNull(ReportState.selectedRow)?.label.orEmpty()
-        else -> {
-            // «خرج امروز / خرج ۷ روز اخیر / خرج این ماه / خرج امسال»
-            when (data.period) {
-                ReportPeriod.DAY -> if (ReportState.offset == 0) "خرج امروز" else "خرج آن روز"
-                ReportPeriod.WEEK -> if (ReportState.offset == 0) "خرج ۷ روز اخیر" else "خرج هفته"
-                ReportPeriod.MONTH -> if (ReportState.offset == 0) "خرج این ماه" else "خرج ماه"
-                ReportPeriod.YEAR -> if (ReportState.offset == 0) "خرج امسال" else "خرج سال"
-            }
+        else -> when (data.period) {
+            ReportPeriod.DAY -> if (ReportState.offset == 0) "خرج امروز" else "خرج آن روز"
+            ReportPeriod.WEEK -> if (ReportState.offset == 0) "خرج ۷ روز اخیر" else "خرج هفته"
+            ReportPeriod.MONTH -> if (ReportState.offset == 0) "خرج این ماه" else "خرج ماه"
+            ReportPeriod.YEAR -> if (ReportState.offset == 0) "خرج امسال" else "خرج سال"
         }
     }
 
