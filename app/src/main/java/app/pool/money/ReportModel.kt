@@ -1,6 +1,6 @@
 package app.pool.money
 
-enum class ReportPeriod { WEEK, MONTH, YEAR }
+enum class ReportPeriod { DAY, WEEK, MONTH, YEAR }
 
 data class ReportCategory(
     val name: String,
@@ -35,7 +35,9 @@ data class ReportData(
     val categoryTotals: LongArray,
     val prevCategoryTotals: LongArray,
     val rows: List<ReportRow>,
-    val prevHasData: Boolean
+    val prevHasData: Boolean,
+    val canGoPrev: Boolean,
+    val canGoNext: Boolean
 ) {
     val hasData: Boolean get() = total > 0
 
@@ -48,8 +50,8 @@ data class ReportData(
     val deltaSign: Int
         get() = when {
             prevTotal <= 0 -> 0
-            total < prevTotal -> 1   // کمتر
-            total > prevTotal -> -1  // بیشتر
+            total < prevTotal -> 1
+            total > prevTotal -> -1
             else -> 0
         }
 }
