@@ -138,6 +138,8 @@ internal class ReportScreen(private val act: MainActivity) {
 
     fun build(c: LinearLayout) {
         ReportState.accountId = getSavedAccountId(act)
+        // اطمینان از offset معتبر
+        ReportState.offset = ReportState.offset.coerceIn(0, ReportCalc.maxOffset(ReportState.period))
 
         // ===== Header =====
         val header = LinearLayout(act).apply {
@@ -182,7 +184,6 @@ internal class ReportScreen(private val act: MainActivity) {
         c.addView(header, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
         // ===== Phrase: «خرج این [کلمه]» + مربع قرمز + خط =====
-        // ترتیب راست به چپ: [خرج این] [کلمه با خط] [مربع قرمز]
         val phraseWrap = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -190,7 +191,6 @@ internal class ReportScreen(private val act: MainActivity) {
             setPadding(0, dp(act, 24), 0, 0)
         }
 
-        // «خرج این» یا «خرج» سمت راست
         phrasePre = TextView(act).apply {
             setTextColor(ReportTokens.text)
             textSize = 24f
@@ -200,13 +200,12 @@ internal class ReportScreen(private val act: MainActivity) {
         }
         phraseWrap.addView(phrasePre, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
-        // کلمه چرخان + خط زیر
         val wordBox = FrameLayout(act)
         periodWordTv = TextView(act).apply {
             text = periodWords[periodIndex(ReportState.period)]
             setTextColor(ReportTokens.text)
             textSize = 24f
-            typeface = act.fontText(600)
+            typeface = act.fontText(700) // بولد
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             setPadding(0, 0, 0, dp(act, 3))
         }
@@ -219,7 +218,6 @@ internal class ReportScreen(private val act: MainActivity) {
             leftMargin = dp(act, 6)
         })
 
-        // مربع قرمز سمت چپ خط (با انیمیشن)
         redSquare = View(act).apply { background = roundBg(ReportTokens.red, 0, 0) }
         phraseWrap.addView(redSquare, LinearLayout.LayoutParams(dp(act, 7), dp(act, 7)).apply {
             leftMargin = dp(act, 6)
@@ -245,30 +243,15 @@ internal class ReportScreen(private val act: MainActivity) {
         periodDots = dots.toTypedArray()
         c.addView(dotsRow)
 
-        // ===== ردیف بازه: [فلش عقب] [متن بازه] [فلش جلو]، راست‌چین =====
+        // ===== ردیف بازه: [فلش جلو (سمت راست)] [متن] [فلش عقب (سمت چپ)] =====
         val rangeRow = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             setPadding(0, dp(act, 8), 0, 0)
         }
-        prevArrow = TextView(act).apply {
-            text = "›"
-            textSize = 24f
-            typeface = act.fontSpaceMono()
-            gravity = Gravity.CENTER
-            setPadding(dp(act, 16), dp(act, 8), dp(act, 16), dp(act, 8))
-            setOnClickListener {
-                if (ReportState.offset > 0) { ReportState.offset -= 1; reload() }
-            }
-        }
-        rangeTv = TextView(act).apply {
-            setTextColor(ReportTokens.muted)
-            textSize = 13f
-            typeface = act.fontSpaceMono()
-            layoutDirection = View.LAYOUT_DIRECTION_LTR
-            gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
-        }
+
+        // فلش جلو (سمت راست)
         nextArrow = TextView(act).apply {
             text = "‹"
             textSize = 24f
@@ -279,10 +262,30 @@ internal class ReportScreen(private val act: MainActivity) {
                 if (data.canGoPrev) { ReportState.offset += 1; reload() }
             }
         }
-        // راست‌چین: فلش راست (prev) اول، بعد متن، بعد فلش چپ (next)
-        rangeRow.addView(prevArrow)
-        rangeRow.addView(rangeTv, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        // فلش عقب (سمت چپ)
+        prevArrow = TextView(act).apply {
+            text = "›"
+            textSize = 24f
+            typeface = act.fontSpaceMono()
+            gravity = Gravity.CENTER
+            setPadding(dp(act, 16), dp(act, 8), dp(act, 16), dp(act, 8))
+            setOnClickListener {
+                if (ReportState.offset > 0) { ReportState.offset -= 1; reload() }
+            }
+        }
+
+        rangeTv = TextView(act).apply {
+            setTextColor(ReportTokens.muted)
+            textSize = 13f
+            typeface = act.fontSpaceMono()
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
+        }
+
+        // ترتیب RTL: از راست به چپ → فلش جلو (‹)، متن، فلش عقب (›)
         rangeRow.addView(nextArrow)
+        rangeRow.addView(rangeTv, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        rangeRow.addView(prevArrow)
         c.addView(rangeRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
         // ===== Host =====
@@ -302,10 +305,19 @@ internal class ReportScreen(private val act: MainActivity) {
         reload()
     }
 
-    private fun reload() = renderContent(true)
+    private fun reload() {
+        // اجبار به معتبر نگه‌داشتن offset قبل از هر بار لود
+        ReportState.offset = ReportState.offset.coerceIn(0, ReportCalc.maxOffset(ReportState.period))
+        renderContent(true)
+    }
 
     private fun renderContent(animate: Boolean) {
+        // امن‌سازی
+        ReportState.offset = ReportState.offset.coerceIn(0, ReportCalc.maxOffset(ReportState.period))
         data = ReportRepo.loadReport(act, ReportState.period, ReportState.offset, ReportState.accountId)
+        if (ReportState.offset != data.offset) {
+            ReportState.offset = data.offset
+        }
 
         accNameTv?.text = if (ReportState.accountId != null)
             accounts.firstOrNull { it.id == ReportState.accountId }?.name.orEmpty() else ""
