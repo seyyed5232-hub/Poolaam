@@ -138,7 +138,6 @@ internal class ReportScreen(private val act: MainActivity) {
 
     fun build(c: LinearLayout) {
         ReportState.accountId = getSavedAccountId(act)
-        // اطمینان از offset معتبر
         ReportState.offset = ReportState.offset.coerceIn(0, ReportCalc.maxOffset(ReportState.period))
 
         // ===== Header =====
@@ -205,7 +204,7 @@ internal class ReportScreen(private val act: MainActivity) {
             text = periodWords[periodIndex(ReportState.period)]
             setTextColor(ReportTokens.text)
             textSize = 24f
-            typeface = act.fontText(700) // بولد
+            typeface = act.fontText(700)
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             setPadding(0, 0, 0, dp(act, 3))
         }
@@ -243,7 +242,7 @@ internal class ReportScreen(private val act: MainActivity) {
         periodDots = dots.toTypedArray()
         c.addView(dotsRow)
 
-        // ===== ردیف بازه: [فلش جلو (سمت راست)] [متن] [فلش عقب (سمت چپ)] =====
+        // ===== ردیف بازه: [فلش جلو (‹) راست] [متن] [فلش عقب (›) چپ] =====
         val rangeRow = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -251,7 +250,6 @@ internal class ReportScreen(private val act: MainActivity) {
             setPadding(0, dp(act, 8), 0, 0)
         }
 
-        // فلش جلو (سمت راست)
         nextArrow = TextView(act).apply {
             text = "‹"
             textSize = 24f
@@ -262,7 +260,6 @@ internal class ReportScreen(private val act: MainActivity) {
                 if (data.canGoPrev) { ReportState.offset += 1; reload() }
             }
         }
-        // فلش عقب (سمت چپ)
         prevArrow = TextView(act).apply {
             text = "›"
             textSize = 24f
@@ -273,7 +270,6 @@ internal class ReportScreen(private val act: MainActivity) {
                 if (ReportState.offset > 0) { ReportState.offset -= 1; reload() }
             }
         }
-
         rangeTv = TextView(act).apply {
             setTextColor(ReportTokens.muted)
             textSize = 13f
@@ -282,7 +278,6 @@ internal class ReportScreen(private val act: MainActivity) {
             gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
         }
 
-        // ترتیب RTL: از راست به چپ → فلش جلو (‹)، متن، فلش عقب (›)
         rangeRow.addView(nextArrow)
         rangeRow.addView(rangeTv, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         rangeRow.addView(prevArrow)
@@ -306,18 +301,27 @@ internal class ReportScreen(private val act: MainActivity) {
     }
 
     private fun reload() {
-        // اجبار به معتبر نگه‌داشتن offset قبل از هر بار لود
         ReportState.offset = ReportState.offset.coerceIn(0, ReportCalc.maxOffset(ReportState.period))
         renderContent(true)
     }
 
+    // ✅ امن‌سازی انتخاب دسته و ردیف بعد از تغییر دوره/حساب
+    private fun sanitizeSelection() {
+        if (ReportState.selectedCategory >= data.categories.size) {
+            ReportState.selectedCategory = -1
+        }
+        if (ReportState.selectedRow >= data.rows.size) {
+            ReportState.selectedRow = -1
+        }
+    }
+
     private fun renderContent(animate: Boolean) {
-        // امن‌سازی
         ReportState.offset = ReportState.offset.coerceIn(0, ReportCalc.maxOffset(ReportState.period))
         data = ReportRepo.loadReport(act, ReportState.period, ReportState.offset, ReportState.accountId)
         if (ReportState.offset != data.offset) {
             ReportState.offset = data.offset
         }
+        sanitizeSelection()
 
         accNameTv?.text = if (ReportState.accountId != null)
             accounts.firstOrNull { it.id == ReportState.accountId }?.name.orEmpty() else ""
@@ -576,6 +580,7 @@ internal class ReportScreen(private val act: MainActivity) {
 
     private fun buildLegend(parent: LinearLayout) {
         parent.removeAllViews()
+        val sum = data.categoryTotals.sum().coerceAtLeast(1L)
         for ((i, c) in data.categories.withIndex()) {
             val selected = ReportState.selectedCategory == i
             val chip = LinearLayout(act).apply {
@@ -597,7 +602,6 @@ internal class ReportScreen(private val act: MainActivity) {
                 layoutDirection = View.LAYOUT_DIRECTION_RTL
             }
             chip.addView(name)
-            val sum = data.categoryTotals.sum().coerceAtLeast(1L)
             val pct = Math.round(c.total.toDouble() / sum * 100).toInt()
             val pctTv = TextView(act).apply {
                 text = "${faDigit(pct.toLong())}٪"
@@ -635,6 +639,7 @@ internal class ReportScreen(private val act: MainActivity) {
     }
 
     private fun rebuildRowsAndHero() {
+        sanitizeSelection()
         currentHeroLabel?.text = heroLabelText()
         currentHeroSub?.text = heroSubText()
         currentHeroNum?.let { animateHeroCount(it, heroValue()) }
@@ -842,7 +847,8 @@ internal class ReportScreen(private val act: MainActivity) {
             layoutDirection = View.LAYOUT_DIRECTION_RTL
         }
         val catFilter = ReportState.selectedCategory
-        val catsToShow = if (catFilter >= 0) listOf(catFilter) else d.categories.indices.toList()
+        val catsToShow = if (catFilter >= 0 && catFilter < d.categories.size) listOf(catFilter)
+        else d.categories.indices.toList()
         val allTx = ArrayList<Pair<Int, Tx>>()
         for (ci in catsToShow) for (tx in row.transactions.getOrNull(ci).orEmpty()) allTx.add(ci to tx)
         allTx.sortByDescending { it.second.amount }
