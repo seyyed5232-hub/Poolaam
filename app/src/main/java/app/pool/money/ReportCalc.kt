@@ -92,11 +92,7 @@ object ReportCalc {
 
     private fun rowSlices(period: ReportPeriod, start: Long, end: Long): List<Triple<String, Long, Long>> {
         return when (period) {
-            ReportPeriod.DAY -> {
-                val out = ArrayList<Triple<String, Long, Long>>(1)
-                out.add(Triple("امروز", start, end))
-                out
-            }
+            ReportPeriod.DAY -> listOf(Triple("امروز", start, end))
             ReportPeriod.WEEK -> {
                 val out = ArrayList<Triple<String, Long, Long>>(7)
                 var d = start
@@ -268,9 +264,7 @@ object ReportCalc {
             ReportPeriod.YEAR -> if (safeOffset == 0) "امسال" else "آن سال"
         }
         val unitWord = when (period) {
-            ReportPeriod.DAY -> "روزانه"
-            ReportPeriod.WEEK -> "روزانه"
-            ReportPeriod.MONTH -> "روزانه"
+            ReportPeriod.DAY, ReportPeriod.WEEK, ReportPeriod.MONTH -> "روزانه"
             ReportPeriod.YEAR -> "ماهانه"
         }
 
