@@ -138,12 +138,27 @@ class ReportCalcTest {
             tx(3, shamsi(1405, 9, 11), 300_000, "الف · الف · ")
         )
         val r = ReportCalc.buildReport(ReportPeriod.MONTH, 0, null, txs, now)
-        val noFilter = ReportCalc.sortRowsByAmount(r.rows, null)
-        assertEquals(3, noFilter.size)
-        assertTrue(noFilter[0].total >= noFilter[1].total)
+
+        // مبلغ کل هر ردیف
+        val row1 = r.rows[0] // ۱-۵
+        val row2 = r.rows[1] // ۶-۱۰
+        val row3 = r.rows[2] // ۱۱-۱۵
+        assertEquals(50_000L, row1.total)
+        assertEquals(200_000L, row2.total)
+        assertEquals(300_000L, row3.total)
+
+        // ترتیب بر اساس مبلغ کل: ردیف ۳ اول، بعد ۲، بعد ۱
+        val byTotal = ReportCalc.sortRowsByAmount(r.rows, null)
+        assertEquals(300_000L, byTotal[0].total)
+        assertEquals(200_000L, byTotal[1].total)
+        assertEquals(50_000L, byTotal[2].total)
+
+        // ترتیب بر اساس دسته «الف»: ردیف ۳ اول (۳۰۰ هزار)، بعد ۱ (۵۰ هزار)، ردیف ۲ صفر
         val catIdx = r.categories.indexOfFirst { it.name == "الف" }
-        assertTrue(catIdx >= 0)
-        val filtered = ReportCalc.sortRowsByAmount(r.rows, catIdx)
-        assertEquals(300_000L, filtered[0].amounts[catIdx])
+        assertTrue("دسته «الف» باید وجود داشته باشد", catIdx >= 0)
+        val byCat = ReportCalc.sortRowsByAmount(r.rows, catIdx)
+        assertEquals(300_000L, byCat[0].amounts[catIdx])
+        assertEquals(50_000L, byCat[1].amounts[catIdx])
+        assertEquals(0L, byCat[2].amounts[catIdx])
     }
 }
