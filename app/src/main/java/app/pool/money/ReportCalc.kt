@@ -179,6 +179,14 @@ object ReportCalc {
             curTotals.add(otherCur)
             prevTotals.add(otherPrev)
         }
+
+        // ✅ در صورت خالی بودن، یه دسته‌ی «بدون دسته» اضافه کن تا UI کرش نکنه
+        if (cats.isEmpty()) {
+            cats.add(ReportCategory("بدون دسته", ReportTokens.catColors[0], 0L, false))
+            curTotals.add(0L)
+            prevTotals.add(0L)
+        }
+
         return Triple(cats, curTotals.toLongArray(), prevTotals.toLongArray())
     }
 
@@ -209,7 +217,6 @@ object ReportCalc {
         val curEnd = curRange.second
         val rangeText = curRange.third
 
-        // برای دوره‌ی قبل، فقط اگر از محدوده‌ی مجاز خارج نشدیم
         val prevStart: Long
         val prevEnd: Long
         val prevSlices: List<Triple<String, Long, Long>>
