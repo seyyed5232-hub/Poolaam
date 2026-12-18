@@ -209,20 +209,34 @@ object ReportCalc {
         val curEnd = curRange.second
         val rangeText = curRange.third
 
-        val prevRange = periodRange(period, safeOffset + 1, now)
-        val prevStart = prevRange.first
-        val prevEnd = prevRange.second
+        // برای دوره‌ی قبل، فقط اگر از محدوده‌ی مجاز خارج نشدیم
+        val prevStart: Long
+        val prevEnd: Long
+        val prevSlices: List<Triple<String, Long, Long>>
+        val prevTxs: List<Tx>
+        val prevTotals: LongArray
+
+        if (safeOffset < maxOffset(period)) {
+            val prevRange = periodRange(period, safeOffset + 1, now)
+            prevStart = prevRange.first
+            prevEnd = prevRange.second
+            prevSlices = rowSlices(period, prevStart, prevEnd)
+            prevTxs = filtered.filter { it.ts in prevStart until prevEnd }
+        } else {
+            prevStart = 0L
+            prevEnd = 0L
+            prevSlices = emptyList()
+            prevTxs = emptyList()
+        }
 
         val curTxs = filtered.filter { it.ts in curStart until curEnd }
-        val prevTxs = filtered.filter { it.ts in prevStart until prevEnd }
 
         val categoriesResult = buildCategories(curTxs, prevTxs)
         val cats = categoriesResult.first
         val curTotals = categoriesResult.second
-        val prevTotals = categoriesResult.third
+        val prevCatsTotals = categoriesResult.third
 
         val curSlices = rowSlices(period, curStart, curEnd)
-        val prevSlices = rowSlices(period, prevStart, prevEnd)
 
         val rows = ArrayList<ReportRow>(curSlices.size)
         for (i in curSlices.indices) {
@@ -237,7 +251,9 @@ object ReportCalc {
                 txByCat[ci].add(tx)
             }
             if (i < prevSlices.size) {
-                val (_, prs, pre) = prevSlices[i]
+                val pSlice = prevSlices[i]
+                val prs = pSlice.second
+                val pre = pSlice.third
                 prevTxs.filter { it.ts in prs until pre }.forEach { tx ->
                     val ci = mapToCategoryIndex(tx, cats)
                     rowPrev[ci] += tx.amount
@@ -249,7 +265,7 @@ object ReportCalc {
         }
 
         val total = curTotals.sum()
-        val prevTotal = prevTotals.sum()
+        val prevTotal = prevCatsTotals.sum()
 
         val heroLabel = when (period) {
             ReportPeriod.DAY -> if (safeOffset == 0) "خرج امروز" else "خرج آن روز"
@@ -280,7 +296,7 @@ object ReportCalc {
             prevTotal = prevTotal,
             categories = cats,
             categoryTotals = curTotals,
-            prevCategoryTotals = prevTotals,
+            prevCategoryTotals = prevCatsTotals,
             rows = rows,
             prevHasData = prevTotal > 0,
             canGoPrev = safeOffset < maxOffset(period),
