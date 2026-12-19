@@ -13,7 +13,6 @@ import android.provider.Settings
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
-import android.view.MotionEvent
 import android.view.View
 import android.view.Window
 import android.view.WindowManager
@@ -92,11 +91,6 @@ private fun MainActivity.fontSpaceMono(): Typeface {
     return try { Typeface.createFromAsset(assets, "space_mono_regular.ttf") } catch (_: Throwable) { Typeface.MONOSPACE }
 }
 
-private fun MainActivity.fontGroteskLight(): Typeface {
-    return try { Typeface.createFromAsset(assets, "space_grotesk_light.ttf") } catch (_: Throwable) { Typeface.DEFAULT }
-}
-
-// عنوان چرخان: TextView با انیمیشن slide عمودی
 private class RollingWordView(c: Context) : FrameLayout(c) {
     private val ease = PathInterpolator(0.3f, 0.8f, 0.3f, 1f)
     private val words = arrayOf("روز", "هفته", "ماه", "سال")
@@ -223,7 +217,6 @@ internal class ReportScreen(private val act: MainActivity) {
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             gravity = Gravity.RIGHT
         }
-        // طبق پرامپت: وزن 700
         titleWrap.addView(TextView(act).apply {
             text = "گزارش"
             setTextColor(ReportTokens.text)
@@ -256,8 +249,6 @@ internal class ReportScreen(private val act: MainActivity) {
         c.addView(header, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
         // ===== ردیف عنوان: مربع قرمز + کلمه چرخان + ▲▼ + متن بازه =====
-        // ترتیب RTL: [■] [کلمه] [▲▼] [متن بازه]
-        // padding فقط از سمت راست 18dp؛ سمت چپ صفر
         val titleRow = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -269,16 +260,13 @@ internal class ReportScreen(private val act: MainActivity) {
             )
         }
 
-        // مربع قرمز 8×8
         val redSq = View(act).apply { background = roundBg(ReportTokens.red, 0, 0) }
         titleRow.addView(redSq, LinearLayout.LayoutParams(dp(act, 8), dp(act, 8)).apply {
             marginEnd = dp(act, 8)
         })
 
-        // کلمه چرخان
         val rw = RollingWordView(act)
         rollingWord = rw
-        // خط زیر کلمه 1dp رنگ #262626
         val wordWrap = FrameLayout(act).apply {
             clipChildren = true
             clipToPadding = true
@@ -298,11 +286,8 @@ internal class ReportScreen(private val act: MainActivity) {
             LinearLayout.LayoutParams.WRAP_CONTENT,
             dp(act, 60)
         ))
-        // تپ یا کشیدن روی کلمه
         rw.setOnClickListener { cyclePeriod() }
-        // (کشیدن عمودی روی کلمه: ساده‌سازی فعلاً تپ‌محور، بعداً اضافه می‌شود)
 
-        // فلش‌های ▲▼
         val arrowsCol = LinearLayout(act).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
@@ -333,7 +318,6 @@ internal class ReportScreen(private val act: MainActivity) {
             LinearLayout.LayoutParams.WRAP_CONTENT
         ))
 
-        // متن بازه‌ی تاریخ
         rangeTv = TextView(act).apply {
             setTextColor(Color.parseColor("#E8E8E8"))
             textSize = 21f
@@ -352,11 +336,11 @@ internal class ReportScreen(private val act: MainActivity) {
         // ===== ریل خط‌کش =====
         val rail = RulerRailView(act).apply {
             periodIndex = periodIndex(ReportState.period)
-            offset = ReportState.offset
+            setOffsetFromOutside(ReportState.offset, animate = false)
             onOffsetChanged = { newOff ->
                 if (newOff != ReportState.offset) {
                     ReportState.offset = newOff.coerceIn(0, ReportCalc.maxOffset(ReportState.period))
-                    reloadFromRail()
+                    renderContent(false)
                 }
             }
         }
@@ -386,21 +370,17 @@ internal class ReportScreen(private val act: MainActivity) {
         ReportState.period = periodOrder[next]
         ReportState.offset = 0
         rollingWord?.setIndex(next, !motionOff)
-        rulerRail?.periodIndex = next
-        rulerRail?.offset = 0
-        // لرزش سبک
+        rulerRail?.let {
+            it.periodIndex = next
+            it.setOffsetFromOutside(0, animate = false)
+        }
         rulerRail?.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-        reload()
+        renderContent(true)
     }
 
     private fun reload() {
         ReportState.offset = ReportState.offset.coerceIn(0, ReportCalc.maxOffset(ReportState.period))
         renderContent(true)
-    }
-
-    private fun reloadFromRail() {
-        // بدون انیمیشن ورود محتوا (چون ریل خودش انیمیشن دارد)
-        renderContent(false)
     }
 
     private fun sanitizeSelection() {
@@ -422,12 +402,12 @@ internal class ReportScreen(private val act: MainActivity) {
         else filterDot?.animate()?.scaleX(dotTarget)?.scaleY(dotTarget)
             ?.setDuration(ReportTokens.filterDotIn.toLong())?.start()
 
-        // به‌روزرسانی کلمه چرخان و ریل
-        rollingWord?.setIndex(periodIndex(ReportState.period), !motionOff)
-        rulerRail?.periodIndex = periodIndex(ReportState.period)
-        rulerRail?.offset = ReportState.offset
+        rollingWord?.setIndex(periodIndex(ReportState.period), false)
+        rulerRail?.let {
+            it.periodIndex = periodIndex(ReportState.period)
+            it.setOffsetFromOutside(ReportState.offset, animate = false)
+        }
 
-        // متن بازه
         rangeTv?.text = data.rangeText
 
         // ===== Content =====
@@ -448,7 +428,6 @@ internal class ReportScreen(private val act: MainActivity) {
             gravity = Gravity.RIGHT
         })
 
-        // مبلغ: طبق پرامپت، Space Mono Regular
         val heroNum = TextView(act).apply {
             setTextColor(ReportTokens.text)
             textSize = ReportTokens.heroBigSize
@@ -987,17 +966,14 @@ internal class ReportScreen(private val act: MainActivity) {
         val root = LinearLayout(act).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            // طبق پرامپت: گوشه 26dp
             background = roundBgTop(ReportTokens.sheetBg, 26)
             setPadding(dp(act, 20), dp(act, 12), dp(act, 20), dp(act, 30))
         }
-        // دستگیره 32×3dp #444444
         root.addView(FrameLayout(act).apply {
             addView(View(act).apply { background = roundBg(Color.parseColor("#444444"), 0, 2) },
                 FrameLayout.LayoutParams(dp(act, 32), dp(act, 3), Gravity.CENTER))
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(act, 14)))
 
-        // عنوان «حساب» 14sp #777777
         root.addView(TextView(act).apply {
             text = "حساب"
             setTextColor(ReportTokens.muted)
@@ -1013,7 +989,6 @@ internal class ReportScreen(private val act: MainActivity) {
 
         for ((idx, opt) in options.withIndex()) {
             val selected = ReportState.accountId == opt.first
-            // هر ردیف: ارتفاع 60dp، متن 20sp
             val row = LinearLayout(act).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -1031,7 +1006,6 @@ internal class ReportScreen(private val act: MainActivity) {
                 layoutDirection = View.LAYOUT_DIRECTION_RTL
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
-            // مربع 8×8 سمت چپ ردیف (در RTL: end = چپ)
             val cb = View(act)
             cb.background = roundBg(
                 if (selected) ReportTokens.red else Color.TRANSPARENT,
@@ -1048,7 +1022,6 @@ internal class ReportScreen(private val act: MainActivity) {
                     ReportState.selectedRow = -1
                     saveAccountId(act, opt.first)
                     row.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                    // 220ms بعد شیت بسته شود
                     row.postDelayed({
                         dlg.dismiss()
                         reload()
@@ -1059,7 +1032,6 @@ internal class ReportScreen(private val act: MainActivity) {
             }
             root.addView(row)
             if (idx < options.size - 1) {
-                // خط 1dp #1E1E1E (ردیف آخر بدون خط)
                 root.addView(View(act).apply { setBackgroundColor(Color.parseColor("#1E1E1E")) },
                     LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(act, 1)))
             }
@@ -1070,7 +1042,6 @@ internal class ReportScreen(private val act: MainActivity) {
             setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
             setGravity(Gravity.BOTTOM)
             addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            // طبق پرامپت: 0.72
             attributes = attributes.apply { dimAmount = 0.72f }
         }
         dlg.setCanceledOnTouchOutside(true)
