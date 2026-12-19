@@ -18,18 +18,16 @@ import android.view.animation.PathInterpolator
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/**
- * ریل خط‌کش: تنها راه تغییر offset در گزارش.
- * - LTR رسم می‌شود (گذشته راست، آینده چپ).
- * - کشیدن به چپ = offset بیشتر (بازه‌ی قدیمی‌تر). کشیدن به راست = offset کمتر.
- * - snap 300ms با NothingEase.
- * - تیک مرکزی قرمز ثابت.
- * - لبه‌ها با Gradient محو می‌شوند.
- */
 class RulerRailView(c: Context) : View(c) {
 
     var periodIndex: Int = 1
-        set(v) { field = v; offset = 0; snapTo(0f, animate = false); invalidate() }
+        set(v) {
+            field = v
+            offset = 0
+            translateX = 0f
+            anim?.cancel()
+            invalidate()
+        }
     var offset: Int = 0
         private set
 
@@ -66,6 +64,15 @@ class RulerRailView(c: Context) : View(c) {
     private var dragging = false
     private var downPos = 0f
 
+    // اجازه‌ی ست کردن offset از بیرون (از ReportTab) بدون دسترسی مستقیم به setter
+    fun setOffsetFromOutside(newOffset: Int, animate: Boolean = false) {
+        val maxOff = maxOffsets[periodIndex.coerceIn(0, 3)]
+        val clamped = newOffset.coerceIn(0, maxOff)
+        offset = clamped
+        val target = clamped * stepPx()
+        snapTo(target, animate)
+    }
+
     private fun dpf(v: Float): Float =
         android.util.TypedValue.applyDimension(
             android.util.TypedValue.COMPLEX_UNIT_DIP, v, resources.displayMetrics
@@ -82,7 +89,6 @@ class RulerRailView(c: Context) : View(c) {
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         translateX = offset * stepPx()
-        // shader برای محو لبه‌ها
         val fadeW = w * 0.14f
         fadePaint.shader = LinearGradient(
             0f, 0f, w.toFloat(), 0f,
@@ -125,11 +131,9 @@ class RulerRailView(c: Context) : View(c) {
         val stepPx = stepPx()
         val minor = stepPx / 4f
 
-        // محاسبه‌ی بازه‌ی تیک‌های دیدار
         val first = ((translateX - cx) / minor).toInt() - 2
         val last = ((translateX + cx) / minor).toInt() + 2
 
-        // لایه‌ی موقت برای محو لبه‌ها
         val layerId = canvas.saveLayer(0f, 0f, w, h, scrimLayer)
 
         for (k in first..last) {
@@ -137,15 +141,12 @@ class RulerRailView(c: Context) : View(c) {
             val major = k % 4 == 0
             val tickH = if (major) dpf(15f) else dpf(8f)
             val paint = if (major) tickMajorPaint else tickMinorPaint
-            // تیک‌های سمت چپ مرکز (آینده) alpha 0.4
             paint.alpha = if (x < cx) 102 else 255
             canvas.drawLine(x, baseY, x, baseY - tickH, paint)
         }
 
-        // تیک مرکزی قرمز
         canvas.drawLine(cx, baseY, cx, baseY - dpf(28f), centerTickPaint)
 
-        // اعمال محو لبه‌ها
         canvas.drawRect(0f, 0f, w, h, fadePaint)
         canvas.restoreToCount(layerId)
     }
@@ -191,8 +192,7 @@ class RulerRailView(c: Context) : View(c) {
                 velocityTracker = null
                 if (dragging) {
                     dragging = false
-                    val stepPx = stepPx()
-                    snapTo(offset * stepPx, true)
+                    snapTo(offset * stepPx(), true)
                 }
                 return true
             }
