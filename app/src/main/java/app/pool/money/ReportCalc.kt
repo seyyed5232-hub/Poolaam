@@ -6,11 +6,12 @@ object ReportCalc {
 
     private const val DAY_MS = 86_400_000L
 
+    // طبق پرامپت Claude
     fun maxOffset(period: ReportPeriod): Int = when (period) {
-        ReportPeriod.DAY -> 365
-        ReportPeriod.WEEK -> 52
-        ReportPeriod.MONTH -> 120
-        ReportPeriod.YEAR -> 100
+        ReportPeriod.DAY -> 60
+        ReportPeriod.WEEK -> 12
+        ReportPeriod.MONTH -> 8
+        ReportPeriod.YEAR -> 2
     }
 
     private fun cal(): Calendar = Calendar.getInstance()
@@ -180,7 +181,6 @@ object ReportCalc {
             prevTotals.add(otherPrev)
         }
 
-        // ✅ در صورت خالی بودن، یه دسته‌ی «بدون دسته» اضافه کن تا UI کرش نکنه
         if (cats.isEmpty()) {
             cats.add(ReportCategory("بدون دسته", ReportTokens.catColors[0], 0L, false))
             curTotals.add(0L)
@@ -275,10 +275,10 @@ object ReportCalc {
         val prevTotal = prevCatsTotals.sum()
 
         val heroLabel = when (period) {
-            ReportPeriod.DAY -> if (safeOffset == 0) "خرج امروز" else "خرج آن روز"
-            ReportPeriod.WEEK -> if (safeOffset == 0) "خرج ۷ روز اخیر" else "خرج هفته"
-            ReportPeriod.MONTH -> if (safeOffset == 0) "خرج این ماه" else "خرج ماه"
-            ReportPeriod.YEAR -> if (safeOffset == 0) "خرج امسال" else "خرج سال"
+            ReportPeriod.DAY -> "خرج امروز"
+            ReportPeriod.WEEK -> "خرج ۷ روز اخیر"
+            ReportPeriod.MONTH -> "خرج ۳۰ روز اخیر"
+            ReportPeriod.YEAR -> "خرج ۱۲ ماه اخیر"
         }
         val periodWord = when (period) {
             ReportPeriod.DAY -> if (safeOffset == 0) "امروز" else "آن روز"
