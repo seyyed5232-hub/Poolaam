@@ -117,7 +117,11 @@ internal class ReportScreen(private val act: MainActivity) {
     private val periodOrder = arrayOf(ReportPeriod.DAY, ReportPeriod.WEEK, ReportPeriod.MONTH, ReportPeriod.YEAR)
     private val periodWords = arrayOf("روز", "هفته", "ماه", "سال")
 
-    private var phraseView: ReportPhraseView? = null
+    private var phrasePre: TextView? = null
+    private var phraseIn: TextView? = null
+    private var periodWordTv: TextView? = null
+    private var wordUnderline: View? = null
+    private var redSquare: View? = null
     private var periodDots: Array<View> = emptyArray()
 
     private var rangeTv: TextView? = null
@@ -179,19 +183,64 @@ internal class ReportScreen(private val act: MainActivity) {
         header.addView(filterBtn, LinearLayout.LayoutParams(dp(act, 40), dp(act, 40)))
         c.addView(header, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
-        // ===== Phrase view =====
-        val phraseWrap = FrameLayout(act).apply {
+        // ===== Phrase: «خرج این [کلمه]» + مربع قرمز + خط =====
+        // ترتیب RTL: [خرج] [این] [کلمه با خط] [مربع قرمز]
+        val phraseWrap = LinearLayout(act).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
             setPadding(0, dp(act, 24), 0, 0)
         }
-        val pv = ReportPhraseView(act).apply {
-            preText = "خرج"
-            inText = "این"
-            showIn = ReportState.offset == 0
-            setWord(periodWords[periodIndex(ReportState.period)], false)
-            onClickWord = { cyclePeriod() }
+
+        phrasePre = TextView(act).apply {
+            text = "خرج"
+            setTextColor(ReportTokens.text)
+            textSize = 24f
+            typeface = act.fontText(400)
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            includeFontPadding = false
         }
-        phraseView = pv
-        phraseWrap.addView(pv, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
+        phraseWrap.addView(phrasePre, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+
+        phraseIn = TextView(act).apply {
+            text = "این"
+            setTextColor(ReportTokens.text)
+            textSize = 24f
+            typeface = act.fontText(400)
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            includeFontPadding = false
+        }
+        phraseWrap.addView(phraseIn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            marginStart = dp(act, 2)
+        })
+
+        // wordBox: کلمه + خط زیر کلمه
+        val wordBox = FrameLayout(act)
+        periodWordTv = TextView(act).apply {
+            text = periodWords[periodIndex(ReportState.period)]
+            setTextColor(ReportTokens.text)
+            textSize = 24f
+            setTypeface(act.fontText(400), Typeface.BOLD)
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            includeFontPadding = false
+            setPadding(0, 0, 0, dp(act, 3))
+        }
+        wordBox.addView(periodWordTv, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.RIGHT or Gravity.TOP))
+
+        wordUnderline = View(act).apply { background = roundBg(ReportTokens.dim, 0, 0) }
+        wordBox.addView(wordUnderline, FrameLayout.LayoutParams(dp(act, 36), dp(act, 1), Gravity.RIGHT or Gravity.BOTTOM))
+        wordBox.setOnClickListener { cyclePeriod() }
+
+        phraseWrap.addView(wordBox, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            marginStart = dp(act, 10)
+        })
+
+        redSquare = View(act).apply { background = roundBg(ReportTokens.red, 0, 0) }
+        phraseWrap.addView(redSquare, LinearLayout.LayoutParams(dp(act, 7), dp(act, 7)).apply {
+            marginStart = dp(act, 6)
+            gravity = Gravity.CENTER_VERTICAL
+        })
+
         c.addView(phraseWrap, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
         // ===== نقطه‌ها =====
@@ -212,7 +261,7 @@ internal class ReportScreen(private val act: MainActivity) {
         periodDots = dots.toTypedArray()
         c.addView(dotsRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
-        // ===== ردیف بازه =====
+        // ===== ردیف بازه: راست‌چین =====
         val rangeRow = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
@@ -296,12 +345,12 @@ internal class ReportScreen(private val act: MainActivity) {
         else filterDot?.animate()?.scaleX(dotTarget)?.scaleY(dotTarget)
             ?.setDuration(ReportTokens.filterDotIn.toLong())?.start()
 
-        phraseView?.let { pv ->
-            pv.preText = "خرج"
-            pv.inText = "این"
-            pv.showIn = ReportState.offset == 0
-            pv.setWord(periodWords[periodIndex(ReportState.period)], !motionOff)
-        }
+        phrasePre?.text = "خرج"
+        phraseIn?.visibility = if (ReportState.offset == 0) View.VISIBLE else View.GONE
+
+        val word = periodWords[periodIndex(ReportState.period)]
+        periodWordTv?.text = word
+        periodWordTv?.post { updateUnderline() }
 
         for (i in 0..3) {
             val active = i == periodIndex(ReportState.period)
@@ -464,6 +513,31 @@ internal class ReportScreen(private val act: MainActivity) {
 
         rebuildRowsOnly()
         animateHeroCount(heroNum, heroValue())
+    }
+
+    private fun updateUnderline() {
+        val tv = periodWordTv ?: return
+        val ul = wordUnderline ?: return
+        val textW = tv.paint.measureText(tv.text.toString()).toInt().coerceAtLeast(dp(act, 18))
+        val targetW = textW + dp(act, 4)
+
+        val lp = ul.layoutParams as FrameLayout.LayoutParams
+        val startW = lp.width
+        if (motionOff) {
+            lp.width = targetW; ul.layoutParams = lp
+        } else {
+            ValueAnimator.ofInt(startW, targetW).apply {
+                duration = 360
+                interpolator = ReportTokens.curve
+                addUpdateListener {
+                    val w = it.animatedValue as Int
+                    val lp2 = ul.layoutParams as FrameLayout.LayoutParams
+                    lp2.width = w
+                    ul.layoutParams = lp2
+                }
+                start()
+            }
+        }
     }
 
     private fun heroLabelText(): String = when {
