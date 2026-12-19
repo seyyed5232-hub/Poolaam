@@ -64,7 +64,6 @@ private fun roundBgTop(color: Int, radiusDp: Int): GradientDrawable {
     return g
 }
 
-// ✅ برای هم‌ترازی خط پایه (baseline) بین کلمه‌ی چرخان و «خرج/این»
 private class BaselineFrameLayout(c: Context) : FrameLayout(c) {
     override fun getBaseline(): Int {
         val child = getChildAt(0) ?: return -1
@@ -193,12 +192,10 @@ internal class ReportScreen(private val act: MainActivity) {
         c.addView(header, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
         // ===== Phrase: «خرج این [کلمه]» + مربع قرمز + خط =====
-        // ترتیب RTL: [خرج] [این] [کلمه با خط] [مربع قرمز]
         val phraseWrap = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            baselineAligned = true
             setPadding(0, dp(act, 24), 0, 0)
         }
 
@@ -209,7 +206,6 @@ internal class ReportScreen(private val act: MainActivity) {
             typeface = act.fontText(400)
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             includeFontPadding = false
-            setPadding(0, 0, 0, 0)
         }
         phraseWrap.addView(phrasePre, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
@@ -220,19 +216,17 @@ internal class ReportScreen(private val act: MainActivity) {
             typeface = act.fontText(400)
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             includeFontPadding = false
-            setPadding(0, 0, 0, 0)
         }
         phraseWrap.addView(phraseIn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
             marginStart = dp(act, 2)
         })
 
-        // wordBox: کلمه + خط زیر کلمه، با BaselineFrameLayout برای هم‌ترازی دقیق خط پایه
         val wordBox = BaselineFrameLayout(act)
         periodWordTv = TextView(act).apply {
             text = periodWords[periodIndex(ReportState.period)]
             setTextColor(ReportTokens.text)
             textSize = 24f
-            setTypeface(act.fontText(400), Typeface.BOLD) // بولد واقعی
+            setTypeface(act.fontText(400), Typeface.BOLD)
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             includeFontPadding = false
             setPadding(0, 0, 0, dp(act, 3))
@@ -244,7 +238,7 @@ internal class ReportScreen(private val act: MainActivity) {
         wordBox.setOnClickListener { cyclePeriod() }
 
         phraseWrap.addView(wordBox, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-            marginStart = dp(act, 10) // فاصله‌ی «خرج این» تا کلمه
+            marginStart = dp(act, 10)
         })
 
         redSquare = View(act).apply { background = roundBg(ReportTokens.red, 0, 0) }
@@ -286,7 +280,7 @@ internal class ReportScreen(private val act: MainActivity) {
             textSize = 24f
             typeface = act.fontSpaceMono()
             gravity = Gravity.CENTER
-            setPadding(dp(act, 8), dp(act, 8), 0, dp(act, 8)) // padding راست ۰ => هم‌تراز با لبه‌ی راست متن بالا
+            setPadding(dp(act, 8), dp(act, 8), 0, dp(act, 8))
             setOnClickListener {
                 if (data.canGoPrev) { ReportState.offset += 1; reload() }
             }
@@ -357,7 +351,6 @@ internal class ReportScreen(private val act: MainActivity) {
         else filterDot?.animate()?.scaleX(dotTarget)?.scaleY(dotTarget)
             ?.setDuration(ReportTokens.filterDotIn.toLong())?.start()
 
-        // «خرج» همیشه نمایش داده می‌شه؛ «این» فقط در دوره‌ی جاری
         phrasePre?.text = "خرج"
         phraseIn?.visibility = if (ReportState.offset == 0) View.VISIBLE else View.GONE
 
