@@ -183,9 +183,11 @@ internal class ReportScreen(private val act: MainActivity) {
         c.addView(header, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
         // ===== Phrase: «خرج این [کلمه]» + مربع قرمز + خط =====
+        // ترتیب RTL: [خرج این] [کلمه با خط] [مربع قرمز]
+        // برای هم‌ترازی دقیق خط پایه، همه در LinearLayout افقی با gravity=BASELINE
         val phraseWrap = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+            gravity = Gravity.BOTTOM
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             setPadding(0, dp(act, 24), 0, 0)
         }
@@ -195,17 +197,19 @@ internal class ReportScreen(private val act: MainActivity) {
             textSize = 24f
             typeface = act.fontText(400)
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            gravity = Gravity.CENTER_VERTICAL
+            includeFontPadding = false
+            setPadding(0, 0, 0, dp(act, 4)) // پایه‌ی هم‌تراز با wordBox
         }
-        phraseWrap.addView(phrasePre, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
+        // wordBox: کلمه + خط زیر کلمه
         val wordBox = FrameLayout(act)
         periodWordTv = TextView(act).apply {
             text = periodWords[periodIndex(ReportState.period)]
             setTextColor(ReportTokens.text)
             textSize = 24f
-            typeface = act.fontText(700)
+            typeface = act.fontText(700) // بولد
             layoutDirection = View.LAYOUT_DIRECTION_RTL
+            includeFontPadding = false
             setPadding(0, 0, 0, dp(act, 3))
         }
         wordBox.addView(periodWordTv, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.RIGHT or Gravity.TOP))
@@ -213,6 +217,9 @@ internal class ReportScreen(private val act: MainActivity) {
         wordUnderline = View(act).apply { background = roundBg(ReportTokens.dim, 0, 0) }
         wordBox.addView(wordUnderline, FrameLayout.LayoutParams(dp(act, 36), dp(act, 1), Gravity.RIGHT or Gravity.BOTTOM))
         wordBox.setOnClickListener { cyclePeriod() }
+
+        // فاصله‌ی wordBox از phrasePre دقیقاً هم‌اندازه‌ی فاصله‌ی بین «خرج» و «این» (dp 6)
+        phraseWrap.addView(phrasePre, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         phraseWrap.addView(wordBox, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
             leftMargin = dp(act, 6)
         })
@@ -305,22 +312,15 @@ internal class ReportScreen(private val act: MainActivity) {
         renderContent(true)
     }
 
-    // ✅ امن‌سازی انتخاب دسته و ردیف بعد از تغییر دوره/حساب
     private fun sanitizeSelection() {
-        if (ReportState.selectedCategory >= data.categories.size) {
-            ReportState.selectedCategory = -1
-        }
-        if (ReportState.selectedRow >= data.rows.size) {
-            ReportState.selectedRow = -1
-        }
+        if (ReportState.selectedCategory >= data.categories.size) ReportState.selectedCategory = -1
+        if (ReportState.selectedRow >= data.rows.size) ReportState.selectedRow = -1
     }
 
     private fun renderContent(animate: Boolean) {
         ReportState.offset = ReportState.offset.coerceIn(0, ReportCalc.maxOffset(ReportState.period))
         data = ReportRepo.loadReport(act, ReportState.period, ReportState.offset, ReportState.accountId)
-        if (ReportState.offset != data.offset) {
-            ReportState.offset = data.offset
-        }
+        if (ReportState.offset != data.offset) ReportState.offset = data.offset
         sanitizeSelection()
 
         accNameTv?.text = if (ReportState.accountId != null)
