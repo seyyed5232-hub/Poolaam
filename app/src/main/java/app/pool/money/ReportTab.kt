@@ -186,8 +186,8 @@ internal class ReportScreen(private val act: MainActivity) {
         val pv = ReportPhraseView(act).apply {
             preText = "خرج"
             inText = "این"
-            wordText = periodWords[periodIndex(ReportState.period)]
             showIn = ReportState.offset == 0
+            setWord(periodWords[periodIndex(ReportState.period)], false)
             onClickWord = { cyclePeriod() }
         }
         phraseView = pv
@@ -212,7 +212,7 @@ internal class ReportScreen(private val act: MainActivity) {
         periodDots = dots.toTypedArray()
         c.addView(dotsRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
-        // ===== ردیف بازه: راست‌چین =====
+        // ===== ردیف بازه =====
         val rangeRow = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
