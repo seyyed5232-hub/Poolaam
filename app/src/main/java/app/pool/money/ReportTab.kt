@@ -64,6 +64,15 @@ private fun roundBgTop(color: Int, radiusDp: Int): GradientDrawable {
     return g
 }
 
+// ✅ برای هم‌ترازی خط پایه (baseline) بین کلمه‌ی چرخان و «خرج/این»
+private class BaselineFrameLayout(c: Context) : FrameLayout(c) {
+    override fun getBaseline(): Int {
+        val child = getChildAt(0) ?: return -1
+        val b = child.baseline
+        return if (b == -1) -1 else child.top + b
+    }
+}
+
 private class FilterIconView(c: Context) : View(c) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.parseColor("#CFCFCF")
@@ -118,6 +127,7 @@ internal class ReportScreen(private val act: MainActivity) {
     private val periodWords = arrayOf("روز", "هفته", "ماه", "سال")
 
     private var phrasePre: TextView? = null
+    private var phraseIn: TextView? = null
     private var periodWordTv: TextView? = null
     private var wordUnderline: View? = null
     private var redSquare: View? = null
@@ -183,31 +193,46 @@ internal class ReportScreen(private val act: MainActivity) {
         c.addView(header, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
         // ===== Phrase: «خرج این [کلمه]» + مربع قرمز + خط =====
-        // ترتیب RTL: [خرج این] [کلمه با خط] [مربع قرمز]
-        // برای هم‌ترازی دقیق خط پایه، همه در LinearLayout افقی با gravity=BASELINE
+        // ترتیب RTL: [خرج] [این] [کلمه با خط] [مربع قرمز]
         val phraseWrap = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.BOTTOM
+            gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
+            baselineAligned = true
             setPadding(0, dp(act, 24), 0, 0)
         }
 
         phrasePre = TextView(act).apply {
+            text = "خرج"
             setTextColor(ReportTokens.text)
             textSize = 24f
             typeface = act.fontText(400)
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             includeFontPadding = false
-            setPadding(0, 0, 0, dp(act, 4)) // پایه‌ی هم‌تراز با wordBox
+            setPadding(0, 0, 0, 0)
         }
+        phraseWrap.addView(phrasePre, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
-        // wordBox: کلمه + خط زیر کلمه
-        val wordBox = FrameLayout(act)
+        phraseIn = TextView(act).apply {
+            text = "این"
+            setTextColor(ReportTokens.text)
+            textSize = 24f
+            typeface = act.fontText(400)
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            includeFontPadding = false
+            setPadding(0, 0, 0, 0)
+        }
+        phraseWrap.addView(phraseIn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            marginStart = dp(act, 2)
+        })
+
+        // wordBox: کلمه + خط زیر کلمه، با BaselineFrameLayout برای هم‌ترازی دقیق خط پایه
+        val wordBox = BaselineFrameLayout(act)
         periodWordTv = TextView(act).apply {
             text = periodWords[periodIndex(ReportState.period)]
             setTextColor(ReportTokens.text)
             textSize = 24f
-            typeface = act.fontText(700) // بولد
+            setTypeface(act.fontText(400), Typeface.BOLD) // بولد واقعی
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             includeFontPadding = false
             setPadding(0, 0, 0, dp(act, 3))
@@ -218,15 +243,13 @@ internal class ReportScreen(private val act: MainActivity) {
         wordBox.addView(wordUnderline, FrameLayout.LayoutParams(dp(act, 36), dp(act, 1), Gravity.RIGHT or Gravity.BOTTOM))
         wordBox.setOnClickListener { cyclePeriod() }
 
-        // فاصله‌ی wordBox از phrasePre دقیقاً هم‌اندازه‌ی فاصله‌ی بین «خرج» و «این» (dp 6)
-        phraseWrap.addView(phrasePre, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         phraseWrap.addView(wordBox, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-            leftMargin = dp(act, 6)
+            marginStart = dp(act, 10) // فاصله‌ی «خرج این» تا کلمه
         })
 
         redSquare = View(act).apply { background = roundBg(ReportTokens.red, 0, 0) }
         phraseWrap.addView(redSquare, LinearLayout.LayoutParams(dp(act, 7), dp(act, 7)).apply {
-            leftMargin = dp(act, 6)
+            marginStart = dp(act, 6)
             gravity = Gravity.CENTER_VERTICAL
         })
 
@@ -236,6 +259,7 @@ internal class ReportScreen(private val act: MainActivity) {
         val dotsRow = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
+            gravity = Gravity.RIGHT
             setPadding(0, dp(act, 4), 0, 0)
         }
         val dots = ArrayList<View>()
@@ -243,16 +267,16 @@ internal class ReportScreen(private val act: MainActivity) {
             val dot = View(act).apply { background = roundBg(ReportTokens.dim, 0, 0) }
             dots.add(dot)
             dotsRow.addView(dot, LinearLayout.LayoutParams(dp(act, 5), dp(act, 5)).apply {
-                leftMargin = dp(act, 3); rightMargin = dp(act, 3)
+                marginStart = dp(act, 3); marginEnd = dp(act, 3)
             })
         }
         periodDots = dots.toTypedArray()
-        c.addView(dotsRow)
+        c.addView(dotsRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
-        // ===== ردیف بازه: [فلش جلو (‹) راست] [متن] [فلش عقب (›) چپ] =====
+        // ===== ردیف بازه: راست‌چین، [فلش جلو (‹)] [متن] [فلش عقب (›)] =====
         val rangeRow = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+            gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             setPadding(0, dp(act, 8), 0, 0)
         }
@@ -262,7 +286,7 @@ internal class ReportScreen(private val act: MainActivity) {
             textSize = 24f
             typeface = act.fontSpaceMono()
             gravity = Gravity.CENTER
-            setPadding(dp(act, 16), dp(act, 8), dp(act, 16), dp(act, 8))
+            setPadding(dp(act, 8), dp(act, 8), 0, dp(act, 8)) // padding راست ۰ => هم‌تراز با لبه‌ی راست متن بالا
             setOnClickListener {
                 if (data.canGoPrev) { ReportState.offset += 1; reload() }
             }
@@ -272,7 +296,7 @@ internal class ReportScreen(private val act: MainActivity) {
             textSize = 24f
             typeface = act.fontSpaceMono()
             gravity = Gravity.CENTER
-            setPadding(dp(act, 16), dp(act, 8), dp(act, 16), dp(act, 8))
+            setPadding(0, dp(act, 8), dp(act, 8), dp(act, 8))
             setOnClickListener {
                 if (ReportState.offset > 0) { ReportState.offset -= 1; reload() }
             }
@@ -282,11 +306,13 @@ internal class ReportScreen(private val act: MainActivity) {
             textSize = 13f
             typeface = act.fontSpaceMono()
             layoutDirection = View.LAYOUT_DIRECTION_LTR
-            gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
+            gravity = Gravity.CENTER
         }
 
         rangeRow.addView(nextArrow)
-        rangeRow.addView(rangeTv, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        rangeRow.addView(rangeTv, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            marginStart = dp(act, 4); marginEnd = dp(act, 4)
+        })
         rangeRow.addView(prevArrow)
         c.addView(rangeRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
@@ -331,7 +357,9 @@ internal class ReportScreen(private val act: MainActivity) {
         else filterDot?.animate()?.scaleX(dotTarget)?.scaleY(dotTarget)
             ?.setDuration(ReportTokens.filterDotIn.toLong())?.start()
 
-        phrasePre?.text = if (ReportState.offset == 0) "خرج این" else "خرج"
+        // «خرج» همیشه نمایش داده می‌شه؛ «این» فقط در دوره‌ی جاری
+        phrasePre?.text = "خرج"
+        phraseIn?.visibility = if (ReportState.offset == 0) View.VISIBLE else View.GONE
 
         val word = periodWords[periodIndex(ReportState.period)]
         periodWordTv?.text = word
@@ -364,7 +392,9 @@ internal class ReportScreen(private val act: MainActivity) {
             text = heroLabelText()
             setPadding(0, dp(act, 18), 0, 0)
         }
-        content.addView(heroLbl)
+        content.addView(heroLbl, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            gravity = Gravity.RIGHT
+        })
 
         val heroNum = TextView(act).apply {
             setTextColor(ReportTokens.text)
@@ -384,10 +414,11 @@ internal class ReportScreen(private val act: MainActivity) {
             textSize = ReportTokens.heroSubSize
             typeface = act.fontSpaceMono()
             layoutDirection = View.LAYOUT_DIRECTION_RTL
+            gravity = Gravity.RIGHT
             minHeight = dp(act, 18)
             text = heroSubText()
         }
-        content.addView(heroSub)
+        content.addView(heroSub, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
         currentHeroNum = heroNum
         currentHeroLabel = heroLbl
@@ -410,11 +441,12 @@ internal class ReportScreen(private val act: MainActivity) {
             textSize = ReportTokens.stripHintSize
             typeface = act.fontText(400)
             layoutDirection = View.LAYOUT_DIRECTION_RTL
+            gravity = Gravity.RIGHT
             minHeight = dp(act, 18)
             setPadding(0, dp(act, 10), 0, 0)
             text = stripHintText()
         }
-        content.addView(stripHint)
+        content.addView(stripHint, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
         val legend = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -422,7 +454,7 @@ internal class ReportScreen(private val act: MainActivity) {
             gravity = Gravity.RIGHT
             setPadding(0, dp(act, 12), 0, 0)
         }
-        content.addView(legend)
+        content.addView(legend, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
         val chipsRow = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -444,7 +476,7 @@ internal class ReportScreen(private val act: MainActivity) {
             }
         }
         chipsRow.addView(sortBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-            leftMargin = dp(act, 6)
+            marginStart = dp(act, 6)
         })
 
         val compareBtn = TextView(act).apply {
@@ -460,16 +492,16 @@ internal class ReportScreen(private val act: MainActivity) {
             }
         }
         chipsRow.addView(compareBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-            leftMargin = dp(act, 6)
+            marginStart = dp(act, 6)
         })
-        content.addView(chipsRow)
+        content.addView(chipsRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
         val rowsCol = LinearLayout(act).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             setPadding(0, dp(act, 8), 0, dp(act, 16))
         }
-        content.addView(rowsCol)
+        content.addView(rowsCol, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
         currentStrip = strip
         currentLegend = legend
@@ -592,7 +624,7 @@ internal class ReportScreen(private val act: MainActivity) {
             }
             val swatch = View(act).apply { background = roundBg(c.color, 0, 0) }
             chip.addView(swatch, LinearLayout.LayoutParams(dp(act, 7), dp(act, 7)).apply {
-                leftMargin = dp(act, 6); rightMargin = dp(act, 6)
+                marginStart = dp(act, 6); marginEnd = dp(act, 6)
             })
             val name = TextView(act).apply {
                 text = c.name
@@ -621,7 +653,7 @@ internal class ReportScreen(private val act: MainActivity) {
                 rebuildRowsAndHero()
             }
             parent.addView(chip, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                leftMargin = dp(act, 3); rightMargin = dp(act, 3)
+                marginStart = dp(act, 3); marginEnd = dp(act, 3)
             })
         }
     }
@@ -745,7 +777,7 @@ internal class ReportScreen(private val act: MainActivity) {
         tick.alpha = if (ReportState.compareOn) 1f else 0f
 
         rowTop.addView(lineWrap, LinearLayout.LayoutParams(0, dp(act, 12), 1f).apply {
-            rightMargin = dp(act, 8); leftMargin = dp(act, 8)
+            marginStart = dp(act, 8); marginEnd = dp(act, 8)
         })
 
         val amt = TextView(act).apply {
@@ -874,7 +906,7 @@ internal class ReportScreen(private val act: MainActivity) {
                 setPadding(dp(act, 68), dp(act, 10), 0, 0)
             }
             txRow.addView(View(act).apply { background = roundBg(d.categories[ci].color, 0, 0) },
-                LinearLayout.LayoutParams(dp(act, 6), dp(act, 6)).apply { leftMargin = dp(act, 8) })
+                LinearLayout.LayoutParams(dp(act, 6), dp(act, 6)).apply { marginStart = dp(act, 8) })
             txRow.addView(TextView(act).apply {
                 text = ReportCalc.titleOf(tx)
                 setTextColor(Color.parseColor("#B4B4B4"))
@@ -884,7 +916,7 @@ internal class ReportScreen(private val act: MainActivity) {
                 ellipsize = TextUtils.TruncateAt.END
                 layoutDirection = View.LAYOUT_DIRECTION_RTL
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                leftMargin = dp(act, 8); rightMargin = dp(act, 8)
+                marginStart = dp(act, 8); marginEnd = dp(act, 8)
             })
             txRow.addView(TextView(act).apply {
                 text = fmtNum(tx.amount)
@@ -972,7 +1004,7 @@ internal class ReportScreen(private val act: MainActivity) {
             row.addView(FrameLayout(act).apply {
                 background = roundBg(if (selected) ReportTokens.red else Color.TRANSPARENT,
                     if (selected) 0 else Color.parseColor("#444444"), 1)
-            }, LinearLayout.LayoutParams(dp(act, 9), dp(act, 9)).apply { leftMargin = dp(act, 8) })
+            }, LinearLayout.LayoutParams(dp(act, 9), dp(act, 9)).apply { marginStart = dp(act, 8) })
 
             row.setOnClickListener {
                 ReportState.accountId = opt.first
