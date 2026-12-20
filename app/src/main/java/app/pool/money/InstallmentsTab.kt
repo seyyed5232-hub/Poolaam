@@ -514,9 +514,15 @@ private fun buildInstallmentCard(
                             parent = parent.parent
                         }
                         if (isFinalPayment) {
-                            text = "قسط کامل تسویه شد"
-                            isEnabled = false
-                            setTextColor(Color.parseColor("#999999"))
+                            row2.removeView(this)
+                            card.addView(TextView(act).apply {
+                                text = "این قسط کامل تسویه شد"
+                                setTextColor(Color.parseColor("#999999"))
+                                textSize = 12f
+                                typeface = act.fontText(400)
+                                layoutDirection = View.LAYOUT_DIRECTION_RTL
+                                setPadding(0, iDp(act, 8f), 0, 0)
+                            })
                             Handler(Looper.getMainLooper()).postDelayed({
                                 card.animate().alpha(0f).setDuration(180).withEndAction {
                                     act.refresh(true, scrollY)
