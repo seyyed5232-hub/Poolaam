@@ -26,6 +26,7 @@ class RulerRailView(c: Context) : View(c) {
             offset = 0
             translateX = 0f
             anim?.cancel()
+            lastMajor = -1
             invalidate()
         }
     var offset: Int = 0
@@ -64,7 +65,9 @@ class RulerRailView(c: Context) : View(c) {
     private var dragging = false
     private var downPos = 0f
 
-    // اجازه‌ی ست کردن offset از بیرون (از ReportTab) بدون دسترسی مستقیم به setter
+    // برای تشخیص عبور از تیک‌های بزرگ
+    private var lastMajor = -1
+
     fun setOffsetFromOutside(newOffset: Int, animate: Boolean = false) {
         val maxOff = maxOffsets[periodIndex.coerceIn(0, 3)]
         val clamped = newOffset.coerceIn(0, maxOff)
@@ -180,9 +183,16 @@ class RulerRailView(c: Context) : View(c) {
                     val newOff = (newPos / stepPx).roundToInt()
                     if (newOff != offset) {
                         offset = newOff
-                        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        // ✅ ویبره‌ی ریز برای هر offset
+                        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                         onOffsetChanged?.invoke(newOff)
                     }
+                    // ویبره‌ی قوی‌تر برای هر تیک بزرگ
+                    val majorIdx = (newPos / stepPx).roundToInt()
+                    if (majorIdx != lastMajor && lastMajor != -1) {
+                        performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                    }
+                    lastMajor = majorIdx
                 }
                 return true
             }
