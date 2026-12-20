@@ -160,9 +160,12 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             setPadding(0, iDp(act, 10f), 0, 0)
         }
-        val activeCount = items.count { it.paidCount < it.totalCount }
+        // تعداد واقعی اقساط پرداخت‌نشده، نه تعداد قراردادهای فعال
+        val remainingCount = items.sumOf {
+            (it.totalCount - it.paidCount).coerceAtLeast(0).toLong()
+        }
         row2.addView(TextView(act).apply {
-            text = if (activeCount == 0) "تسویه شد" else "باقی‌مانده · ${iFa(activeCount)} قسط"
+            text = if (remainingCount == 0L) "تسویه شد" else "باقی‌مانده · ${iFa(remainingCount)} قسط"
             setTextColor(Color.parseColor("#777777"))
             textSize = 12f
             typeface = act.fontText(400)
@@ -193,10 +196,12 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         for (inst in items) {
             body.addView(buildInstallmentCard(inst, providerName, act, {
                 try {
-                    ExtraDb.markPaid(act, inst.id)
+                    val changed = ExtraDb.markPaid(act, inst.id)
+                    if (!changed) act.toast("این قسط قبلاً پرداخت شده یا دیگر قابل پرداخت نیست")
                     act.refresh(true)
                 } catch (t: Throwable) {
                     android.util.Log.e("INST_CRASH", "markPaid error", t)
+                    act.toast("ثبت پرداخت ناموفق بود")
                 }
             }), LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -282,15 +287,52 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { gravity = Gravity.LEFT })
         c.addView(numsRow)
 
-        // کارت‌های بدهی/طلب
+        // کارت‌های بدهی/طلب؛ لمس هر کارت، گزینه‌های تسویه را باز می‌کند.
         for (p in people) {
             val type = if (p.amount > 0) "طلب" else "بدهی"
-            val amountAbs = Math.abs(p.amount)
+            val amountAbs = kotlin.math.abs(p.amount)
             val row = LinearLayout(act).apply {
                 orientation = LinearLayout.VERTICAL
                 layoutDirection = View.LAYOUT_DIRECTION_RTL
                 background = roundBg(ReportTokens.card, 0, 12)
                 setPadding(iDp(act, 14f), iDp(act, 14f), iDp(act, 14f), iDp(act, 14f))
+                isClickable = true
+                isFocusable = true
+                setOnClickListener {
+                    val personName = (p.name ?: "").ifBlank { "شخص" }
+                    act.showNothingList(
+                        "$personName · $type",
+                        listOf("تسویه کامل · ${iFmt(amountAbs)} تومان", "تسویه بخشی", "بستن")
+                    ) { action ->
+                        when (action) {
+                            0 -> {
+                                if (amountAbs > 0L) {
+                                    ExtraDb.settlePerson(act, p.id, amountAbs)
+                                    act.toast("تسویه کامل ثبت شد")
+                                    act.refresh(true)
+                                }
+                            }
+                            1 -> act.showNothingInput(
+                                "مبلغ تسویه · $personName",
+                                hint = "مبلغ به تومان",
+                                numeric = true,
+                                positiveLabel = "ثبت تسویه"
+                            ) { raw ->
+                                val amount = raw.replace(",", "").trim().toLongOrNull() ?: 0L
+                                if (amount <= 0L) {
+                                    act.toast("مبلغ معتبر وارد کن")
+                                } else {
+                                    val remaining = ExtraDb.settlePerson(act, p.id, amount)
+                                    if (remaining == null) act.toast("این مورد پیدا نشد")
+                                    else {
+                                        act.toast(if (remaining == 0L) "تسویه کامل شد" else "تسویه جزئی ثبت شد · مانده ${iFmt(kotlin.math.abs(remaining))}")
+                                        act.refresh(true)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
             val r1 = LinearLayout(act).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -314,7 +356,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             })
             row.addView(r1)
             row.addView(TextView(act).apply {
-                text = "تراز شخصی · $type"
+                text = "تراز شخصی · $type · برای تسویه لمس کن"
                 setTextColor(Color.parseColor("#777777"))
                 textSize = 12f
                 typeface = act.fontText(400)
@@ -330,14 +372,22 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
 
     // ===== دکمه شناور (AddLever) =====
     val lever = AddLeverView(act).apply {
-        onOpen = { _ -> act.addInstDialog() }
+        onOpen = { zone ->
+            when (zone) {
+                0 -> act.addInstDialog()
+                1 -> act.addDebtClaimDialog(false)
+                2 -> act.addDebtClaimDialog(true)
+            }
+        }
     }
     c.post {
         try {
             var host: FrameLayout? = null
             var p = c.parent
             while (p != null) {
-                if (p is FrameLayout) { host = p; break }
+                // ScrollView خودش از FrameLayout ارث می‌برد، اما فقط یک فرزند می‌پذیرد؛
+                // باید از آن عبور کنیم و لِوِر را روی contentHost قرار دهیم.
+                if (p is FrameLayout && p !is ScrollView) { host = p; break }
                 p = p.parent
             }
             if (host == null && c is FrameLayout) host = c
@@ -346,6 +396,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
                     if (host.getChildAt(i).tag == "add_lever") host.removeViewAt(i)
                 }
                 lever.tag = "add_lever"
+                lever.elevation = iDp(act, 8f).toFloat()
                 host.addView(lever, FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT,
                     FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -353,8 +404,9 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
                 ).apply {
                     leftMargin = iDp(act, 18f)
                     rightMargin = iDp(act, 18f)
-                    bottomMargin = iDp(act, 80f)
+                    bottomMargin = iDp(act, 12f)
                 })
+                lever.bringToFront()
                 lever.performInitialNudge()
             }
         } catch (_: Throwable) {}
