@@ -385,7 +385,9 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             var host: FrameLayout? = null
             var p = c.parent
             while (p != null) {
-                if (p is FrameLayout) { host = p; break }
+                // ScrollView خودش از FrameLayout ارث می‌برد، اما فقط یک فرزند می‌پذیرد؛
+                // باید از آن عبور کنیم و لِوِر را روی contentHost قرار دهیم.
+                if (p is FrameLayout && p !is ScrollView) { host = p; break }
                 p = p.parent
             }
             if (host == null && c is FrameLayout) host = c
@@ -394,6 +396,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
                     if (host.getChildAt(i).tag == "add_lever") host.removeViewAt(i)
                 }
                 lever.tag = "add_lever"
+                lever.elevation = iDp(act, 8f).toFloat()
                 host.addView(lever, FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT,
                     FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -403,6 +406,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
                     rightMargin = iDp(act, 18f)
                     bottomMargin = iDp(act, 12f)
                 })
+                lever.bringToFront()
                 lever.performInitialNudge()
             }
         } catch (_: Throwable) {}
