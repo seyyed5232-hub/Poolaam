@@ -68,19 +68,20 @@ object ExtraDb {
         return db(c).insert("installments", null, cv)
     }
 
-    fun payInst(c: Context, id: Long) {
+    fun payInst(c: Context, id: Long): Boolean {
         ensure(c)
         val d = db(c)
+        var changed = false
         d.beginTransaction()
         try {
-            // ثبت پرداخت فقط برای قرارداد فعال و دارای قسط پرداخت‌نشده؛
-            // سررسید بعدی نیز به اندازه فاصله تعریف‌شده جلو می‌رود.
+            // هر لمس فقط یک قسط را ثبت می‌کند؛ قرارداد تسویه‌شده دوباره قابل پرداخت نیست.
             d.execSQL(
                 "UPDATE installments SET paid_count = paid_count + 1, " +
                     "first_due_ts = first_due_ts + interval_days * 86400000 " +
                     "WHERE id = ? AND active = 1 AND paid_count < total_count",
                 arrayOf<Any>(id)
             )
+            d.rawQuery("SELECT changes()", null).use { if (it.moveToFirst()) changed = it.getInt(0) > 0 }
             d.execSQL(
                 "UPDATE installments SET active = 0 WHERE id = ? AND paid_count >= total_count",
                 arrayOf<Any>(id)
@@ -89,11 +90,42 @@ object ExtraDb {
         } finally {
             d.endTransaction()
         }
+        return changed
     }
 
-    // ✅ اضافه شد: علامت‌گذاری قسط به عنوان پرداخت‌شده (برای استفاده در Report/Installments)
-    fun markPaid(c: Context, id: Long) {
-        payInst(c, id)
+    fun markPaid(c: Context, id: Long): Boolean = payInst(c, id)
+
+    /**
+     * مبلغ مثبت یعنی طلب و مبلغ منفی یعنی بدهی.
+     * تسویه جزئی فقط قدرمطلق مانده را کم می‌کند و علامت را حفظ می‌کند.
+     */
+    fun settlePerson(c: Context, id: Long, payment: Long): Long? {
+        require(payment > 0L) { "مبلغ تسویه باید بیشتر از صفر باشد" }
+        ensure(c)
+        val d = db(c)
+        var remaining: Long? = null
+        d.beginTransaction()
+        try {
+            val current = d.rawQuery("SELECT amount FROM people WHERE id = ?", arrayOf(id.toString())).use {
+                if (it.moveToFirst()) it.getLong(0) else null
+            }
+            if (current != null) {
+                val absAmount = kotlin.math.abs(current)
+                val applied = payment.coerceAtMost(absAmount)
+                val next = when {
+                    current > 0L -> current - applied
+                    current < 0L -> current + applied
+                    else -> 0L
+                }
+                val values = ContentValues().apply { put("amount", next) }
+                d.update("people", values, "id = ?", arrayOf(id.toString()))
+                remaining = next
+            }
+            d.setTransactionSuccessful()
+        } finally {
+            d.endTransaction()
+        }
+        return remaining
     }
 
     fun budget(c: Context, ym: Int): Long {
