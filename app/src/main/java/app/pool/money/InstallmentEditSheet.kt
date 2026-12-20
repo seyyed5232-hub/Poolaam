@@ -53,7 +53,7 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
     body.addView(header)
 
     body.addView(esText(act,"مبلغ هر قسط · تومان",12f,muted).apply { setPadding(0,esDp(act,22),0,esDp(act,4)) })
-    val amount=EditText(this).apply { setText(inst.instAmount.toString()); setTextColor(white); setHintTextColor(muted); textSize=30f; typeface=Typeface.create("sans-serif-light",0); inputType=InputType.TYPE_CLASS_NUMBER; singleLine=true; background=null; gravity=Gravity.RIGHT or Gravity.CENTER_VERTICAL; setPadding(0,0,0,esDp(act,4)) }
+    val amount=EditText(this).apply { setText(inst.instAmount.toString()); setTextColor(white); setHintTextColor(muted); textSize=30f; typeface=Typeface.create("sans-serif-light",0); inputType=InputType.TYPE_CLASS_NUMBER; setSingleLine(true); background=null; gravity=Gravity.RIGHT or Gravity.CENTER_VERTICAL; setPadding(0,0,0,esDp(act,4)) }
     body.addView(amount,LinearLayout.LayoutParams(-1,esDp(act,50)))
     val summary=esText(act,"",12f,muted).apply { typeface=Typeface.MONOSPACE; gravity=Gravity.RIGHT; setPadding(0,esDp(act,5),0,esDp(act,9)) }
     body.addView(summary)
@@ -93,7 +93,7 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
     val fields=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; background=esBg(group,esDp(act,18)); setPadding(esDp(act,14),esDp(act,6),esDp(act,14),esDp(act,6)) }
     fun label(s:String)=esText(act,s,12f,muted)
     fun divider()=fields.addView(View(act).apply { setBackgroundColor(Color.rgb(42,42,42)) },LinearLayout.LayoutParams(-1,esDp(act,1)))
-    val titleEdit=EditText(this).apply { setText(inst.title); setTextColor(white); setHintTextColor(muted); textSize=14f; hint="مثلاً هدفون"; singleLine=true; background=null; gravity=Gravity.RIGHT or Gravity.CENTER_VERTICAL; inputType=InputType.TYPE_CLASS_TEXT }
+    val titleEdit=EditText(this).apply { setText(inst.title); setTextColor(white); setHintTextColor(muted); textSize=14f; hint="مثلاً هدفون"; setSingleLine(true); background=null; gravity=Gravity.RIGHT or Gravity.CENTER_VERTICAL; inputType=InputType.TYPE_CLASS_TEXT }
     val titleWrap=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(0,esDp(act,9),0,esDp(act,9)); addView(label("عنوان خرید")); addView(titleEdit,LinearLayout.LayoutParams(-1,esDp(act,38))) }
     fields.addView(titleWrap); divider()
 
@@ -112,7 +112,7 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
     val paidRow=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; addView(label("اقساط پرداخت‌شده"),LinearLayout.LayoutParams(0,-2,1f)); addView(stepper(paidVal,{paid=(paid-1).coerceAtLeast(0);paidVal.text=paid.toString();updateProgress()},{paid=(paid+1).coerceAtMost(total);paidVal.text=paid.toString();updateProgress()})); setPadding(0,esDp(act,10),0,esDp(act,10)) }
     fields.addView(paidRow); divider()
 
-    val due=EditText(this).apply { setText(Jalali.formatIso(inst.firstDueTs).substringBefore(" ")); setTextColor(white); setHintTextColor(muted); textSize=14f; hint="۱۴۰۵/۰۹/۲۴"; singleLine=true; background=null; inputType=InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_DATE; gravity=Gravity.RIGHT or Gravity.CENTER_VERTICAL }
+    val due=EditText(this).apply { setText(Jalali.formatIso(inst.firstDueTs).substringBefore(" ")); setTextColor(white); setHintTextColor(muted); textSize=14f; hint="۱۴۰۵/۰۹/۲۴"; setSingleLine(true); background=null; inputType=InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_DATE; gravity=Gravity.RIGHT or Gravity.CENTER_VERTICAL }
     fields.addView(LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(0,esDp(act,10),0,esDp(act,10)); addView(label("تاریخ سررسید بعدی · شمسی")); addView(due,LinearLayout.LayoutParams(-1,esDp(act,38))) })
     divider()
 
