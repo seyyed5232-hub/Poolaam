@@ -197,3 +197,4 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
     dlg.show()
     dlg.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT,(act.resources.displayMetrics.heightPixels*0.92f).toInt())
 }
+
