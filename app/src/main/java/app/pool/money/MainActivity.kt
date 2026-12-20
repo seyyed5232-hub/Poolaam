@@ -116,7 +116,7 @@ class MainActivity : Activity() {
 
     internal fun toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_SHORT).show()
 
-    internal fun refresh(animate: Boolean = false) {
+    internal fun refresh(animate: Boolean = false, preserveScrollY: Int? = null) {
         val scroll = ScrollView(this)
         scroll.setBackgroundColor(NC.BG)
         scroll.layoutDirection = View.LAYOUT_DIRECTION_RTL
@@ -148,6 +148,9 @@ class MainActivity : Activity() {
                 FrameLayout.LayoutParams.MATCH_PARENT
             )
         )
+        if (preserveScrollY != null) {
+            scroll.post { scroll.scrollTo(0, preserveScrollY.coerceAtLeast(0)) }
+        }
 
         updateNav(false)
 
@@ -172,20 +175,81 @@ class MainActivity : Activity() {
     }
 
     internal fun addInstDialog() {
-        this.showNothingMultiInput(
-            "قسط جدید",
+        val knownProviders = listOf("اسنپ پی", "دیجی‌پی", "تارا")
+        val existingProviders = ExtraDb.insts(this).map { it.provider }.filter { it.isNotBlank() }
+        val providers = (knownProviders + existingProviders).distinct()
+        val freeOption = "دسته‌بندی آزاد…"
+        val choices = providers + freeOption
+
+        showNothingList("دسته‌بندی اصلی", choices) { index ->
+            val selected = choices.getOrNull(index) ?: return@showNothingList
+            if (selected == freeOption) {
+                showNothingInput(
+                    "دسته‌بندی آزاد",
+                    hint = "نام دسته‌بندی دلخواه"
+                ) { customProvider ->
+                    if (customProvider.isBlank()) {
+                        toast("نام دسته‌بندی را وارد کن")
+                    } else {
+                        showInstDetailsDialog(customProvider)
+                    }
+                }
+            } else {
+                showInstDetailsDialog(selected)
+            }
+        }
+    }
+
+    private fun showInstDetailsDialog(provider: String) {
+        showNothingMultiInput(
+            "قسط جدید · $provider",
             listOf(
-                DialogField("عنوان (مثلا لپ‌تاپ)"),
+                DialogField("زیرمجموعه / عنوان (مثلاً لپ‌تاپ)"),
                 DialogField("مبلغ هر قسط (تومان)", numeric = true),
-                DialogField("تعداد اقساط (مثلا 6)", numeric = true)
+                DialogField("تعداد اقساط", numeric = true)
             )
         ) { vals ->
-            val title = vals.getOrElse(0) { "" }.ifEmpty { "خرید اقساطی" }
-            val amt = vals.getOrElse(1) { "" }.toLongOrNull() ?: 0L
-            val cnt = vals.getOrElse(2) { "" }.toIntOrNull() ?: 1
-            if (amt > 0 && cnt > 0) {
-                ExtraDb.addInst(this, "اقساط", title, amt, cnt, Jalali.todayStart() + 86400000L * 5)
-                refresh()
+            val title = vals.getOrElse(0) { "" }.trim().ifEmpty { "خرید اقساطی" }
+            val amt = vals.getOrElse(1) { "" }.replace(",", "").trim().toLongOrNull() ?: 0L
+            val cnt = vals.getOrElse(2) { "" }.trim().toIntOrNull() ?: 0
+            if (amt <= 0L || cnt <= 0) {
+                toast("مبلغ و تعداد اقساط باید بیشتر از صفر باشند")
+            } else {
+                ExtraDb.addInst(
+                    this,
+                    provider,
+                    title,
+                    amt,
+                    cnt,
+                    Jalali.todayStart() + 86400000L * 5
+                )
+                refresh(true)
+            }
+        }
+    }
+
+    internal fun editInstDialog(inst: ExtraDb.Inst) {
+        showInstallmentEditSheet(inst)
+    }
+
+    internal fun addDebtClaimDialog(isClaim: Boolean) {
+        val title = if (isClaim) "طلب جدید" else "بدهی جدید"
+        this.showNothingMultiInput(
+            title,
+            listOf(
+                DialogField("نام شخص"),
+                DialogField("مبلغ به تومان", numeric = true)
+            )
+        ) { vals ->
+            val name = vals.getOrElse(0) { "" }.trim()
+            val amount = vals.getOrElse(1) { "" }.replace(",", "").trim().toLongOrNull() ?: 0L
+            if (name.isBlank()) {
+                toast("نام شخص را وارد کن")
+            } else if (amount <= 0L) {
+                toast("مبلغ باید بیشتر از صفر باشد")
+            } else {
+                ExtraDb.addPerson(this, name, if (isClaim) amount else -amount)
+                refresh(true)
             }
         }
     }
