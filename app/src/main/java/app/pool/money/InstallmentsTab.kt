@@ -160,9 +160,12 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             setPadding(0, iDp(act, 10f), 0, 0)
         }
-        val activeCount = items.count { it.paidCount < it.totalCount }
+        // تعداد واقعی اقساط پرداخت‌نشده، نه تعداد قراردادهای فعال
+        val remainingCount = items.sumOf {
+            (it.totalCount - it.paidCount).coerceAtLeast(0).toLong()
+        }
         row2.addView(TextView(act).apply {
-            text = if (activeCount == 0) "تسویه شد" else "باقی‌مانده · ${iFa(activeCount)} قسط"
+            text = if (remainingCount == 0L) "تسویه شد" else "باقی‌مانده · ${iFa(remainingCount)} قسط"
             setTextColor(Color.parseColor("#777777"))
             textSize = 12f
             typeface = act.fontText(400)
