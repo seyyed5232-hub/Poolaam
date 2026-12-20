@@ -74,25 +74,52 @@ object ExtraDb {
         var changed = false
         d.beginTransaction()
         try {
-            // هر لمس فقط یک قسط را ثبت می‌کند؛ قرارداد تسویه‌شده دوباره قابل پرداخت نیست.
-            d.execSQL(
-                "UPDATE installments SET paid_count = paid_count + 1, " +
-                    "first_due_ts = first_due_ts + interval_days * 86400000 " +
-                    "WHERE id = ? AND active = 1 AND paid_count < total_count",
-                arrayOf<Any>(id)
-            )
-            d.rawQuery("SELECT changes()", null).use { if (it.moveToFirst()) changed = it.getInt(0) > 0 }
-            d.execSQL(
-                "UPDATE installments SET active = 0 WHERE id = ? AND paid_count >= total_count",
-                arrayOf<Any>(id)
-            )
+            // وضعیت را داخل همان تراکنش می‌خوانیم تا پرداخت هم‌زمان یا تکراری
+            // نتواند شمارنده را از تعداد کل اقساط عبور دهد.
+            val state = d.rawQuery(
+                "SELECT paid_count, total_count, first_due_ts, interval_days, active " +
+                    "FROM installments WHERE id = ?",
+                arrayOf(id.toString())
+            ).use { cursor ->
+                if (cursor.moveToFirst()) {
+                    intArrayOf(
+                        cursor.getInt(0),
+                        cursor.getInt(1),
+                        cursor.getLong(2).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+                        cursor.getInt(3),
+                        cursor.getInt(4)
+                    )
+                } else null
+            }
+
+            if (state != null) {
+                val paid = state[0]
+                val total = state[1]
+                val dueTs = state[2].toLong()
+                val intervalDays = state[3]
+                val active = state[4] == 1
+
+                if (active && total > 0 && paid < total) {
+                    val nextPaid = paid + 1
+                    val values = ContentValues().apply {
+                        put("paid_count", nextPaid)
+                        put("first_due_ts", dueTs + intervalDays.toLong() * 86_400_000L)
+                        put("active", if (nextPaid >= total) 0 else 1)
+                    }
+                    changed = d.update(
+                        "installments",
+                        values,
+                        "id = ? AND active = 1 AND paid_count = ?",
+                        arrayOf(id.toString(), paid.toString())
+                    ) == 1
+                }
+            }
             d.setTransactionSuccessful()
         } finally {
             d.endTransaction()
         }
         return changed
     }
-
     fun markPaid(c: Context, id: Long): Boolean = payInst(c, id)
 
     /**
