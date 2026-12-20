@@ -91,6 +91,11 @@ private fun MainActivity.fontSpaceMono(): Typeface {
     return try { Typeface.createFromAsset(assets, "space_mono_regular.ttf") } catch (_: Throwable) { Typeface.MONOSPACE }
 }
 
+// فونت عدد بزرگ: Space Grotesk Light (همون که توی HTML و HomeTab بود)، ولی اینجا بولد
+private fun MainActivity.fontGroteskLightBold(): Typeface {
+    return try { Typeface.createFromAsset(assets, "space_grotesk_light.ttf") } catch (_: Throwable) { Typeface.DEFAULT_BOLD }
+}
+
 private class RollingWordView(c: Context) : FrameLayout(c) {
     private val ease = PathInterpolator(0.3f, 0.8f, 0.3f, 1f)
     private val words = arrayOf("روز", "هفته", "ماه", "سال")
@@ -248,7 +253,7 @@ internal class ReportScreen(private val act: MainActivity) {
         header.addView(filterBtn, LinearLayout.LayoutParams(dp(act, 40), dp(act, 40)))
         c.addView(header, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
-        // ===== ردیف عنوان: مربع قرمز + کلمه چرخان + ▲▼ + متن بازه =====
+        // ===== ردیف عنوان =====
         val titleRow = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -311,7 +316,8 @@ internal class ReportScreen(private val act: MainActivity) {
             LinearLayout.LayoutParams.WRAP_CONTENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply {
-            topMargin = dp(act, 3)
+            // ✅ فاصله بیشتر بین دو فلش (۳dp → ۵dp)
+            topMargin = dp(act, 5)
         })
         titleRow.addView(arrowsCol, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -428,10 +434,11 @@ internal class ReportScreen(private val act: MainActivity) {
             gravity = Gravity.RIGHT
         })
 
+        // ✅ مبلغ: Space Grotesk Light (طبق HTML) و بولد
         val heroNum = TextView(act).apply {
             setTextColor(ReportTokens.text)
-            textSize = ReportTokens.heroBigSize
-            typeface = act.fontSpaceMono()
+            textSize = 50f
+            typeface = act.fontGroteskLightBold()
             layoutDirection = View.LAYOUT_DIRECTION_LTR
             gravity = Gravity.RIGHT
             letterSpacing = ReportTokens.heroLetterSpacing
