@@ -561,7 +561,7 @@ private fun buildInstallmentCard(
     card.isLongClickable = true
     card.setOnLongClickListener {
         card.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-        act.editInstDialog(inst)
+        act.showInstallmentEditSheet(inst)
         true
     }
 
