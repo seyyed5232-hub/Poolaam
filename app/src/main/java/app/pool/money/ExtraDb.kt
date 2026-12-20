@@ -71,49 +71,24 @@ object ExtraDb {
     fun payInst(c: Context, id: Long): Boolean {
         ensure(c)
         val d = db(c)
-        var changed = false
         d.beginTransaction()
-        try {
-            // وضعیت را داخل همان تراکنش می‌خوانیم تا پرداخت تکراری
-            // نتواند شمارنده را از تعداد کل اقساط عبور دهد.
-            var paid = -1
-            var total = 0
-            var dueTs = 0L
-            var intervalDays = 0
-            var active = false
-            d.rawQuery(
-                "SELECT paid_count, total_count, first_due_ts, interval_days, active " +
-                    "FROM installments WHERE id = ?",
-                arrayOf(id.toString())
-            ).use { cursor ->
-                if (cursor.moveToFirst()) {
-                    paid = cursor.getInt(0)
-                    total = cursor.getInt(1)
-                    dueTs = cursor.getLong(2)
-                    intervalDays = cursor.getInt(3)
-                    active = cursor.getInt(4) == 1
-                }
-            }
-
-            if (active && total > 0 && paid >= 0 && paid < total) {
-                val nextPaid = paid + 1
-                val values = ContentValues().apply {
-                    put("paid_count", nextPaid)
-                    put("first_due_ts", dueTs + intervalDays.toLong() * 86_400_000L)
-                    put("active", if (nextPaid >= total) 0 else 1)
-                }
-                changed = d.update(
-                    "installments",
-                    values,
-                    "id = ? AND active = 1 AND paid_count = ?",
-                    arrayOf(id.toString(), paid.toString())
-                ) == 1
-            }
+        return try {
+            // افزایش شمارنده در خود SQLite و به‌صورت یک UPDATE اتمیک انجام می‌شود.
+            // این روش از خواندن مقدار قدیمی و بازنویسی ناخواسته آن جلوگیری می‌کند.
+            val stmt = d.compileStatement(
+                "UPDATE installments SET " +
+                    "paid_count = paid_count + 1, " +
+                    "first_due_ts = first_due_ts + (interval_days * 86400000), " +
+                    "active = CASE WHEN paid_count + 1 >= total_count THEN 0 ELSE 1 END " +
+                    "WHERE id = ? AND active = 1 AND paid_count < total_count"
+            )
+            stmt.bindLong(1, id)
+            val changed = stmt.executeUpdateDelete() == 1
             d.setTransactionSuccessful()
+            changed
         } finally {
             d.endTransaction()
         }
-        return changed
     }
     fun markPaid(c: Context, id: Long): Boolean = payInst(c, id)
 
