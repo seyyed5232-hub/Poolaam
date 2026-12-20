@@ -35,7 +35,7 @@ object ExtraDb {
         val out = ArrayList<Inst>()
         db(c).rawQuery(
             "SELECT id,provider,title,total_amount,paid_count,total_count,installment_amount,first_due_ts,interval_days,active " +
-                "FROM installments ORDER BY id ASC", null
+                "FROM installments WHERE active = 1 ORDER BY id ASC", null
         ).use {
             while (it.moveToNext()) {
                 out.add(
@@ -66,6 +66,35 @@ object ExtraDb {
             put("active", 1)
         }
         return db(c).insert("installments", null, cv)
+    }
+
+    fun updateInst(
+        c: Context,
+        id: Long,
+        provider: String,
+        title: String,
+        instAmount: Long,
+        totalCount: Int,
+        paidCount: Int,
+        firstDueTs: Long,
+        intervalDays: Int
+    ): Boolean {
+        require(provider.isNotBlank() && title.isNotBlank())
+        require(instAmount > 0L && totalCount > 0 && paidCount in 0..totalCount)
+        require(firstDueTs > 0L && intervalDays > 0)
+        ensure(c)
+        val values = ContentValues().apply {
+            put("provider", provider.trim())
+            put("title", title.trim())
+            put("total_amount", instAmount * totalCount)
+            put("installment_amount", instAmount)
+            put("total_count", totalCount)
+            put("paid_count", paidCount)
+            put("first_due_ts", firstDueTs)
+            put("interval_days", intervalDays)
+            put("active", if (paidCount < totalCount) 1 else 0)
+        }
+        return db(c).update("installments", values, "id = ?", arrayOf(id.toString())) == 1
     }
 
     fun payInst(c: Context, id: Long): Boolean {
