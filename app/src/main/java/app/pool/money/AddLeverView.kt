@@ -166,7 +166,14 @@ class AddLeverView(c: Context) : FrameLayout(c) {
         // دسته
         val thumbLeft = (w - thumbMargin - thumbSize - xPos - nudgeOffset).toInt()
         val thumbTop = (railTop + thumbMargin).toInt()
-        thumb.layout(thumbLeft, thumbTop, thumbLeft + thumbSize.toInt(), thumbTop + thumbSize.toInt())
+        // AddLeverView اندازه‌گیری فرزندان را سفارشی انجام می‌دهد؛
+        // بنابراین دسته را صریحاً measure می‌کنیم تا PlusIconView هم اندازه بگیرد.
+        val thumbPx = thumbSize.toInt()
+        thumb.measure(
+            MeasureSpec.makeMeasureSpec(thumbPx, MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(thumbPx, MeasureSpec.EXACTLY)
+        )
+        thumb.layout(thumbLeft, thumbTop, thumbLeft + thumbPx, thumbTop + thumbPx)
 
         // محاسبه‌ی ابعاد برچسب‌ها و بخش‌ها
         val inner = w - railStroke * 2f
