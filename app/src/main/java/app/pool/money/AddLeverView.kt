@@ -88,7 +88,7 @@ class AddLeverView(c: Context) : FrameLayout(c) {
     private val thumb: FrameLayout
     private val plusIcon: PlusIconView
     private val caption: TextView
-    private val labels = arrayOf<TextView>()
+    private val labels = ArrayList<TextView>(3)
 
     init {
         clipChildren = false
@@ -109,7 +109,7 @@ class AddLeverView(c: Context) : FrameLayout(c) {
                 layoutDirection = LAYOUT_DIRECTION_LTR
                 gravity = Gravity.CENTER
             }
-            labels[i] = tv
+            labels.add(tv)
             addView(tv, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
         }
 
