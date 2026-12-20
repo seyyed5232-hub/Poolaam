@@ -428,7 +428,7 @@ private fun buildInstallmentCard(
     return card
 }
 
-private class SegmentBarView(c: android.content.Context) : View(c) {
+private class SegmentBarView(private val c: android.content.Context) : View(c) {
     var total = 0
     var paid = 0
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -454,7 +454,7 @@ private class SegmentBarView(c: android.content.Context) : View(c) {
     }
 }
 
-private class BalanceBarView(c: android.content.Context) : View(c) {
+private class BalanceBarView(private val c: android.content.Context) : View(c) {
     var debt = 0L
     var claim = 0L
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
