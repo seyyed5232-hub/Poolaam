@@ -187,7 +187,7 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
     dlg.setContentView(root)
     dlg.window?.apply {
         setBackgroundDrawableResource(android.R.color.transparent)
-        setLayout(WindowManager.LayoutParams.MATCH_PARENT,(resources.displayMetrics.heightPixels*0.92f).toInt())
+        setLayout(WindowManager.LayoutParams.MATCH_PARENT,(act.resources.displayMetrics.heightPixels*0.92f).toInt())
         setGravity(Gravity.BOTTOM)
         addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         attributes=attributes.apply { dimAmount=0.60f }
@@ -195,5 +195,5 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
     }
     dlg.setCancelable(false)
     dlg.show()
-    dlg.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT,(resources.displayMetrics.heightPixels*0.92f).toInt())
+    dlg.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT,(act.resources.displayMetrics.heightPixels*0.92f).toInt())
 }
