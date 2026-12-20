@@ -97,6 +97,11 @@ object ExtraDb {
         return db(c).update("installments", values, "id = ?", arrayOf(id.toString())) == 1
     }
 
+    fun deleteInst(c: Context, id: Long): Boolean {
+        ensure(c)
+        return db(c).delete("installments", "id = ?", arrayOf(id.toString())) == 1
+    }
+
     fun payInst(c: Context, id: Long): Boolean {
         ensure(c)
         val d = db(c)
