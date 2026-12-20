@@ -229,37 +229,9 @@ class MainActivity : Activity() {
     }
 
     internal fun editInstDialog(inst: ExtraDb.Inst) {
-        showNothingMultiInput(
-            "ویرایش قسط · " + inst.title,
-            listOf(
-                DialogField("دسته‌بندی اصلی", inst.provider),
-                DialogField("زیرمجموعه / عنوان", inst.title),
-                DialogField("مبلغ هر قسط (تومان)", inst.instAmount.toString(), numeric = true),
-                DialogField("تعداد کل اقساط", inst.totalCount.toString(), numeric = true),
-                DialogField("اقساط پرداخت‌شده", inst.paidCount.toString(), numeric = true),
-                DialogField("تاریخ سررسید بعدی (شمسی: سال/ماه/روز)", Jalali.formatIso(inst.firstDueTs).substringBefore(" ")),
-                DialogField("فاصله اقساط (روز)", inst.intervalDays.toString(), numeric = true)
-            ),
-            positiveLabel = "ذخیره تغییرات"
-        ) { values ->
-            val provider = values.getOrElse(0) { "" }.trim()
-            val title = values.getOrElse(1) { "" }.trim()
-            val amount = values.getOrElse(2) { "" }.replace(",", "").trim().toLongOrNull() ?: 0L
-            val total = values.getOrElse(3) { "" }.trim().toIntOrNull() ?: 0
-            val paid = values.getOrElse(4) { "" }.trim().toIntOrNull() ?: -1
-            val due = Jalali.parseIso(values.getOrElse(5) { "" })
-            val interval = values.getOrElse(6) { "" }.trim().toIntOrNull() ?: 0
-            if (provider.isBlank() || title.isBlank()) {
-                toast("دسته‌بندی و عنوان را وارد کن")
-            } else if (amount <= 0L || total <= 0 || paid !in 0..total || due == null || interval <= 0) {
-                toast("اطلاعات قسط معتبر نیست؛ تاریخ را به شکل سال/ماه/روز وارد کن")
-            } else {
-                val saved = ExtraDb.updateInst(this, inst.id, provider, title, amount, total, paid, due, interval)
-                if (saved) { toast("تغییرات قسط ذخیره شد"); refresh(true) }
-                else toast("ذخیره تغییرات انجام نشد")
-            }
-        }
+        showInstallmentEditSheet(inst)
     }
+
     internal fun addDebtClaimDialog(isClaim: Boolean) {
         val title = if (isClaim) "طلب جدید" else "بدهی جدید"
         this.showNothingMultiInput(
