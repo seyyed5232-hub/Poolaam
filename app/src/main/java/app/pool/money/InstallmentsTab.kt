@@ -193,7 +193,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             setPadding(iDp(act, 14f), 0, iDp(act, 14f), iDp(act, 4f))
         }
-        for (inst in items) {
+        for (inst in items.sortedBy { it.firstDueTs }) {
             body.addView(buildInstallmentCard(inst, providerName, act, {
                 try {
                     val changed = ExtraDb.markPaid(act, inst.id)
