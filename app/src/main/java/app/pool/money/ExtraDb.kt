@@ -74,45 +74,40 @@ object ExtraDb {
         var changed = false
         d.beginTransaction()
         try {
-            // وضعیت را داخل همان تراکنش می‌خوانیم تا پرداخت هم‌زمان یا تکراری
+            // وضعیت را داخل همان تراکنش می‌خوانیم تا پرداخت تکراری
             // نتواند شمارنده را از تعداد کل اقساط عبور دهد.
-            val state = d.rawQuery(
+            var paid = -1
+            var total = 0
+            var dueTs = 0L
+            var intervalDays = 0
+            var active = false
+            d.rawQuery(
                 "SELECT paid_count, total_count, first_due_ts, interval_days, active " +
                     "FROM installments WHERE id = ?",
                 arrayOf(id.toString())
             ).use { cursor ->
                 if (cursor.moveToFirst()) {
-                    intArrayOf(
-                        cursor.getInt(0),
-                        cursor.getInt(1),
-                        cursor.getLong(2).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
-                        cursor.getInt(3),
-                        cursor.getInt(4)
-                    )
-                } else null
+                    paid = cursor.getInt(0)
+                    total = cursor.getInt(1)
+                    dueTs = cursor.getLong(2)
+                    intervalDays = cursor.getInt(3)
+                    active = cursor.getInt(4) == 1
+                }
             }
 
-            if (state != null) {
-                val paid = state[0]
-                val total = state[1]
-                val dueTs = state[2].toLong()
-                val intervalDays = state[3]
-                val active = state[4] == 1
-
-                if (active && total > 0 && paid < total) {
-                    val nextPaid = paid + 1
-                    val values = ContentValues().apply {
-                        put("paid_count", nextPaid)
-                        put("first_due_ts", dueTs + intervalDays.toLong() * 86_400_000L)
-                        put("active", if (nextPaid >= total) 0 else 1)
-                    }
-                    changed = d.update(
-                        "installments",
-                        values,
-                        "id = ? AND active = 1 AND paid_count = ?",
-                        arrayOf(id.toString(), paid.toString())
-                    ) == 1
+            if (active && total > 0 && paid >= 0 && paid < total) {
+                val nextPaid = paid + 1
+                val values = ContentValues().apply {
+                    put("paid_count", nextPaid)
+                    put("first_due_ts", dueTs + intervalDays.toLong() * 86_400_000L)
+                    put("active", if (nextPaid >= total) 0 else 1)
                 }
+                changed = d.update(
+                    "installments",
+                    values,
+                    "id = ? AND active = 1 AND paid_count = ?",
+                    arrayOf(id.toString(), paid.toString())
+                ) == 1
             }
             d.setTransactionSuccessful()
         } finally {
