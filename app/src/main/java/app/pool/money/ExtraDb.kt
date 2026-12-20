@@ -75,6 +75,11 @@ object ExtraDb {
         d.execSQL("UPDATE installments SET active = 0 WHERE id = ? AND paid_count >= total_count", arrayOf<Any>(id))
     }
 
+    // ✅ اضافه شد: علامت‌گذاری قسط به عنوان پرداخت‌شده (برای استفاده در Report/Installments)
+    fun markPaid(c: Context, id: Long) {
+        payInst(c, id)
+    }
+
     fun budget(c: Context, ym: Int): Long {
         ensure(c)
         db(c).rawQuery("SELECT amount FROM budgets WHERE ym=$ym", null).use {
