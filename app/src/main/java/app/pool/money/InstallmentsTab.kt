@@ -5,10 +5,13 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.animation.PathInterpolator
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -62,18 +65,21 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     val all = ExtraDb.insts(act)
     val people = ExtraDb.people(act)
 
-    // ===== هدر =====
+    // ===== هدر (هم‌ترازی مربع قرمز و کلمه اقساط) =====
     val header = LinearLayout(act).apply {
         orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.BOTTOM
+        gravity = Gravity.CENTER_VERTICAL
         layoutDirection = View.LAYOUT_DIRECTION_RTL
         setPadding(0, 0, 0, iDp(act, 20f))
     }
 
-    val redSq = View(act).apply { background = roundBg(ReportTokens.red, 0, 0) }
-    header.addView(redSq, LinearLayout.LayoutParams(iDp(act, 8f), iDp(act, 8f)).apply {
-        marginEnd = iDp(act, 8f)
-    })
+    val redSq = View(act).apply {
+        background = roundBg(ReportTokens.red, 0, 0)
+        layoutParams = LinearLayout.LayoutParams(iDp(act, 8f), iDp(act, 8f)).apply {
+            marginEnd = iDp(act, 8f)
+        }
+    }
+    header.addView(redSq)
 
     val title = TextView(act).apply {
         text = "اقساط"
@@ -147,7 +153,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         })
         head.addView(row1)
 
-        // ردیف دوم
+        // ردیف دوم (تعداد باقی‌مانده واقعی)
         val row2 = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -245,6 +251,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             setPadding(0, 0, 0, iDp(act, 10f))
         }
+        // سمت راست: بدهی
         numsRow.addView(TextView(act).apply {
             text = "بدهی ${iFmt(debtSum)}"
             setTextColor(Color.parseColor("#777777"))
@@ -253,6 +260,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             layoutDirection = View.LAYOUT_DIRECTION_RTL
         }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { gravity = Gravity.RIGHT })
 
+        // وسط: خالص
         val net = claimSum - debtSum
         numsRow.addView(TextView(act).apply {
             text = (if (net >= 0) "+" else "−") + iFmt(Math.abs(net))
@@ -263,12 +271,14 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             gravity = Gravity.CENTER
         })
 
+        // سمت چپ: طلب کاملاً چسبیده به لبه چپ
         numsRow.addView(TextView(act).apply {
             text = "طلب ${iFmt(claimSum)}"
             setTextColor(Color.parseColor("#777777"))
             textSize = 12f
             typeface = act.fontText(400)
             layoutDirection = View.LAYOUT_DIRECTION_RTL
+            gravity = Gravity.LEFT
         }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { gravity = Gravity.LEFT })
         c.addView(numsRow)
 
@@ -318,24 +328,27 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         }
     }
 
-    // ===== اهرم افزودن (AddLever) =====
-    try {
-        val lever = AddLeverView(act).apply {
-            onOpen = { _ ->
-                act.addInstDialog()
+    // ===== دکمه شناور (AddLever) =====
+    val lever = AddLeverView(act).apply {
+        onOpen = { _ -> act.addInstDialog() }
+    }
+    c.post {
+        try {
+            var host: FrameLayout? = null
+            var p = c.parent
+            while (p != null) {
+                if (p is FrameLayout) { host = p; break }
+                p = p.parent
             }
-        }
-        c.post {
-            try {
-                val scroll = c.parent as? ScrollView ?: return@post
-                val host = scroll.parent as? android.widget.FrameLayout ?: return@post
+            if (host == null && c is FrameLayout) host = c
+            if (host != null) {
                 for (i in host.childCount - 1 downTo 0) {
                     if (host.getChildAt(i).tag == "add_lever") host.removeViewAt(i)
                 }
                 lever.tag = "add_lever"
-                host.addView(lever, android.widget.FrameLayout.LayoutParams(
-                    android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
-                    android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                host.addView(lever, FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
                     Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
                 ).apply {
                     leftMargin = iDp(act, 18f)
@@ -343,10 +356,8 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
                     bottomMargin = iDp(act, 80f)
                 })
                 lever.performInitialNudge()
-            } catch (_: Throwable) {
             }
-        }
-    } catch (_: Throwable) {
+        } catch (_: Throwable) {}
     }
 }
 
@@ -442,17 +453,27 @@ private fun buildInstallmentCard(
                 try {
                     performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                     onPay()
-                } catch (_: Throwable) {
-                }
+                } catch (_: Throwable) {}
             }
         })
     } else {
-        row2.addView(TextView(act).apply {
-            text = "تسویه شد"
+        // جمله «قسط تسویه شد» زیر نوار، با محو شدن بعد از ۳ ثانیه
+        val tvDone = TextView(act).apply {
+            text = "قسط تسویه شد"
             setTextColor(Color.parseColor("#777777"))
             textSize = 12f
             typeface = act.fontText(400)
-        })
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(0, iDp(act, 6f), 0, 0)
+            alpha = 1f
+        }
+        card.addView(tvDone)
+        val h = Handler(Looper.getMainLooper())
+        h.postDelayed({
+            try {
+                tvDone.animate().alpha(0f).setDuration(400).start()
+            } catch (_: Throwable) {}
+        }, 3000)
     }
     card.addView(row2)
 
@@ -503,14 +524,18 @@ private class BalanceBarView(private val c: android.content.Context) : View(c) {
         val halfW = w / 2f
         val cy = h / 2f
         val halfH = iDpf(c, 7f)
+        // پر کردن کامل از چپ تا راست: نیمه راست برای بدهی (در RTL سمت راست بدهی است)
         val debtW = (debt.toFloat() / maxV * halfW).coerceIn(0f, halfW)
         val claimW = (claim.toFloat() / maxV * halfW).coerceIn(0f, halfW)
 
+        // نیمه راست: بدهی (سفید)
         p.color = Color.parseColor("#EEEEEE")
         canvas.drawRoundRect(RectF(halfW, cy - halfH, halfW + debtW, cy + halfH), r, r, p)
+        // نیمه چپ: طلب (خاکستری)
         p.color = Color.parseColor("#666666")
         canvas.drawRoundRect(RectF(halfW - claimW, cy - halfH, halfW, cy + halfH), r, r, p)
 
+        // خط وسط قرمز
         p.color = Color.parseColor("#E5202E")
         canvas.drawRect(halfW - midW / 2f, cy - halfH - iDpf(c, 4f), halfW + midW / 2f, cy + halfH + iDpf(c, 4f), p)
     }
