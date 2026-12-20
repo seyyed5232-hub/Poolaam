@@ -34,12 +34,30 @@ private fun iFa(n: Number): String {
 private fun ExtraDb.Inst.remainingAmount(): Long =
     ((totalCount - paidCount).coerceAtLeast(0)) * instAmount
 
+private fun safeFirstDue(ts: Long): Long =
+    if (ts > 0L) ts else System.currentTimeMillis()
+
 private fun MainActivity.fontSpaceMonoReport(): Typeface {
     return try { Typeface.createFromAsset(assets, "space_mono_regular.ttf") }
     catch (_: Throwable) { Typeface.MONOSPACE }
 }
 
 internal fun MainActivity.buildInstallments(c: LinearLayout) {
+    try {
+        buildInstallmentsInner(c)
+    } catch (t: Throwable) {
+        val tv = TextView(this).apply {
+            text = "خطا در تب اقساط:\n${t.javaClass.simpleName}: ${t.message}"
+            setTextColor(Color.RED)
+            textSize = 14f
+            setPadding(20, 20, 20, 20)
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+        }
+        c.addView(tv)
+    }
+}
+
+private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     val act = this
     val all = ExtraDb.insts(act)
     val people = ExtraDb.people(act)
@@ -81,7 +99,7 @@ internal fun MainActivity.buildInstallments(c: LinearLayout) {
     // ===== کارت‌های سرویس =====
     val providerMap = LinkedHashMap<String, MutableList<ExtraDb.Inst>>()
     for (i in all) {
-        val key = i.provider.ifBlank { "قسط" }
+        val key = (i.provider ?: "").ifBlank { "قسط" }
         providerMap.getOrPut(key) { ArrayList() }.add(i)
     }
 
@@ -148,7 +166,7 @@ internal fun MainActivity.buildInstallments(c: LinearLayout) {
         val nextDue = items.filter { it.paidCount < it.totalCount }.minByOrNull { it.firstDueTs }
         row2.addView(TextView(act).apply {
             text = if (nextDue != null) {
-                val jd = Jalali.fromMillis(nextDue.firstDueTs)
+                val jd = Jalali.fromMillis(safeFirstDue(nextDue.firstDueTs))
                 "بعدی ${iFa(jd.jd)} ${Jalali.monthName(jd.jm)}"
             } else "تسویه شد"
             setTextColor(Color.parseColor("#777777"))
@@ -168,8 +186,12 @@ internal fun MainActivity.buildInstallments(c: LinearLayout) {
         }
         for (inst in items) {
             body.addView(buildInstallmentCard(inst, providerName, act, {
-                ExtraDb.markPaid(act, inst.id)
-                act.refresh(true)
+                try {
+                    ExtraDb.markPaid(act, inst.id)
+                    act.refresh(true)
+                } catch (t: Throwable) {
+                    android.util.Log.e("INST_CRASH", "markPaid error", t)
+                }
             }), LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -266,7 +288,7 @@ internal fun MainActivity.buildInstallments(c: LinearLayout) {
                 layoutDirection = View.LAYOUT_DIRECTION_RTL
             }
             r1.addView(TextView(act).apply {
-                text = p.name
+                text = (p.name ?: "").ifBlank { "شخص" }
                 setTextColor(ReportTokens.text)
                 textSize = 16f
                 typeface = act.fontText(400)
@@ -297,28 +319,34 @@ internal fun MainActivity.buildInstallments(c: LinearLayout) {
     }
 
     // ===== اهرم افزودن (AddLever) =====
-    val lever = AddLeverView(act).apply {
-        onOpen = { zone ->
-            act.addInstDialog()
+    try {
+        val lever = AddLeverView(act).apply {
+            onOpen = { _ ->
+                act.addInstDialog()
+            }
         }
-    }
-    c.post {
-        val scroll = c.parent as? ScrollView ?: return@post
-        val host = scroll.parent as? android.widget.FrameLayout ?: return@post
-        for (i in host.childCount - 1 downTo 0) {
-            if (host.getChildAt(i).tag == "add_lever") host.removeViewAt(i)
+        c.post {
+            try {
+                val scroll = c.parent as? ScrollView ?: return@post
+                val host = scroll.parent as? android.widget.FrameLayout ?: return@post
+                for (i in host.childCount - 1 downTo 0) {
+                    if (host.getChildAt(i).tag == "add_lever") host.removeViewAt(i)
+                }
+                lever.tag = "add_lever"
+                host.addView(lever, android.widget.FrameLayout.LayoutParams(
+                    android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                    android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                    Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                ).apply {
+                    leftMargin = iDp(act, 18f)
+                    rightMargin = iDp(act, 18f)
+                    bottomMargin = iDp(act, 80f)
+                })
+                lever.performInitialNudge()
+            } catch (_: Throwable) {
+            }
         }
-        lever.tag = "add_lever"
-        host.addView(lever, android.widget.FrameLayout.LayoutParams(
-            android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
-            android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
-            Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-        ).apply {
-            leftMargin = iDp(act, 18f)
-            rightMargin = iDp(act, 18f)
-            bottomMargin = iDp(act, 80f)
-        })
-        lever.performInitialNudge()
+    } catch (_: Throwable) {
     }
 }
 
@@ -345,7 +373,7 @@ private fun buildInstallmentCard(
         layoutDirection = View.LAYOUT_DIRECTION_RTL
     }
     titleCol.addView(TextView(act).apply {
-        text = inst.title.ifBlank { "قسط" }
+        text = (inst.title ?: "").ifBlank { "قسط" }
         setTextColor(ReportTokens.text)
         textSize = 16f
         typeface = act.fontText(400)
@@ -371,8 +399,8 @@ private fun buildInstallmentCard(
 
     // نوار قطعه‌ای
     val seg = SegmentBarView(act).apply {
-        total = inst.totalCount
-        paid = inst.paidCount
+        total = inst.totalCount.coerceAtLeast(0)
+        paid = inst.paidCount.coerceAtLeast(0)
     }
     card.addView(seg, LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT,
@@ -391,7 +419,7 @@ private fun buildInstallmentCard(
     val progress = StringBuilder()
     progress.append("${iFa(inst.paidCount)} از ${iFa(inst.totalCount)}")
     if (inst.paidCount < inst.totalCount) {
-        val jd = Jalali.fromMillis(inst.firstDueTs)
+        val jd = Jalali.fromMillis(safeFirstDue(inst.firstDueTs))
         progress.append(" · بعدی ${iFa(jd.jd)} ${Jalali.monthName(jd.jm)}")
     }
     row2.addView(TextView(act).apply {
@@ -411,8 +439,11 @@ private fun buildInstallmentCard(
             setPadding(iDp(act, 12f), iDp(act, 5f), iDp(act, 12f), iDp(act, 5f))
             background = roundBg(Color.TRANSPARENT, Color.parseColor("#333333"), 8)
             setOnClickListener {
-                performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                onPay()
+                try {
+                    performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    onPay()
+                } catch (_: Throwable) {
+                }
             }
         })
     } else {
@@ -440,7 +471,8 @@ private class SegmentBarView(private val c: android.content.Context) : View(c) {
         if (total <= 0) return
         val w = width.toFloat()
         val h = height.toFloat()
-        val segW = (w - gap * (total - 1)) / total
+        if (w <= 0f || h <= 0f) return
+        val segW = ((w - gap * (total - 1)) / total).coerceAtLeast(0f)
         var x = 0f
         for (j in 0 until total) {
             p.color = when {
@@ -465,6 +497,7 @@ private class BalanceBarView(private val c: android.content.Context) : View(c) {
         super.onDraw(canvas)
         val w = width.toFloat()
         val h = height.toFloat()
+        if (w <= 0f || h <= 0f) return
         val maxV = maxOf(debt, claim)
         if (maxV <= 0L) return
         val halfW = w / 2f
