@@ -190,6 +190,28 @@ class MainActivity : Activity() {
         }
     }
 
+    internal fun addDebtClaimDialog(isClaim: Boolean) {
+        val title = if (isClaim) "طلب جدید" else "بدهی جدید"
+        this.showNothingMultiInput(
+            title,
+            listOf(
+                DialogField("نام شخص"),
+                DialogField("مبلغ به تومان", numeric = true)
+            )
+        ) { vals ->
+            val name = vals.getOrElse(0) { "" }.trim()
+            val amount = vals.getOrElse(1) { "" }.replace(",", "").trim().toLongOrNull() ?: 0L
+            if (name.isBlank()) {
+                toast("نام شخص را وارد کن")
+            } else if (amount <= 0L) {
+                toast("مبلغ باید بیشتر از صفر باشد")
+            } else {
+                ExtraDb.addPerson(this, name, if (isClaim) amount else -amount)
+                refresh(true)
+            }
+        }
+    }
+
     internal fun addAssetDialog() {
         this.showNothingMultiInput(
             "افزودن دارایی",
