@@ -71,8 +71,24 @@ object ExtraDb {
     fun payInst(c: Context, id: Long) {
         ensure(c)
         val d = db(c)
-        d.execSQL("UPDATE installments SET paid_count = paid_count + 1 WHERE id = ?", arrayOf<Any>(id))
-        d.execSQL("UPDATE installments SET active = 0 WHERE id = ? AND paid_count >= total_count", arrayOf<Any>(id))
+        d.beginTransaction()
+        try {
+            // ثبت پرداخت فقط برای قرارداد فعال و دارای قسط پرداخت‌نشده؛
+            // سررسید بعدی نیز به اندازه فاصله تعریف‌شده جلو می‌رود.
+            d.execSQL(
+                "UPDATE installments SET paid_count = paid_count + 1, " +
+                    "first_due_ts = first_due_ts + interval_days * 86400000 " +
+                    "WHERE id = ? AND active = 1 AND paid_count < total_count",
+                arrayOf<Any>(id)
+            )
+            d.execSQL(
+                "UPDATE installments SET active = 0 WHERE id = ? AND paid_count >= total_count",
+                arrayOf<Any>(id)
+            )
+            d.setTransactionSuccessful()
+        } finally {
+            d.endTransaction()
+        }
     }
 
     // ✅ اضافه شد: علامت‌گذاری قسط به عنوان پرداخت‌شده (برای استفاده در Report/Installments)
