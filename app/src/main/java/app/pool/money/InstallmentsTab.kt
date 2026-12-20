@@ -194,16 +194,17 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             setPadding(iDp(act, 14f), 0, iDp(act, 14f), iDp(act, 4f))
         }
         for (inst in items.sortedBy { it.firstDueTs }) {
-            body.addView(buildInstallmentCard(inst, providerName, act, {
+            body.addView(buildInstallmentCard(inst, providerName, act) { _ ->
                 try {
                     val changed = ExtraDb.markPaid(act, inst.id)
                     if (!changed) act.toast("این قسط قبلاً پرداخت شده یا دیگر قابل پرداخت نیست")
-                    act.refresh(true)
+                    changed
                 } catch (t: Throwable) {
                     android.util.Log.e("INST_CRASH", "markPaid error", t)
                     act.toast("ثبت پرداخت ناموفق بود")
+                    false
                 }
-            }), LinearLayout.LayoutParams(
+            }, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { bottomMargin = iDp(act, 10f) })
@@ -417,7 +418,7 @@ private fun buildInstallmentCard(
     inst: ExtraDb.Inst,
     providerName: String,
     act: MainActivity,
-    onPay: () -> Unit
+    onPay: (isFinalPayment: Boolean) -> Boolean
 ): LinearLayout {
     val card = LinearLayout(act).apply {
         orientation = LinearLayout.VERTICAL
@@ -504,8 +505,30 @@ private fun buildInstallmentCard(
             setOnClickListener {
                 try {
                     performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                    onPay()
-                } catch (_: Throwable) {}
+                    val isFinalPayment = inst.paidCount + 1 >= inst.totalCount
+                    if (onPay(isFinalPayment)) {
+                        var scrollY = 0
+                        var parent: android.view.ViewParent? = card.parent
+                        while (parent != null) {
+                            if (parent is ScrollView) { scrollY = parent.scrollY; break }
+                            parent = parent.parent
+                        }
+                        if (isFinalPayment) {
+                            text = "قسط کامل تسویه شد"
+                            isEnabled = false
+                            setTextColor(Color.parseColor("#999999"))
+                            Handler(Looper.getMainLooper()).postDelayed({
+                                card.animate().alpha(0f).setDuration(180).withEndAction {
+                                    act.refresh(true, scrollY)
+                                }.start()
+                            }, 3000)
+                        } else {
+                            act.refresh(true, scrollY)
+                        }
+                    }
+                } catch (t: Throwable) {
+                    android.util.Log.e("INST_CRASH", "payment click error", t)
+                }
             }
         })
     } else {
@@ -528,6 +551,13 @@ private fun buildInstallmentCard(
         }, 3000)
     }
     card.addView(row2)
+
+    card.isLongClickable = true
+    card.setOnLongClickListener {
+        card.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        act.editInstDialog(inst)
+        true
+    }
 
     return card
 }
