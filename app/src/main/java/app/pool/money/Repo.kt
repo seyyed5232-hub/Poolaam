@@ -331,12 +331,22 @@ object Repo {
     }
 
     @Synchronized
-    fun setSaved(c: Context, id: Long) {
-        w(c).execSQL(
-            "UPDATE tx SET status = 'saved' WHERE id = ? OR " +
-                "(group_id IS NOT NULL AND group_id = (SELECT group_id FROM tx WHERE id = ?))",
-            arrayOf<Any>(id, id)
-        )
+    fun setSaved(c: Context, id: Long, note: String? = null) {
+        val d = w(c)
+        d.beginTransaction()
+        try {
+            d.execSQL(
+                "UPDATE tx SET status = 'saved' WHERE id = ? OR " +
+                    "(group_id IS NOT NULL AND group_id = (SELECT group_id FROM tx WHERE id = ?))",
+                arrayOf<Any>(id, id)
+            )
+            if (note != null) {
+                d.execSQL("UPDATE tx SET note = ? WHERE id = ?", arrayOf<Any>(note, id))
+            }
+            d.setTransactionSuccessful()
+        } finally {
+            d.endTransaction()
+        }
     }
 
     @Synchronized
