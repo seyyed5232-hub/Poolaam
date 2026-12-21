@@ -83,6 +83,16 @@ class RepoSafetyTest {
     }
 
     @Test
+    fun transfer_details_peer_is_hidden_for_malformed_groups() {
+        val outgoing = tx(10, 1, 1_000_000, "out", 103_000, "saved", 10).copy(fee = 3_000)
+        val incoming = tx(11, 2, 1_120_000, "in", 100_000, "saved", 10)
+        assertEquals(incoming, transferPeerFromGroup(10, listOf(outgoing, incoming), 10))
+        assertEquals(null, transferPeerFromGroup(10, listOf(outgoing, incoming, incoming.copy(id = 12)), 10))
+        assertEquals(null, transferPeerFromGroup(10, listOf(outgoing), 10))
+        assertEquals(null, transferPeerFromGroup(10, listOf(outgoing, incoming.copy(status = "pending")), 10))
+    }
+
+    @Test
     fun transfer_notification_peer_is_returned_only_after_group_creation() {
         val candidate = tx(11, 2, 1_120_000, "in", 100_000)
         assertEquals(null, transferPeerForNotification(candidate, groupCreated = false))
