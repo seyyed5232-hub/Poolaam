@@ -83,6 +83,16 @@ class RepoSafetyTest {
     }
 
     @Test
+    fun pending_transfer_display_does_not_hide_members_of_malformed_groups() {
+        val out = tx(10, 1, 1_000_000, "out", 103_000, "pending", 10).copy(fee = 3_000)
+        val incoming = tx(11, 2, 1_120_000, "in", 100_000, "pending", 10)
+        val extra = tx(12, 3, 1_130_000, "in", 100_000, "pending", 10)
+        assertEquals(listOf(out), pendingTransferDisplayRows(listOf(out, incoming)))
+        assertEquals(listOf(out, incoming, extra), pendingTransferDisplayRows(listOf(out, incoming, extra)))
+        assertEquals(listOf(out, incoming.copy(group = null)), pendingTransferDisplayRows(listOf(out, incoming.copy(group = null))))
+    }
+
+    @Test
     fun transfer_pair_accepts_opposite_pending_accounts_with_valid_fee() {
         val out = tx(1, 10, 1_000_000, "out", 1_003_000)
         val incoming = tx(2, 20, 1_120_000, "in", 1_000_000)
