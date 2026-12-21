@@ -140,6 +140,9 @@ internal fun isValidTransferGroup(groupId: Long, members: List<Tx>): Boolean {
     return outgoing.fee == outgoing.amount - incoming.amount && incoming.fee == 0L
 }
 
+internal fun transferPeerForNotification(candidate: Tx?, groupCreated: Boolean): Tx? =
+    if (groupCreated) candidate else null
+
 internal fun pendingTransferDisplayRows(pending: List<Tx>): List<Tx> {
     val result = ArrayList<Tx>()
     val grouped = pending.filter { it.groupId != null }.groupBy { it.groupId!! }
@@ -452,7 +455,7 @@ object Repo {
             val inserted = t.copy(id = id)
             val peer = matchTransfer(c, inserted)
             var linkedCurrent = inserted
-            var linkedPeer = peer
+            var linkedPeer: Tx? = transferPeerForNotification(peer, groupCreated = false)
             if (peer != null) {
                 val outgoing = if (inserted.type == "out") inserted else peer
                 val incoming = if (inserted.type == "out") peer else inserted
@@ -471,9 +474,10 @@ object Repo {
                     linkedCurrent = if (inserted.id == outgoing.id) {
                         inserted.copy(groupId = group, fee = fee, status = if (peerAlreadySaved) "saved" else inserted.status)
                     } else inserted.copy(groupId = group, fee = 0L, status = if (peerAlreadySaved) "saved" else inserted.status)
-                    linkedPeer = if (peer.id == outgoing.id) {
+                    val linkedPeerTx = if (peer.id == outgoing.id) {
                         peer.copy(groupId = group, fee = fee)
                     } else peer.copy(groupId = group, fee = 0L)
+                    linkedPeer = transferPeerForNotification(linkedPeerTx, groupCreated = true)
                 }
             }
             d.setTransactionSuccessful()
