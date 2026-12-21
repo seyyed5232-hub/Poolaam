@@ -220,7 +220,7 @@ class NavMessagesTest {
             0,
             installmentDueCountInRange(
                 Jalali.toMillis(1400, 1, 1), 30, 37,
-                today, shiftLocalDays(today, 31)
+                today, today + 31L * 24L * 60L * 60L * 1000L
             )
         )
     }
