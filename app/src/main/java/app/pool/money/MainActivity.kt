@@ -315,6 +315,107 @@ class MainActivity : Activity() {
         }
     }
 
+    internal fun addManualTransactionDialog() {
+        val accounts = Repo.accounts(this)
+        if (accounts.isEmpty()) {
+            toast("اول یک حساب بانکی اضافه کن")
+            return
+        }
+        showNothingList("ثبت دستی · انتخاب حساب", accounts.map { it.name }) { accountIndex ->
+            val account = accounts.getOrNull(accountIndex) ?: return@showNothingList
+            showNothingList("نوع تراکنش", listOf("هزینه / برداشت", "درآمد / واریز")) { typeIndex ->
+                val type = if (typeIndex == 0) "out" else "in"
+                val categories = if (type == "out") {
+                    listOf("خوراکی", "حمل‌ونقل", "خانه", "خرید", "قبض", "سایر")
+                } else {
+                    listOf("حقوق", "درآمد", "هدیه", "سایر")
+                }
+                showNothingList("دسته‌بندی", categories) { categoryIndex ->
+                    val category = categories.getOrNull(categoryIndex) ?: return@showNothingList
+                    val now = System.currentTimeMillis()
+                    val date = Jalali.formatIso(now).substringBefore(" ")
+                    val time = Jalali.formatTime(now)
+                    showNothingMultiInput(
+                        "ثبت دستی · ${if (type == "out") "هزینه" else "درآمد"}",
+                        listOf(
+                            DialogField("مبلغ به تومان", numeric = true),
+                            DialogField("توضیحات (اختیاری)"),
+                            DialogField("تاریخ شمسی (مثلاً 1405/09/27)", initial = date),
+                            DialogField("ساعت ۲۴ ساعته (مثلاً 14:35)", initial = time)
+                        )
+                    ) { values ->
+                        val amountText = values.getOrElse(0) { "" }
+                            .replace(",", "").replace("٬", "").trim()
+                        val amount = amountText.toLongOrNull()
+                        val description = values.getOrElse(1) { "" }.trim()
+                        val dateText = values.getOrElse(2) { "" }.trim()
+                        val timeText = values.getOrElse(3) { "" }.trim()
+                        val dateParts = dateText.map { ch ->
+                            when (ch) {
+                                in '\u06F0'..'\u06F9' -> '0' + (ch - '\u06F0')
+                                in '\u0660'..'\u0669' -> '0' + (ch - '\u0660')
+                                else -> ch
+                            }
+                        }.joinToString("").split("/")
+                        val timeMatch = Regex("^([0-9]{1,2}):([0-9]{2})$").matchEntire(timeText)
+                        val jy = dateParts.getOrNull(0)?.toIntOrNull()
+                        val jm = dateParts.getOrNull(1)?.toIntOrNull()
+                        val jd = dateParts.getOrNull(2)?.toIntOrNull()
+                        val hour = timeMatch?.groupValues?.get(1)?.toIntOrNull()
+                        val minute = timeMatch?.groupValues?.get(2)?.toIntOrNull()
+                        if (amount == null || amount <= 0L) {
+                            toast("مبلغ باید بیشتر از صفر باشد")
+                            return@showNothingMultiInput
+                        }
+                        if (jy == null || jm == null || jd == null ||
+                            hour == null || minute == null || hour !in 0..23 || minute !in 0..59
+                        ) {
+                            toast("تاریخ یا ساعت معتبر نیست")
+                            return@showNothingMultiInput
+                        }
+                        val timestamp = try {
+                            Jalali.toMillis(jy, jm, jd, hour, minute)
+                        } catch (_: IllegalArgumentException) {
+                            0L
+                        }
+                        if (timestamp <= 0L) {
+                            toast("تاریخ خارج از محدودهٔ قابل پشتیبانی است")
+                            return@showNothingMultiInput
+                        }
+                        val note = if (description.isBlank()) {
+                            "تراکنش دستی · $category"
+                        } else {
+                            "$description · $category"
+                        }
+                        val id = Repo.insertTx(
+                            this,
+                            Tx(
+                                id = 0L,
+                                accountId = account.id,
+                                ts = timestamp,
+                                type = type,
+                                amount = amount,
+                                balance = null,
+                                fee = 0L,
+                                groupId = null,
+                                status = "saved",
+                                raw = "manual",
+                                note = note,
+                                smsKey = null
+                            )
+                        )
+                        if (id > 0L) {
+                            toast("تراکنش دستی ثبت شد")
+                            refresh(true)
+                        } else {
+                            toast("ثبت تراکنش انجام نشد؛ دوباره تلاش کن")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     internal fun showTestSmsDialog() {
         this.showNothingInput(
             "تست پیامک",
