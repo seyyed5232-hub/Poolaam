@@ -15,7 +15,7 @@ object ExtraDb {
         val totalAmount: Long, val paidCount: Int, val totalCount: Int,
         val instAmount: Long, val firstDueTs: Long, val intervalDays: Int, val active: Boolean,
         val paymentAccount: String = "بانک تجارت", val remindBefore: Boolean = true,
-        val remindDue: Boolean = true, val remindAfter: Boolean = true, val smsAutoPay: Boolean = false
+        val remindDue: Boolean = true, val remindAfter: Boolean = true
     )
     data class Person(val id: Long, val name: String, val amount: Long)
     data class Asset(val id: Long, val kind: String, val amount: Long)
@@ -32,7 +32,7 @@ object ExtraDb {
                 "first_due_ts INTEGER NOT NULL, interval_days INTEGER NOT NULL DEFAULT 30, " +
                 "active INTEGER NOT NULL DEFAULT 1, payment_account TEXT NOT NULL DEFAULT 'بانک تجارت', " +
                 "remind_before INTEGER NOT NULL DEFAULT 1, remind_due INTEGER NOT NULL DEFAULT 1, " +
-                "remind_after INTEGER NOT NULL DEFAULT 1, sms_auto_pay INTEGER NOT NULL DEFAULT 0)"
+                "remind_after INTEGER NOT NULL DEFAULT 1)"
         )
         fun ensureColumn(name: String, declaration: String) {
             val exists = d.rawQuery("PRAGMA table_info(installments)", null).use { cur ->
@@ -46,7 +46,6 @@ object ExtraDb {
         ensureColumn("remind_before", "INTEGER NOT NULL DEFAULT 1")
         ensureColumn("remind_due", "INTEGER NOT NULL DEFAULT 1")
         ensureColumn("remind_after", "INTEGER NOT NULL DEFAULT 1")
-        ensureColumn("sms_auto_pay", "INTEGER NOT NULL DEFAULT 0")
         val reminderPrefs = c.getSharedPreferences("poolaam_migrations", Context.MODE_PRIVATE)
         if (!reminderPrefs.getBoolean("enable_installment_after_reminder_v1", false)) {
             d.execSQL("UPDATE installments SET remind_after = 1")
@@ -56,10 +55,6 @@ object ExtraDb {
         if (!migrationPrefs.getBoolean("all_installments_monthly_v1", false)) {
             d.execSQL("UPDATE installments SET interval_days = 30")
             migrationPrefs.edit().putBoolean("all_installments_monthly_v1", true).apply()
-        }
-        if (!migrationPrefs.getBoolean("disable_unimplemented_sms_autopay_v1", false)) {
-            d.execSQL("UPDATE installments SET sms_auto_pay = 0")
-            migrationPrefs.edit().putBoolean("disable_unimplemented_sms_autopay_v1", true).apply()
         }
         d.execSQL("CREATE TABLE IF NOT EXISTS budgets (ym INTEGER PRIMARY KEY, amount INTEGER NOT NULL)")
         d.execSQL("CREATE TABLE IF NOT EXISTS people (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, amount INTEGER NOT NULL)")
@@ -80,7 +75,7 @@ object ExtraDb {
                         it.getLong(0), it.getString(1), it.getString(2), it.getLong(3),
                         it.getInt(4), it.getInt(5), it.getLong(6), it.getLong(7), it.getInt(8), it.getInt(9) == 1,
                         it.getString(10) ?: "بانک تجارت", it.getInt(11) == 1, it.getInt(12) == 1,
-                        it.getInt(13) == 1, it.getInt(14) == 1
+                        it.getInt(13) == 1
                     )
                 )
             }
@@ -111,7 +106,6 @@ object ExtraDb {
             put("remind_before", 1)
             put("remind_due", 1)
             put("remind_after", 1)
-            put("sms_auto_pay", 0)
         }
         val id = db(c).insert("installments", null, cv)
         if (id > 0L) InstallmentReminderScheduler.scheduleFor(c, id)
@@ -129,7 +123,7 @@ object ExtraDb {
         firstDueTs: Long,
         intervalDays: Int,
         paymentAccount: String = "بانک تجارت", remindBefore: Boolean = true,
-        remindDue: Boolean = true, remindAfter: Boolean = true, smsAutoPay: Boolean = true
+        remindDue: Boolean = true, remindAfter: Boolean = true
     ): Boolean {
         require(provider.isNotBlank() && title.isNotBlank())
         require(instAmount > 0L && totalCount in 1..36 && paidCount in 0..totalCount)
@@ -150,8 +144,6 @@ object ExtraDb {
             put("remind_before", if (remindBefore) 1 else 0)
             put("remind_due", if (remindDue) 1 else 0)
             put("remind_after", if (remindAfter) 1 else 0)
-            // Automatic SMS-to-installment matching is not implemented safely yet.
-            put("sms_auto_pay", 0)
         }
         val changed = db(c).update("installments", values, "id = ?", arrayOf(id.toString())) == 1
         if (changed) InstallmentReminderScheduler.scheduleFor(c, id)
