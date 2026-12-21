@@ -18,6 +18,7 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import android.view.Gravity
 import kotlin.math.roundToInt
+import kotlin.math.floor
 
 /**
  * اهرم افزودن قسط/بدهی/طلب.
@@ -217,7 +218,7 @@ class AddLeverView(c: Context) : FrameLayout(c) {
         val cw = (inner - zoneEndGap - zoneStart) / 3f
         val tickStep = cw / 6f
         val thumbCenterFromRight = thumbMargin + thumbSize / 2f + position
-        return ((thumbCenterFromRight - zoneStart) / tickStep).roundToInt()
+        return floor((thumbCenterFromRight - zoneStart) / tickStep).toInt()
     }
 
     private fun moveThumbTo(newX: Float, fromTouch: Boolean) {
