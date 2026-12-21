@@ -66,16 +66,13 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
         var totalFound = 0
 
         val accs = Repo.accounts(this).associateBy { it.id }
-        val txs = Repo.txs(this, 500).filter { t ->
-            val acc = accs[t.accountId]?.name ?: ""
-            val hay = norm("$acc ${t.note} ${t.raw} ${Money.fmt(t.amount)} ${t.amount} ${Jalali.formatShort(t.ts)}")
-            hay.contains(q)
-        }
-        if (txs.isNotEmpty()) {
-            resBox.addView(txt("تراکنش‌ها (${txs.size})", 11f, NC.MUTED, 400).apply {
+        val txSearch = Repo.searchTxs(this, searchQuery)
+        val txs = txSearch.items
+        if (txSearch.total > 0) {
+            resBox.addView(txt("تراکنش‌ها (${txSearch.total})", 11f, NC.MUTED, 400).apply {
                 setPadding(0, dp(act, 4), 0, dp(act, 4))
             })
-            for (t in txs.take(10)) {
+            for (t in txs) {
                 val accName = accs[t.accountId]?.name ?: "حساب"
                 val sign = if (t.type == "in") "+" else "-"
                 val row = txt("$sign${Money.fmt(t.amount)} · $accName · ${Jalali.formatShort(t.ts)} ${Jalali.formatTime(t.ts)}", 12f, NC.WHITE, 500)
@@ -83,7 +80,7 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
                 row.setOnClickListener { showTxDialog(t, accName) }
                 resBox.addView(row)
             }
-            totalFound += txs.size
+            totalFound += txSearch.total
         }
 
         val insts = ExtraDb.insts(this).filter { ins ->
