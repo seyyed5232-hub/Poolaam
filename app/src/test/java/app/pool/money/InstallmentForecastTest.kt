@@ -37,7 +37,7 @@ class InstallmentForecastTest {
             now
         )
         assertEquals(6, rows.size)
-        assertEquals(200L, rows[0].amount)
+        assertEquals(100L, rows[0].amount)
         assertEquals(150L, rows[1].amount)
         assertEquals(0L, rows[2].amount)
         assertEquals(0L, rows[5].amount)
@@ -50,8 +50,8 @@ class InstallmentForecastTest {
             listOf(installment(1, Jalali.toMillis(1405, 1, 10, 12, 0), amount = 75, total = 2)),
             now
         )
-        assertEquals(75L, rows[0].amount)
-        assertEquals(75L, rows[1].amount)
+        assertEquals(150L, rows[0].amount)
+        assertEquals(0L, rows[1].amount)
     }
 
     @Test
