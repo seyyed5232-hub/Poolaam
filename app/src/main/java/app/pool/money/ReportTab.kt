@@ -591,12 +591,7 @@ internal class ReportScreen(private val act: MainActivity) {
             val word = if (sign > 0) "کمتر" else "بیشتر"
             return "${faDigit(Math.abs(data.deltaPct).toLong())}٪ $word از دوره قبل"
         }
-        val days = when (data.period) {
-            ReportPeriod.DAY -> 1
-            ReportPeriod.WEEK -> 7
-            ReportPeriod.MONTH -> 30
-            ReportPeriod.YEAR -> 12
-        }
+        val days = ReportCalc.averageDivisor(data.period, data.rows.firstOrNull()?.startTs)
         val avg = data.total / days.coerceAtLeast(1)
         return "میانگین ${data.unitWord} ${fmtNum(avg)}"
     }
