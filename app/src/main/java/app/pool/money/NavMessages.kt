@@ -444,7 +444,7 @@ object NavMessages {
 
         val budget = ExtraDb.budget(ctx, jd.jy * 100 + jd.jm)
         if (budget > 0 && monthOut > budget) {
-            defs.add(MsgDef("report_over_budget", "budget", 1, true, "خرجت از سقف ماه گذشته", "سقف رد شد", "سقف", true))
+            defs.add(MsgDef("report_over_budget", "budget", 1, true, "خرجت از سقف این ماه", "سقف رد شد", "سقف", true))
         }
 
         if (jd.jd in 1..3) {
@@ -776,7 +776,7 @@ object NavMessages {
         if (budget > 0) {
             val pct = safePercentDelta(monthOut, budget)
             if (pct > 100) {
-                defs.add(MsgDef("me_over_budget", "budget", 4, true, "خرجت از سقف ماه گذشته", "سقف رد شد", "${faNumS(pct)}٪", true))
+                defs.add(MsgDef("me_over_budget", "budget", 4, true, "خرجت از سقف این ماه", "سقف رد شد", "${faNumS(pct)}٪", true))
             } else if (pct >= 80) {
                 val v = pickVariant("me_budget_80", dayOfYear, listOf("به سقف ماه نزدیکی", "داری به سقف می‌رسی"))
                 defs.add(MsgDef("me_budget_80", "budget", 5, false, v, "نزدیک سقف", "بودجه ${faNumS(pct)}٪", false))
