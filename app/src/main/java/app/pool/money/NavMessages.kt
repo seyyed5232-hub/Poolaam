@@ -53,7 +53,7 @@ internal fun overdueInstallmentCount(firstDueTs: Long, intervalDays: Int, remain
 }
 
 fun compactToman(amount: Long): String {
-    val abs = kotlin.math.abs(amount)
+    val abs = safeMagnitude(amount)
     return when {
         abs >= 1_000_000 -> {
             val v = amount / 1_000_000.0
