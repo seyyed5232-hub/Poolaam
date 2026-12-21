@@ -126,7 +126,14 @@ object Jalali {
     }
 
     fun parseIso(s: String): Long? {
-        val p = s.trim().split(" ")[0].split("/")
+        val normalized = s.trim().map { ch ->
+            when (ch) {
+                in '\\u06F0'..'\\u06F9' -> '0' + (ch - '\\u06F0')
+                in '\\u0660'..'\\u0669' -> '0' + (ch - '\\u0660')
+                else -> ch
+            }
+        }.joinToString("")
+        val p = normalized.split(" ")[0].split("/")
         if (p.size != 3) return null
         val jy = p[0].toIntOrNull() ?: return null
         val jm = p[1].toIntOrNull() ?: return null
