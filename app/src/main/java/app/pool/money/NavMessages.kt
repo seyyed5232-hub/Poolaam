@@ -43,7 +43,7 @@ internal fun lastInstallmentDueTs(
     remainingCount: Int,
     anchorDay: Int = 0
 ): Long {
-    if (firstDueTs <= 0L || intervalDays <= 0 || remainingCount <= 0) return 0L
+    if (firstDueTs <= 0L || intervalDays <= 0 || remainingCount !in 1..36) return 0L
     val effectiveAnchor = if (anchorDay in 1..32) anchorDay else {
         val firstDate = Jalali.fromMillis(firstDueTs)
         if (firstDate.jd == Jalali.daysInMonth(firstDate.jy, firstDate.jm)) 32 else firstDate.jd
@@ -58,7 +58,7 @@ internal fun lastInstallmentDueTs(
 }
 
 internal fun overdueInstallmentCount(firstDueTs: Long, intervalDays: Int, remainingCount: Int, todayStart: Long, anchorDay: Int = 0): Int {
-    if (firstDueTs <= 0L || todayStart <= 0L || intervalDays <= 0 || remainingCount <= 0) return 0
+    if (firstDueTs <= 0L || todayStart <= 0L || intervalDays <= 0 || remainingCount !in 1..36) return 0
     val effectiveAnchor = if (anchorDay in 1..32) anchorDay else {
         val firstDate = Jalali.fromMillis(firstDueTs)
         if (firstDate.jd == Jalali.daysInMonth(firstDate.jy, firstDate.jm)) 32 else firstDate.jd
@@ -80,7 +80,7 @@ internal fun installmentDueCountInRange(
     rangeEnd: Long,
     anchorDay: Int = 0
 ): Int {
-    if (firstDueTs <= 0L || intervalDays <= 0 || remainingCount <= 0 || rangeStart >= rangeEnd) return 0
+    if (firstDueTs <= 0L || intervalDays <= 0 || remainingCount !in 1..36 || rangeStart >= rangeEnd) return 0
     val effectiveAnchor = if (anchorDay in 1..32) anchorDay else {
         val firstDate = Jalali.fromMillis(firstDueTs)
         if (firstDate.jd == Jalali.daysInMonth(firstDate.jy, firstDate.jm)) 32 else firstDate.jd
@@ -617,7 +617,8 @@ object NavMessages {
         }
 
         val sorted = insts.filter {
-            it.firstDueTs > 0L && it.paidCount < it.totalCount
+            it.firstDueTs > 0L && it.intervalDays > 0 &&
+                it.totalCount in 1..36 && it.paidCount in 0 until it.totalCount
         }.sortedBy { it.firstDueTs }
         val overdue = sorted.filter { daysBetweenLocal(it.firstDueTs, todayStart) > 0 }
         val todayInsts = sorted.filter { daysBetweenLocal(todayStart, it.firstDueTs) == 0 }
