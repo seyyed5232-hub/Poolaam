@@ -32,6 +32,19 @@ class ReportCalcTest {
     private fun shamsi(y: Int, m: Int, d: Int): Long = Jalali.toMillis(y, m, d)
 
     @Test
+    fun report_totals_saturate_instead_of_wrapping_when_amounts_overflow() {
+        val now = shamsi(1405, 9, 26) + 3600_000L
+        val txs = listOf(
+            tx(1, shamsi(1405, 9, 20), Long.MAX_VALUE - 10L),
+            tx(2, shamsi(1405, 9, 21), 100L)
+        )
+        val report = ReportCalc.buildReport(ReportPeriod.MONTH, 0, null, txs, now)
+        assertEquals(Long.MAX_VALUE, report.total)
+        assertEquals(Long.MAX_VALUE, report.categoryTotals[0])
+        assertEquals(Long.MAX_VALUE, report.rows.sumOf { it.total })
+    }
+
+    @Test
     fun empty_data_when_no_transactions() {
         val now = shamsi(1405, 9, 26) + 3600_000L
         val r = ReportCalc.buildReport(ReportPeriod.MONTH, 0, null, emptyList(), now)
