@@ -277,11 +277,15 @@ object ExtraDb {
                 if (it.moveToFirst()) it.getLong(0) else null
             }
             if (current != null) {
-                val absAmount = kotlin.math.abs(current)
-                val applied = payment.coerceAtMost(absAmount)
+                // Avoid abs(Long.MIN_VALUE), which overflows and remains negative.
                 val next = when {
-                    current > 0L -> current - applied
-                    current < 0L -> current + applied
+                    current > 0L -> current - minOf(payment, current)
+                    current < 0L -> {
+                        // -Long.MIN_VALUE is not representable; no positive Long payment
+                        // can fully settle that balance, but adding it is still safe.
+                        if (current != Long.MIN_VALUE && payment >= -current) 0L
+                        else current + payment
+                    }
                     else -> 0L
                 }
                 val values = ContentValues().apply { put("amount", next) }
