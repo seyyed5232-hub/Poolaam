@@ -17,6 +17,28 @@ class SmsDedupeTest {
         assertNull(smsMultipartSender(listOf("  ")))
     }
 
+
+    @Test
+    fun sms_account_matching_requires_unique_sender_or_unique_hint() {
+        val first = Account(1L, "Bank A", "BANK", "1234")
+        val second = Account(2L, "Bank B", "BANK", "5678")
+        val otherSender = Account(3L, "Other", "OTHER", "")
+
+        assertEquals(first, matchAccountForSms(listOf(first, second, otherSender), "BANK", "991234"))
+        assertEquals(second, matchAccountForSms(listOf(first, second), "BANK", "005678"))
+        assertNull(matchAccountForSms(listOf(first, second), "BANK", null))
+        assertNull(matchAccountForSms(listOf(first, second), "BANK", "000000"))
+        assertNull(matchAccountForSms(listOf(first, first.copy(id = 4L, hint = "34")), "BANK", "1234"))
+        assertNull(matchAccountForSms(listOf(first), "OTHER", "991234"))
+    }
+
+    @Test
+    fun sms_account_matching_keeps_sender_only_accounts_compatible() {
+        val account = Account(1L, "Bank", "BANK", "")
+        assertEquals(account, matchAccountForSms(listOf(account), "BANK", "unrecognized-hint"))
+        assertEquals(account, matchAccountForSms(listOf(account), "BANK", null))
+    }
+
     @Test
     fun dedupe_key_is_stable_for_trimmed_sender_and_body() {
         val key = smsDedupeKey("  +989121234567  ", 1_765_000_000_000L, "  واریز ۱۰۰۰۰۰ ریال  ")
