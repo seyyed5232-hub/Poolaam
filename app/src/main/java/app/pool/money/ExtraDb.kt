@@ -371,8 +371,13 @@ object ExtraDb {
         val dueDate = Jalali.fromMillis(firstDueTs)
         val nextAnchor = previousAnchor
             ?: if (dueDate.jd == Jalali.daysInMonth(dueDate.jy, dueDate.jm)) 32 else dueDate.jd
+        val selectedCategoryName = categoryId?.let { category ->
+            database.rawQuery("SELECT name FROM installment_categories WHERE id=?", arrayOf(category.toString())).use {
+                if (it.moveToFirst()) it.getString(0) else null
+            }
+        }
         val values = ContentValues().apply {
-            put("provider", provider.trim())
+            put("provider", selectedCategoryName ?: provider.trim())
             put("title", title.trim())
             put("total_amount", instAmount * totalCount)
             put("installment_amount", instAmount)
@@ -387,7 +392,10 @@ object ExtraDb {
             put("remind_due", if (remindDue) 1 else 0)
             put("remind_after", if (remindAfter) 1 else 0)
             // A caller that does not know about categories must not erase the existing assignment.
-            if (categoryId != null) put("category_id", categoryId)
+            if (categoryId != null) {
+                if (selectedCategoryName != null) put("category_id", categoryId)
+                else putNull("category_id")
+            }
         }
         val changed = database.update("installments", values, "id = ?", arrayOf(id.toString())) == 1
         if (changed) InstallmentReminderScheduler.scheduleFor(c, id)
