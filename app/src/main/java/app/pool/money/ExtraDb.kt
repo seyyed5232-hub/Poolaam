@@ -10,7 +10,6 @@ import android.content.Context
  * Other values remain calendar-day intervals.
  */
 internal fun advanceInstallmentDue(ts: Long, intervalDays: Int, anchorDay: Int = 0): Long {
-    require(intervalDays > 0)
     if (intervalDays != 30) {
         return java.util.Calendar.getInstance().apply {
             timeInMillis = ts
