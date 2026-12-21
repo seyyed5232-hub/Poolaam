@@ -62,7 +62,7 @@ internal fun txMetaMemoMigrationSql(columns: Set<String>): String? =
     if (txMetaNeedsMemoColumn(columns)) "ALTER TABLE tx_meta ADD COLUMN memo TEXT NOT NULL DEFAULT ''" else null
 
 // Keep the eligibility predicate shared by both the read and guarded update in payInst.
-internal const val INSTALLMENT_PAYMENT_ELIGIBILITY = "active=1 AND total_count BETWEEN 1 AND 36 AND paid_count>=0 AND paid_count<total_count AND first_due_ts>0 AND interval_days>0 AND installment_amount>0 AND total_amount>0"
+internal const val INSTALLMENT_PAYMENT_ELIGIBILITY = "active=1 AND total_count BETWEEN 1 AND 36 AND paid_count>=0 AND paid_count<total_count AND first_due_ts>0 AND interval_days>0 AND installment_amount>0 AND installment_amount<=9223372036854775807/total_count AND total_amount=installment_amount*total_count"
 
 internal fun isInstallmentScheduleValid(inst: ExtraDb.Inst): Boolean =
     inst.totalCount in 1..36 && inst.paidCount in 0..inst.totalCount &&
