@@ -240,4 +240,21 @@ class RepoSafetyTest {
         assertEquals(-103_000L, accountBalanceFromTransactions(listOf(outgoing)))
         assertEquals(100_000L, accountBalanceFromTransactions(listOf(incoming)))
     }
+
+    @Test
+    fun reports_exclude_only_valid_transfer_groups_from_income_and_expense() {
+        val validOut = tx(10, 1, 1_000_000, "out", 103_000, "saved", 10).copy(fee = 3_000)
+        val validIn = tx(11, 2, 1_020_000, "in", 100_000, "saved", 10)
+        val malformedOut = tx(20, 1, 2_000_000, "out", 80_000, "saved", 20).copy(fee = 0)
+        val malformedIn = tx(21, 2, 2_020_000, "in", 80_000, "saved", 20)
+        val extra = tx(22, 3, 2_030_000, "in", 80_000, "saved", 20)
+        val validGroups = validTransferGroupIds(
+            listOf(validOut, validIn, malformedOut, malformedIn, extra)
+        )
+        assertEquals(setOf(10L), validGroups)
+        assertEquals(false, txCountsAsIncome(validIn, validGroups))
+        assertEquals(true, txCountsAsIncome(malformedIn, validGroups))
+        assertEquals(3_000L, txExpenseAmount(validOut, validGroups))
+        assertEquals(80_000L, txExpenseAmount(malformedOut, validGroups))
+    }
 }
