@@ -418,7 +418,7 @@ object Repo {
         val ids = groupIds.filter { it > 0L }.distinct()
         if (ids.isEmpty()) return emptySet()
         val members = ArrayList<Tx>()
-        // Read all relevant groups in one indexed/filtered query per safe
+        // Read all relevant groups in one filtered query per safe
         // SQLite bind batch instead of rescanning the transaction table per group.
         for (batch in ids.chunked(900)) {
             val placeholders = batch.joinToString(",") { "?" }
