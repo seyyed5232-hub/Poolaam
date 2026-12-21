@@ -76,6 +76,16 @@ class SmsParserTest {
     }
 
     @Test
+    fun bank_name_containing_otp_substring_does_not_trigger_otp_rejection() {
+        val result = SmsParser.parse(
+            "بانک هرمزگان\\nبرداشت: 50000 ریال\\nمانده: 100000 ریال"
+        )
+        assertEquals("out", result?.type)
+        assertEquals(5_000L, result?.amount)
+        assertEquals(10_000L, result?.balance)
+    }
+
+    @Test
     fun rejects_otp_and_promotional_messages_without_a_balance() {
         assertNull(SmsParser.parse("رمز پویا: ۱۲۳۴۵۶"))
         assertNull(SmsParser.parse("جشنواره تخفیف ویژه، برای خرید کلیک کنید"))
