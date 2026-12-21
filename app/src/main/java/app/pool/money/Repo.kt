@@ -67,6 +67,8 @@ class Db private constructor(c: Context) : SQLiteOpenHelper(c.applicationContext
 internal fun isTransferPair(a: Tx, b: Tx): Boolean {
     if (a.status !in listOf("pending", "saved") || b.status !in listOf("pending", "saved")) return false
     if (a.status == "saved" && b.status == "saved") return false
+    // Existing fees belong to the original transactions; never overwrite them when linking.
+    if (a.fee != 0L || b.fee != 0L) return false
     if (a.groupId != null || b.groupId != null || a.accountId == b.accountId) return false
     if (a.ts <= 0L || b.ts <= 0L || a.amount <= 0L || b.amount <= 0L) return false
     if (!((a.type == "out" && b.type == "in") || (a.type == "in" && b.type == "out"))) return false
@@ -385,7 +387,7 @@ object Repo {
     }
 
     @Synchronized
-    fun setSaved(c: Context, id: Long, note: String? = null) {
+    fun setSaved(c: Context, id: Long, note: String? = null): Boolean {
         val d = w(c)
         d.beginTransaction()
         try {
@@ -404,11 +406,17 @@ object Repo {
                 members
             }
             val (where, arg) = txSaveTarget(id, groupId, groupMembers)
-            d.execSQL("UPDATE tx SET status='saved' WHERE $where", arrayOf(arg))
+            val expectedRows = if (where == "group_id = ?") 2 else 1
+            val values = ContentValues().apply { put("status", "saved") }
+            // Confirmation is a one-way pending -> saved transition. A stale
+            // notification or UI action must not re-confirm an old/deleted row.
+            val changed = d.update("tx", values, "$where AND status='pending'", arrayOf(arg))
+            if (changed != expectedRows) return false
             if (note != null) {
                 d.execSQL("UPDATE tx SET note = ? WHERE id = ?", arrayOf<Any>(note, id))
             }
             d.setTransactionSuccessful()
+            return true
         } finally {
             d.endTransaction()
         }
