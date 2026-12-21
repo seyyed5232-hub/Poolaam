@@ -3,11 +3,38 @@ package app.pool.money
 import android.content.ContentValues
 import android.content.Context
 
-internal fun advanceInstallmentDue(ts: Long, intervalDays: Int): Long =
-    java.util.Calendar.getInstance().apply {
-        timeInMillis = ts
-        add(java.util.Calendar.DAY_OF_YEAR, intervalDays)
+/**
+ * intervalDays=30 is the app's monthly installment cadence.
+ * Monthly dates follow the Jalali calendar and stay at month-end when the
+ * previous due date was the last day of its month (29/30/31-day months).
+ * Other values remain calendar-day intervals.
+ */
+internal fun advanceInstallmentDue(ts: Long, intervalDays: Int): Long {
+    require(intervalDays > 0)
+    if (intervalDays != 30) {
+        return java.util.Calendar.getInstance().apply {
+            timeInMillis = ts
+            add(java.util.Calendar.DAY_OF_YEAR, intervalDays)
+        }.timeInMillis
+    }
+
+    val source = Jalali.fromMillis(ts)
+    val sourceCalendar = java.util.Calendar.getInstance().apply { timeInMillis = ts }
+    val sourceMonthLength = Jalali.daysInMonth(source.jy, source.jm)
+    val wasMonthEnd = source.jd == sourceMonthLength
+    val monthIndex = source.jy * 12 + (source.jm - 1) + 1
+    val targetYear = Math.floorDiv(monthIndex, 12)
+    val targetMonth = Math.floorMod(monthIndex, 12) + 1
+    val targetMonthLength = Jalali.daysInMonth(targetYear, targetMonth)
+    val targetDay = if (wasMonthEnd) targetMonthLength else minOf(source.jd, targetMonthLength)
+    val (gy, gm, gd) = Jalali.toGregorian(targetYear, targetMonth, targetDay)
+
+    return sourceCalendar.apply {
+        set(java.util.Calendar.YEAR, gy)
+        set(java.util.Calendar.MONTH, gm - 1)
+        set(java.util.Calendar.DAY_OF_MONTH, gd)
     }.timeInMillis
+}
 
 object ExtraDb {
     data class Inst(
