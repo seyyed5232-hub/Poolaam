@@ -23,7 +23,7 @@ data class Tx(
     val smsKey: String? = null
 )
 
-class Db private constructor(c: Context) : SQLiteOpenHelper(c.applicationContext, "pool.db", null, 2) {
+class Db private constructor(c: Context) : SQLiteOpenHelper(c.applicationContext, "pool.db", null, 3) {
     override fun onCreate(d: SQLiteDatabase) {
         d.execSQL(
             "CREATE TABLE accounts (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, " +
@@ -36,6 +36,7 @@ class Db private constructor(c: Context) : SQLiteOpenHelper(c.applicationContext
                 "raw TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', sms_key TEXT)"
         )
         d.execSQL("CREATE INDEX tx_ts ON tx(ts)")
+        d.execSQL("CREATE INDEX tx_account_ts ON tx(account_id,ts,id)")
         d.execSQL("CREATE UNIQUE INDEX tx_sms_key_unique ON tx(sms_key) WHERE sms_key IS NOT NULL")
     }
 
@@ -48,6 +49,9 @@ class Db private constructor(c: Context) : SQLiteOpenHelper(c.applicationContext
             }
             if (!hasSmsKey) d.execSQL("ALTER TABLE tx ADD COLUMN sms_key TEXT")
             d.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS tx_sms_key_unique ON tx(sms_key) WHERE sms_key IS NOT NULL")
+        }
+        if (oldVersion < 3) {
+            d.execSQL("CREATE INDEX IF NOT EXISTS tx_account_ts ON tx(account_id,ts,id)")
         }
     }
 
@@ -71,7 +75,6 @@ internal fun isTransferPair(a: Tx, b: Tx): Boolean {
 }
 
 object Repo {
-    private const val MAX_FEE = 3000L
     private const val WINDOW = 5 * 60 * 1000L
     private const val TCOLS = "id,account_id,ts,type,amount,balance,fee,group_id,status,raw,note,sms_key"
 
@@ -101,10 +104,11 @@ object Repo {
 
     @Synchronized
     fun addAccount(c: Context, name: String, sender: String, hint: String): Long {
+        require(name.isNotBlank() && sender.isNotBlank())
         val cv = ContentValues().apply {
-            put("name", name)
-            put("sender", sender)
-            put("hint", hint)
+            put("name", name.trim())
+            put("sender", sender.trim())
+            put("hint", hint.trim())
         }
         return w(c).insert("accounts", null, cv)
     }
@@ -117,12 +121,19 @@ object Repo {
             val hinted = matches.filter { it.hint.isNotEmpty() && hint.endsWith(it.hint) }
             if (hinted.size == 1) return hinted.first()
             if (hinted.size > 1) return null
+            if (matches.size > 1 || matches.singleOrNull()?.hint?.isNotEmpty() == true) return null
         }
         return matches.singleOrNull()
     }
 
     @Synchronized
     fun insertTx(c: Context, t: Tx): Long {
+        if (t.accountId <= 0L || t.ts <= 0L || t.type !in listOf("in", "out") ||
+            t.amount <= 0L || t.fee < 0L || t.status !in listOf("pending", "saved")) return -1L
+        val accountExists = w(c).rawQuery(
+            "SELECT 1 FROM accounts WHERE id=?", arrayOf(t.accountId.toString())
+        ).use { it.moveToFirst() }
+        if (!accountExists) return -1L
         val cv = ContentValues().apply {
             put("account_id", t.accountId)
             put("ts", t.ts)
