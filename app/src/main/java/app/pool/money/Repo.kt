@@ -282,17 +282,45 @@ object Repo {
     }
 
     @Synchronized
-    fun link(c: Context, o: Tx, i: Tx) {
+    fun link(c: Context, o: Tx, i: Tx): Boolean {
+        if (o.id <= 0L || i.id <= 0L || o.id == i.id) return false
         val d = w(c)
-        val fee = o.amount - i.amount
         d.beginTransaction()
+        var linked = false
         try {
-            d.execSQL("UPDATE tx SET group_id = ?, fee = ? WHERE id = ?", arrayOf<Any>(o.id, fee, o.id))
-            d.execSQL("UPDATE tx SET group_id = ?, fee = 0 WHERE id = ?", arrayOf<Any>(o.id, i.id))
-            d.setTransactionSuccessful()
+            fun current(id: Long): Tx? = d.rawQuery(
+                "SELECT $TCOLS FROM tx WHERE id = ?", arrayOf(id.toString())
+            ).use { if (it.moveToFirst()) toTx(it) else null }
+
+            val currentOut = current(o.id)
+            val currentIn = current(i.id)
+            if (currentOut == null || currentIn == null ||
+                currentOut.type != "out" || currentIn.type != "in" ||
+                !isTransferPair(currentOut, currentIn)
+            ) return false
+
+            val fee = currentOut.amount - currentIn.amount
+            val outUpdate = d.compileStatement(
+                "UPDATE tx SET group_id = ?, fee = ? WHERE id = ? AND group_id IS NULL"
+            )
+            outUpdate.bindLong(1, currentOut.id)
+            outUpdate.bindLong(2, fee)
+            outUpdate.bindLong(3, currentOut.id)
+            val outChanged = outUpdate.executeUpdateDelete()
+
+            val inUpdate = d.compileStatement(
+                "UPDATE tx SET group_id = ?, fee = 0 WHERE id = ? AND group_id IS NULL"
+            )
+            inUpdate.bindLong(1, currentOut.id)
+            inUpdate.bindLong(2, currentIn.id)
+            val inChanged = inUpdate.executeUpdateDelete()
+
+            linked = outChanged == 1 && inChanged == 1
+            if (linked) d.setTransactionSuccessful()
         } finally {
             d.endTransaction()
         }
+        return linked
     }
 
     @Synchronized
