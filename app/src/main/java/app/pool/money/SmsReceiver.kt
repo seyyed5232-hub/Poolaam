@@ -27,8 +27,12 @@ class ConfirmReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         val id = i.getLongExtra("id", -1L)
         if (id < 0) return
+        val transferPeer = Repo.transferPeerForTransaction(c, id)
         val saved = Repo.setSaved(c, id)
         Notifier.cancel(c, id)
-        if (saved) Notifier.showSaved(c, id)
+        if (saved) {
+            transferPeer?.let { Notifier.cancel(c, it.id) }
+            Notifier.showSaved(c, id)
+        }
     }
 }
