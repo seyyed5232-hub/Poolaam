@@ -198,6 +198,8 @@ private class SwipeSheetLayout(c: Context) : LinearLayout(c) {
 
 internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
     val act = this
+    val transferPeer = t.groupId?.let { Repo.transferPeer(act, it, t.id) }
+    val isValidTransfer = transferPeer != null
     val dlg = Dialog(this)
     dlg.requestWindowFeature(Window.FEATURE_NO_TITLE)
 
@@ -284,7 +286,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
     var catValueTv: TextView? = null
     var catIconView: IconView? = null
 
-    if (t.groupId == null) {
+    if (!isValidTransfer) {
         val chipsRow = LinearLayout(this)
         chipsRow.orientation = LinearLayout.HORIZONTAL
         chipsRow.gravity = Gravity.CENTER_VERTICAL
@@ -385,15 +387,18 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
 
     infoCard.addView(valueRow("حساب", accNameFull, chip = true))
 
-    if (t.groupId != null) {
+    if (isValidTransfer) {
         addDivider()
-        val peer = Repo.transferPeer(act, t.groupId, t.id)
+        val peer = transferPeer
         val outTx = if (t.type == "out") t else peer
         val inTx = if (t.type == "in") t else peer
         val fromName = outTx?.let { o -> Repo.accounts(act).firstOrNull { it.id == o.accountId }?.name } ?: accNameFull
         val toName = inTx?.let { i -> Repo.accounts(act).firstOrNull { it.id == i.accountId }?.name }
             ?: peer?.let { p -> Repo.accounts(act).firstOrNull { it.id == p.accountId }?.name } ?: "?"
         infoCard.addView(valueRow("انتقال", "از $fromName به $toName"))
+    } else if (t.groupId != null) {
+        addDivider()
+        infoCard.addView(valueRow("وضعیت گروه", "گروه انتقال نامعتبر"))
     }
 
     addDivider()
@@ -405,7 +410,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
         infoCard.addView(valueRow("کارمزد", "${Money.fmt(t.fee)} تومان", monoValue = true))
     }
 
-    if (t.groupId == null) {
+    if (!isValidTransfer) {
         addDivider()
         val initialCat = currentParts.getOrNull(1) ?: if (t.type == "in") "درآمد" else "سایر"
         val catRow = LinearLayout(this)
@@ -699,7 +704,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
     }
     // Transfers are represented by a linked pair and do not have an editable
     // expense/income category. Keep this action off their details sheet.
-    if (t.groupId == null) {
+    if (!isValidTransfer) {
         actionsRow.addView(editBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
             leftMargin = dp(act, 5)
         })
@@ -716,7 +721,6 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
                 message = "این تراکنش حذف بشه؟",
                 positive = "حذف"
             ) {
-                val transferPeer = t.groupId?.let { Repo.transferPeer(act, it, t.id) }
                 val deleted = Repo.deleteTx(act, t.id)
                 if (deleted) {
                     Notifier.cancel(act, t.id)
@@ -749,7 +753,6 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
             background = roundBg(NC.WHITE, 0, 12)
             setPadding(0, dp(act, 12), 0, dp(act, 12))
             setOnClickListener {
-                val transferPeer = t.groupId?.let { Repo.transferPeer(act, it, t.id) }
                 if (Repo.setSaved(act, t.id)) {
                     Notifier.cancel(act, t.id)
                     transferPeer?.let { Notifier.cancel(act, it.id) }
