@@ -81,7 +81,11 @@ object Jalali {
     }
 
     fun today(): JDate = fromMillis(System.currentTimeMillis())
-    fun todayStart(): Long = toMillis(today().jy, today().jm, today().jd)
+    fun todayStart(): Long {
+        // Read the local date once so a midnight boundary cannot mix two dates.
+        val date = today()
+        return toMillis(date.jy, date.jm, date.jd)
+    }
     fun monthName(jm: Int): String = monthNames.getOrElse(jm) { "" }
 
     fun weekdayShort(ts: Long): String {
