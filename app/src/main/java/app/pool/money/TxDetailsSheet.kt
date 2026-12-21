@@ -230,14 +230,14 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
     val accNameFull = accObj?.name ?: accName
 
     val title = when {
-        t.groupId != null -> "انتقال بین حساب‌ها"
+        isValidTransfer -> "انتقال بین حساب‌ها"
         currentParts.isNotEmpty() && currentParts[0].isNotBlank() -> currentParts[0]
         t.type == "in" -> "واریز"
         else -> accNameFull
     }
     val typeLabel = when {
-        t.groupId != null && t.type == "out" -> "انتقال خروجی"
-        t.groupId != null -> "انتقال ورودی"
+        isValidTransfer && t.type == "out" -> "انتقال خروجی"
+        isValidTransfer -> "انتقال ورودی"
         t.type == "in" -> "واریز"
         else -> "برداشت"
     }
@@ -734,11 +734,11 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
         }
     }
     actionsRow.addView(delBtn, LinearLayout.LayoutParams(
-        if (t.groupId == null) 0 else LinearLayout.LayoutParams.MATCH_PARENT,
+        if (!isValidTransfer) 0 else LinearLayout.LayoutParams.MATCH_PARENT,
         LinearLayout.LayoutParams.WRAP_CONTENT,
-        if (t.groupId == null) 1f else 0f
+        if (!isValidTransfer) 1f else 0f
     ).apply {
-        if (t.groupId == null) rightMargin = dp(act, 5)
+        if (!isValidTransfer) rightMargin = dp(act, 5)
     })
 
     root.addView(actionsRow, LinearLayout.LayoutParams(
