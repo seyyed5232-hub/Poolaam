@@ -14,6 +14,14 @@ class NavMessagesTest {
         assertEquals(0, safePercentDelta(100L, 0L))
     }
 
+
+    @Test
+    fun safe_percent_delta_handles_budget_ratios_without_multiplication_overflow() {
+        assertEquals(100, safePercentDelta(Long.MAX_VALUE, Long.MAX_VALUE))
+        assertEquals(Int.MAX_VALUE, safePercentDelta(Long.MAX_VALUE, 1L))
+        assertEquals(50, safePercentDelta(1L, 2L))
+    }
+
     @Test
     fun compactToman_formatsMillionsAndThousands() {
         assertEquals("۱۲٫۷ میلیون", compactToman(12_700_000L))
