@@ -67,15 +67,20 @@ class ReportCalcTest {
     }
 
     @Test
-    fun month_rows_31_days() {
-        val now = shamsi(1405, 12, 15) + 3600_000L
+    fun month_rows_respect_31_day_months() {
+        val now = shamsi(1405, 1, 15) + 3600_000L
         val r = ReportCalc.buildReport(ReportPeriod.MONTH, 0, null, emptyList(), now)
-        assertEquals(6, r.rows.size)
-        val lastLabel = r.rows[5].label
-        assertTrue(
-            "برچسب ردیف آخر باید ۲۶–۲۹ یا ۲۶–۳۰ باشد ولی بود: $lastLabel",
-            lastLabel == "۲۶–۲۹" || lastLabel == "۲۶–۳۰"
-        )
+        assertEquals(7, r.rows.size)
+        assertEquals("۲۶–۳۱", r.rows.last().label)
+    }
+
+    @Test
+    fun esfand_length_matches_leap_and_common_years() {
+        assertEquals(30, Jalali.daysInMonth(1403, 12))
+        assertEquals(29, Jalali.daysInMonth(1404, 12))
+        assertEquals(29, Jalali.daysInMonth(1405, 12))
+        assertEquals(31, Jalali.daysInMonth(1405, 6))
+        assertEquals(30, Jalali.daysInMonth(1405, 7))
     }
 
     @Test
