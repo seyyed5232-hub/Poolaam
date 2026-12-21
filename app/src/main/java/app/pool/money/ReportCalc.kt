@@ -4,8 +4,6 @@ import java.util.Calendar
 
 object ReportCalc {
 
-    private const val DAY_MS = 86_400_000L
-
     // طبق پرامپت Claude
     fun maxOffset(period: ReportPeriod): Int = when (period) {
         ReportPeriod.DAY -> 60
@@ -59,7 +57,7 @@ object ReportCalc {
                 val end = addDays(today, 1 - off * 7)
                 val start = addDays(end, -7)
                 val s = Jalali.fromMillis(start)
-                val e = Jalali.fromMillis(end - DAY_MS)
+                val e = Jalali.fromMillis(addDays(end, -1))
                 val text = if (s.jm == e.jm) {
                     "${faNumS(s.jd)} تا ${faNumS(e.jd)} ${Jalali.monthName(e.jm)}"
                 } else {
