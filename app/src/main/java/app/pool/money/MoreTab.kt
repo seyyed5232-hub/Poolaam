@@ -216,9 +216,13 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
     addTool("3) افزودن بانک از پیامک‌ها") { pickBank() }
     addTool("تست پیامک نمونه و نوتیف") { showTestSmsDialog() }
     addTool("ثبت یک انتقال نمونه بین دو حساب") {
-        ExtraDb.addDemoTransfer(act)
-        toast("انتقال نمونه ثبت شد")
-        act.refresh(true)
+        val transferId = ExtraDb.addDemoTransfer(act)
+        if (transferId > 0L) {
+            toast("انتقال نمونه ثبت شد")
+            act.refresh(true)
+        } else {
+            toast("ثبت انتقال نمونه ناموفق بود")
+        }
     }
     addTool("بارگذاری داده‌های نمونه (تراکنش/اقساط/اشخاص/دارایی)") {
         ExtraDb.seedDemo(act)
