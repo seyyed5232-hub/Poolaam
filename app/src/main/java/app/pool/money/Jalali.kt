@@ -189,6 +189,36 @@ object Jalali {
         )
     }
 
+    internal fun parseManualDateTime(dateText: String, timeText: String): Long? {
+        fun normalizeDigits(value: String): String = value.map { ch ->
+            when (ch) {
+                in '\u06F0'..'\u06F9' -> '0' + (ch - '\u06F0')
+                in '\u0660'..'\u0669' -> '0' + (ch - '\u0660')
+                else -> ch
+            }
+        }.joinToString("")
+
+        val dateParts = normalizeDigits(dateText.trim()).split("/")
+        if (dateParts.size != 3) return null
+        val jy = dateParts[0].toIntOrNull() ?: return null
+        val jm = dateParts[1].toIntOrNull() ?: return null
+        val jd = dateParts[2].toIntOrNull() ?: return null
+        if (jy !in breakYears.first() until breakYears.last()) return null
+        if (jm !in 1..12 || jd !in 1..daysInMonth(jy, jm)) return null
+
+        val time = Regex("^([0-9]{1,2}):([0-9]{2})$").matchEntire(normalizeDigits(timeText.trim()))
+            ?: return null
+        val hour = time.groupValues[1].toIntOrNull() ?: return null
+        val minute = time.groupValues[2].toIntOrNull() ?: return null
+        if (hour !in 0..23 || minute !in 0..59) return null
+
+        return try {
+            toMillis(jy, jm, jd, hour, minute).takeIf { it > 0L }
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+    }
+
     fun parseIso(s: String): Long? {
         val normalized = s.trim().map { ch ->
             when (ch) {
