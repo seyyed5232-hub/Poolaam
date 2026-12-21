@@ -42,6 +42,16 @@ class InstallmentDateTest {
     }
 
     @Test
+    fun person_settlement_handles_partial_full_and_long_boundary_amounts() {
+        assertEquals(70L, settledPersonAmount(100L, 30L))
+        assertEquals(0L, settledPersonAmount(100L, 150L))
+        assertEquals(-70L, settledPersonAmount(-100L, 30L))
+        assertEquals(0L, settledPersonAmount(-100L, 150L))
+        assertEquals(-1L, settledPersonAmount(Long.MIN_VALUE, Long.MAX_VALUE))
+        assertEquals(0L, settledPersonAmount(Long.MAX_VALUE, Long.MAX_VALUE))
+    }
+
+    @Test
     fun signed_calendar_day_offsets_remain_available_for_demo_dates() {
         val start = Jalali.toMillis(1405, 1, 1, 12, 0)
         val previous = advanceInstallmentDue(start, -1)
