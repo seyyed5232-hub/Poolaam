@@ -198,32 +198,67 @@ class MainActivity : Activity() {
     }
 
     internal fun addInstDialog() {
-        val knownProviders = listOf("اسنپ پی", "دیجی‌پی", "تارا")
-        val existingProviders = ExtraDb.insts(this).map { it.provider }.filter { it.isNotBlank() }
-        val providers = (knownProviders + existingProviders).distinct()
-        val freeOption = "دسته‌بندی آزاد…"
-        val choices = providers + freeOption
-
-        showNothingList("دسته‌بندی اصلی", choices) { index ->
-            val selected = choices.getOrNull(index) ?: return@showNothingList
-            if (selected == freeOption) {
-                showNothingInput(
-                    "دسته‌بندی آزاد",
-                    hint = "نام دسته‌بندی دلخواه"
-                ) { customProvider ->
-                    if (customProvider.isBlank()) {
-                        toast("نام دسته‌بندی را وارد کن")
-                    } else {
-                        showInstDetailsDialog(customProvider)
+        val defaults = listOf("اسنپ‌پی", "دیجی‌پی", "تارا", "سایر")
+        if (ExtraDb.installmentCategories(this).isEmpty()) {
+            defaults.forEach { ExtraDb.addInstallmentCategory(this, it) }
+        }
+        fun openCreateCategory() {
+            showNothingInput("دسته‌بندی جدید", hint = "نام دسته‌بندی") { raw ->
+                val name = raw.trim()
+                if (name.isBlank()) {
+                    toast("نام دسته‌بندی را وارد کن")
+                } else {
+                    val id = ExtraDb.addInstallmentCategory(this, name)
+                    if (id <= 0L) toast("ساخت دسته‌بندی انجام نشد")
+                    else showInstDetailsDialog(name, id)
+                }
+            }
+        }
+        fun manageCategories() {
+            val categories = ExtraDb.installmentCategories(this)
+            val labels = categories.map { it.name } + "＋ دسته جدید"
+            if (labels.isEmpty()) return
+            showNothingList("مدیریت دسته‌بندی‌ها", labels) { index ->
+                val selected = categories.getOrNull(index)
+                if (selected == null) {
+                    openCreateCategory()
+                } else {
+                    showNothingList("دسته‌بندی · ${selected.name}", listOf("تغییر نام", "حذف دسته‌بندی", "بازگشت")) { action ->
+                        when (action) {
+                            0 -> showNothingInput("تغییر نام دسته‌بندی", initial = selected.name, hint = "نام جدید") { raw ->
+                                val name = raw.trim()
+                                if (name.isBlank()) toast("نام دسته‌بندی نمی‌تواند خالی باشد")
+                                else if (ExtraDb.renameInstallmentCategory(this, selected.id, name)) toast("نام دسته‌بندی تغییر کرد")
+                                else toast("تغییر نام انجام نشد؛ شاید این نام قبلاً وجود دارد")
+                            }
+                            1 -> showNothingList("حذف دسته‌بندی", listOf("حذف دسته‌بندی و نگه‌داشتن اقساط بدون دسته", "انصراف")) { confirm ->
+                                if (confirm == 0) {
+                                    if (ExtraDb.deleteInstallmentCategory(this, selected.id)) {
+                                        toast("دسته‌بندی حذف شد؛ اقساط باقی مانده‌اند")
+                                        refresh(true)
+                                    } else toast("حذف دسته‌بندی انجام نشد")
+                                }
+                            }
+                        }
                     }
                 }
-            } else {
-                showInstDetailsDialog(selected)
+            }
+        }
+        val categories = ExtraDb.installmentCategories(this)
+        val choices = categories.map { it.name } + listOf("＋ دسته‌بندی جدید", "مدیریت دسته‌ها")
+        showNothingList("دسته‌بندی قسط", choices) { index ->
+            when (index) {
+                in categories.indices -> {
+                    val category = categories[index]
+                    showInstDetailsDialog(category.name, category.id)
+                }
+                categories.size -> openCreateCategory()
+                categories.size + 1 -> manageCategories()
             }
         }
     }
 
-    private fun showInstDetailsDialog(provider: String) {
+    private fun showInstDetailsDialog(provider: String, categoryId: Long? = null) {
         showNothingMultiInput(
             "قسط جدید · $provider",
             listOf(
@@ -238,15 +273,16 @@ class MainActivity : Activity() {
             if (amt <= 0L || cnt !in 1..36 || amt > Long.MAX_VALUE / cnt.toLong()) {
                 toast("مبلغ باید مثبت باشد و تعداد اقساط بین ۱ تا ۳۶ باشد")
             } else {
-                ExtraDb.addInst(
+                val id = ExtraDb.addInst(
                     this,
                     provider,
                     title,
                     amt,
                     cnt,
-                    advanceInstallmentDue(Jalali.todayStart(), 5)
+                    advanceInstallmentDue(Jalali.todayStart(), 5),
+                    categoryId = categoryId
                 )
-                refresh(true)
+                if (id > 0L) refresh(true) else toast("ثبت قسط انجام نشد؛ دوباره تلاش کن")
             }
         }
     }
