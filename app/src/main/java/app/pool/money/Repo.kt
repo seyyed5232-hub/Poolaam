@@ -49,6 +49,13 @@ class Db private constructor(c: Context) : SQLiteOpenHelper(c.applicationContext
                 found
             }
             if (!hasSmsKey) d.execSQL("ALTER TABLE tx ADD COLUMN sms_key TEXT")
+            // Older installations may contain duplicate keys from repeated SMS
+            // delivery before the unique index existed. Keep one canonical row
+            // per key and clear only the duplicate key values; never delete transactions.
+            d.execSQL(
+                "UPDATE tx SET sms_key=NULL WHERE sms_key IS NOT NULL " +
+                    "AND id NOT IN (SELECT MIN(id) FROM tx WHERE sms_key IS NOT NULL GROUP BY sms_key)"
+            )
             d.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS tx_sms_key_unique ON tx(sms_key) WHERE sms_key IS NOT NULL")
         }
         if (oldVersion < 3) {
