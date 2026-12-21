@@ -37,7 +37,7 @@ object SmsParser {
         RegexOption.IGNORE_CASE
     )
     private val balanceRe = Regex("(?:مانده|موجودی)[^0-9\\n]{0,15}([0-9][0-9,]*)")
-    private val leadSignRe = Regex("(?m)^[ \\t]*([+\\-])[ \\t]*([0-9][0-9,]*)")
+    private val leadSignRe = Regex("(?m)^[ \\t]*([+\\-])[ \\t]*([0-9][0-9,]*)(?![0-9,/])")
     private val trailSignRe = Regex("(?m)([0-9][0-9,]*)[ \\t]*([+\\-])[ \\t]*\$")
     private val keywordRe = Regex(
         "(?:مبلغ|برداشت|واریز|خرید|پرداخت|انتقال|دریافت)(?:(?!کارت|شماره|حساب)[^0-9\\n]){0,20}([0-9][0-9,]*)"
