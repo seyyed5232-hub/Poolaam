@@ -21,7 +21,7 @@ private fun esDp(c: android.content.Context, n: Int) = (n * c.resources.displayM
 private fun esDp(c: android.content.Context, n: Float) = (n * c.resources.displayMetrics.density + 0.5f).toInt() // fractional dp for vector stroke widths
 private fun esBg(color: Int, radius: Int) = GradientDrawable().apply { setColor(color); cornerRadius = radius.toFloat() }
 private fun esText(c: android.content.Context, value: String, size: Float, color: Int, bold: Boolean = false) =
-    TextView(c).apply { text=value; textSize=size; setTextColor(color); typeface=try { c.fontText(if (bold) 600 else 400) } catch (_: Throwable) { Typeface.create("sans-serif", if (bold) Typeface.BOLD else Typeface.NORMAL) }; includeFontPadding=false; gravity=Gravity.CENTER_VERTICAL }
+    TextView(c).apply { text=value; textSize=size; setTextColor(color); typeface=try { c.fontText(400) } catch (_: Throwable) { Typeface.create("sans-serif", Typeface.NORMAL) }; includeFontPadding=false; gravity=Gravity.CENTER_VERTICAL }
 
 private class InstallmentGlyph(c: android.content.Context, private val kind: String, private val tint: Int) : View(c) {
     private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
@@ -47,10 +47,11 @@ private class InstallmentGlyph(c: android.content.Context, private val kind: Str
         canvas.restore()
     }
 }
-private fun esGlyph(c: android.content.Context, kind: String, color: Int, size: Int = 40): View =
-    FrameLayout(c).apply {
-        background = esBg(Color.rgb(34,34,34), esDp(c,12))
-        addView(InstallmentGlyph(c,kind,color), FrameLayout.LayoutParams(-1,-1))
+private fun esGlyph(c: android.content.Context, kind: String, color: Int, size: Int = 20): View =
+    IconView(c).apply {
+        this.kind = when(kind) { "bag" -> "basket"; "layers" -> "layers"; "check" -> "check"; "calendar" -> "calendar"; "repeat" -> "repeat"; "bell" -> "bell"; "message" -> "message"; "trash" -> "tag"; else -> kind }
+        this.color = color
+        boxed = false
         layoutParams = LinearLayout.LayoutParams(esDp(c,size),esDp(c,size))
     }
 
@@ -82,17 +83,16 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
     val body=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; setPadding(0,esDp(act,8),0,esDp(act,18)) }
     val header=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL }
     val headerText=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL }
-    val providerTitle=esText(act,provider,22f,white,true)
+    val providerTitle=esText(act,provider,16f,white)
     headerText.addView(providerTitle)
-    headerText.addView(esText(act,inst.title,13f,muted).apply { setPadding(0,esDp(act,4),0,0) })
+    headerText.addView(esText(act,inst.title,12f,muted).apply { setPadding(0,esDp(act,4),0,0) })
     header.addView(headerText,LinearLayout.LayoutParams(-1,-2))
     body.addView(header)
 
-    val amountRow=LinearLayout(act).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; gravity=Gravity.CENTER_VERTICAL; setPadding(0,esDp(act,18),0,0) }
-    val amount=EditText(this).apply { setText(inst.instAmount.toString()); setTextColor(white); setHintTextColor(muted); textSize=50f; typeface=try { act.fontText(300) } catch (_: Throwable) { Typeface.create("sans-serif-light",0) }; inputType=InputType.TYPE_CLASS_NUMBER; setSingleLine(true); background=null; gravity=Gravity.RIGHT or Gravity.CENTER_VERTICAL; includeFontPadding=true; setPadding(0,esDp(act,3),0,esDp(act,8)) }
+    val amountRow=LinearLayout(act).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_LTR; gravity=Gravity.CENTER_VERTICAL; setPadding(0,esDp(act,18),0,0) }
+    val amount=EditText(this).apply { setText(inst.instAmount.toString()); setTextColor(white); setHintTextColor(muted); textSize=50f; typeface=try { Typeface.create(act.fontSpaceMonoReport(),Typeface.BOLD) } catch (_: Throwable) { Typeface.create("monospace",Typeface.BOLD) }; inputType=InputType.TYPE_CLASS_NUMBER; setSingleLine(true); background=null; gravity=Gravity.RIGHT or Gravity.CENTER_VERTICAL; textDirection=View.TEXT_DIRECTION_LTR; includeFontPadding=true; setPadding(0,esDp(act,3),0,esDp(act,8)) }
     amountRow.addView(amount,LinearLayout.LayoutParams(0,esDp(act,78),1f))
-    amountRow.addView(esText(act,"تومان",17f,muted).apply { gravity=Gravity.CENTER_VERTICAL; setPadding(esDp(act,8),0,0,esDp(act,2)) })
-    amountRow.addView(esGlyph(act,"pencil",muted,28),LinearLayout.LayoutParams(esDp(act,28),esDp(act,28)).apply { marginStart=esDp(act,5) })
+    amountRow.addView(esText(act,"تومان",17f,muted).apply { gravity=Gravity.CENTER_VERTICAL; setPadding(esDp(act,10),0,0,esDp(act,2)) })
     body.addView(amountRow)
     val summary=esText(act,"",12f,muted).apply { typeface=Typeface.MONOSPACE; gravity=Gravity.RIGHT; setPadding(0,esDp(act,5),0,esDp(act,9)) }
     body.addView(summary)
@@ -135,11 +135,11 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
     val fields=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; background=esBg(group,esDp(act,18)); setPadding(esDp(act,14),esDp(act,6),esDp(act,14),esDp(act,6)) }
     fun label(s:String, glyph:String):View = LinearLayout(act).apply {
         orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL
-        addView(esGlyph(act,glyph,muted,34))
-        addView(esText(act,s,13f,muted),LinearLayout.LayoutParams(0,-2,1f).apply { marginEnd=esDp(act,10) })
+        addView(esGlyph(act,glyph,muted,20))
+        addView(esText(act,s,12f,muted),LinearLayout.LayoutParams(0,-2,1f).apply { marginStart=esDp(act,10) })
     }
     fun divider()=fields.addView(View(act).apply { setBackgroundColor(Color.rgb(42,42,42)) },LinearLayout.LayoutParams(-1,esDp(act,1)))
-    val titleEdit=EditText(this).apply { setText(inst.title); setTextColor(white); setHintTextColor(muted); textSize=14f; hint="مثلاً هدفون"; setSingleLine(true); background=null; gravity=Gravity.RIGHT or Gravity.CENTER_VERTICAL; inputType=InputType.TYPE_CLASS_TEXT }
+    val titleEdit=EditText(this).apply { setText(inst.title); setTextColor(white); setHintTextColor(muted); textSize=16f; typeface=act.fontText(400); hint="مثلاً هدفون"; setSingleLine(true); background=null; gravity=Gravity.LEFT or Gravity.CENTER_VERTICAL; inputType=InputType.TYPE_CLASS_TEXT }
     val titleWrap=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; setPadding(0,esDp(act,9),0,esDp(act,9)); addView(label("عنوان خرید","bag"),LinearLayout.LayoutParams(0,-2,1f)); titleEdit.gravity=Gravity.LEFT or Gravity.CENTER_VERTICAL; titleEdit.setPadding(esDp(act,4),0,0,0); addView(titleEdit,LinearLayout.LayoutParams(0,esDp(act,42),1f)) }
     fields.addView(titleWrap); divider()
 
@@ -158,7 +158,7 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
     val paidRow=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; addView(label("پرداخت‌شده","check"),LinearLayout.LayoutParams(0,-2,1f)); addView(stepper(paidVal,{paid=(paid-1).coerceAtLeast(0);paidVal.text=paid.toString();updateProgress()},{paid=(paid+1).coerceAtMost(total);paidVal.text=paid.toString();updateProgress()})); setPadding(0,esDp(act,10),0,esDp(act,10)) }
     fields.addView(paidRow); divider()
 
-    val due=EditText(this).apply { setText(Jalali.formatIso(inst.firstDueTs).substringBefore(" ")); setTextColor(white); setHintTextColor(muted); textSize=14f; hint="۱۴۰۵/۰۹/۲۴"; setSingleLine(true); background=null; inputType=InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_DATE; gravity=Gravity.RIGHT or Gravity.CENTER_VERTICAL }
+    val due=EditText(this).apply { setText(Jalali.formatIso(inst.firstDueTs).substringBefore(" ")); setTextColor(white); setHintTextColor(muted); textSize=16f; typeface=act.fontText(400); hint="۱۴۰۵/۰۹/۲۴"; setSingleLine(true); background=null; inputType=InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_DATE; gravity=Gravity.LEFT or Gravity.CENTER_VERTICAL }
     fields.addView(LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; setPadding(0,esDp(act,10),0,esDp(act,10)); addView(label("سررسید بعدی","calendar"),LinearLayout.LayoutParams(0,-2,1f)); due.gravity=Gravity.LEFT or Gravity.CENTER_VERTICAL; due.setPadding(esDp(act,4),0,0,0); addView(due,LinearLayout.LayoutParams(0,esDp(act,42),1f)) })
     divider()
 
@@ -180,12 +180,7 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
         intervalRow.addView(v,LinearLayout.LayoutParams(0,esDp(act,38),1f).apply { if(pair.second!=7) marginStart=esDp(act,5) })
     }
     updateIntervals(); intervalWrap.addView(intervalRow,LinearLayout.LayoutParams(0,-2,1f)); fields.addView(intervalWrap)
-    fields.addView(View(act).apply { setBackgroundColor(Color.rgb(42,42,42)) },LinearLayout.LayoutParams(-1,esDp(act,1)))
-    fields.addView(LinearLayout(act).apply {
-        orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL
-        addView(label("پرداخت از","card"),LinearLayout.LayoutParams(-1,esDp(act,42)))
-        setPadding(0,esDp(act,8),0,esDp(act,8))
-    })
+    
     body.addView(fields,LinearLayout.LayoutParams(-1,-2).apply { topMargin=esDp(act,18) })
 
     val reminderTitle=esText(act,"یادآور",13f,muted).apply { setPadding(0,esDp(act,22),0,esDp(act,10)) }
@@ -237,11 +232,11 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
     root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
 
     val footer=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; gravity=Gravity.CENTER_VERTICAL; setPadding(0,esDp(act,10),0,esDp(act,4)) }
-    val save=esText(act,"ذخیره تغییرات",14f,Color.BLACK,true).apply { gravity=Gravity.CENTER; background=esBg(white,esDp(act,15)) }
+    val save=esText(act,"ذخیره تغییرات",16f,Color.BLACK).apply { gravity=Gravity.CENTER; background=esBg(white,esDp(act,15)) }
     val delete=LinearLayout(act).apply {
         orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER; background=esBg(chip,esDp(act,15))
-        addView(InstallmentGlyph(act,"trash",red),LinearLayout.LayoutParams(esDp(act,22),esDp(act,22)))
-        addView(esText(act,"حذف قسط",14f,red,true).apply { gravity=Gravity.CENTER },LinearLayout.LayoutParams(-2,-2).apply { marginStart=esDp(act,8) })
+        addView(esGlyph(act,"trash",red,16),LinearLayout.LayoutParams(esDp(act,16),esDp(act,16)))
+        addView(esText(act,"حذف قسط",12f,red).apply { gravity=Gravity.CENTER },LinearLayout.LayoutParams(-2,-2).apply { marginStart=esDp(act,8) })
     }
     footer.addView(save,LinearLayout.LayoutParams(0,esDp(act,50),1f).apply { marginEnd=esDp(act,6) })
     footer.addView(delete,LinearLayout.LayoutParams(0,esDp(act,50),1f).apply { marginStart=esDp(act,6) })
