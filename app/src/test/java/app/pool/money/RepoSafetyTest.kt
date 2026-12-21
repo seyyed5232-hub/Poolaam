@@ -57,6 +57,27 @@ class RepoSafetyTest {
     }
 
     @Test
+    fun sms_key_migration_adds_column_deduplicates_keys_and_creates_partial_unique_index() {
+        val freshLegacy = smsKeyMigrationStatements(oldVersion = 1, hasSmsKey = false)
+        assertEquals(
+            listOf(
+                "ALTER TABLE tx ADD COLUMN sms_key TEXT",
+                "UPDATE tx SET sms_key=NULL WHERE sms_key IS NOT NULL AND id NOT IN (SELECT MIN(id) FROM tx WHERE sms_key IS NOT NULL GROUP BY sms_key)",
+                "CREATE UNIQUE INDEX IF NOT EXISTS tx_sms_key_unique ON tx(sms_key) WHERE sms_key IS NOT NULL"
+            ),
+            freshLegacy
+        )
+
+        val legacyWithColumn = smsKeyMigrationStatements(oldVersion = 1, hasSmsKey = true)
+        assertEquals(2, legacyWithColumn.size)
+        assertTrue(legacyWithColumn.first().startsWith("UPDATE tx SET sms_key=NULL"))
+        assertTrue(legacyWithColumn.last().contains("UNIQUE INDEX"))
+
+        assertTrue(smsKeyMigrationStatements(oldVersion = 2, hasSmsKey = true).isEmpty())
+        assertTrue(smsKeyMigrationStatements(oldVersion = 4, hasSmsKey = true).isEmpty())
+    }
+
+    @Test
     fun transfer_matching_window_clamps_at_valid_timestamp_boundaries() {
         assertEquals(1L to 300_001L, transferWindowBounds(1L, 300_000L))
         assertEquals(
@@ -192,6 +213,14 @@ class RepoSafetyTest {
         val first = smsDedupeKey("BANK", 123456L, "برداشت ۱۰۰۰۰ تومان")
         assertEquals(first, smsDedupeKey("BANK", 123456L, "برداشت ۱۰۰۰۰ تومان"))
         assertTrue(first != smsDedupeKey("BANK", 123457L, "برداشت ۱۰۰۰۰ تومان"))
+    }
+
+    @Test
+    fun sms_dedupe_key_changes_when_sender_or_body_changes() {
+        val base = smsDedupeKey("BANK", 123456L, "برداشت ۱۰۰۰۰ تومان")
+        assertTrue(base != smsDedupeKey("OTHER", 123456L, "برداشت ۱۰۰۰۰ تومان"))
+        assertTrue(base != smsDedupeKey("BANK", 123456L, "واریز ۱۰۰۰۰ تومان"))
+        assertTrue(base != smsDedupeKey("BANK", 123457L, "برداشت ۱۰۰۰۰ تومان"))
     }
 
     @Test
