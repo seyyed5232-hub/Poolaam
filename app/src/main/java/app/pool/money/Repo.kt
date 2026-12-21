@@ -74,6 +74,18 @@ internal fun isTransferPair(a: Tx, b: Tx): Boolean {
     return outgoing.amount - incoming.amount in 0L..3000L
 }
 
+internal fun accountBalanceFromTransactions(transactions: List<Tx>): Long {
+    val saved = transactions.filter { it.status == "saved" }
+    val latest = saved.filter { it.balance != null }
+        .maxWithOrNull(compareBy<Tx> { it.ts }.thenBy { it.id })
+        ?: return saved.sumOf { if (it.type == "in") it.amount else -it.amount }
+
+    val delta = saved.asSequence()
+        .filter { it.ts > latest.ts || (it.ts == latest.ts && it.id > latest.id) }
+        .sumOf { if (it.type == "in") it.amount else -it.amount }
+    return (latest.balance ?: 0L) + delta
+}
+
 object Repo {
     private const val WINDOW = 5 * 60 * 1000L
     private const val TCOLS = "id,account_id,ts,type,amount,balance,fee,group_id,status,raw,note,sms_key"
@@ -186,26 +198,14 @@ object Repo {
 
     @Synchronized
     fun accountBalance(c: Context, accountId: Long): Long {
-        val d = w(c)
-        val latest = d.rawQuery(
-            "SELECT balance,ts,id FROM tx WHERE account_id=? AND balance IS NOT NULL ORDER BY ts DESC,id DESC LIMIT 1",
+        val rows = ArrayList<Tx>()
+        w(c).rawQuery(
+            "SELECT $TCOLS FROM tx WHERE account_id=? AND status='saved' ORDER BY ts ASC,id ASC",
             arrayOf(accountId.toString())
-        ).use { cur ->
-            if (cur.moveToFirst()) Triple(cur.getLong(0), cur.getLong(1), cur.getLong(2)) else null
+        ).use {
+            while (it.moveToNext()) rows.add(toTx(it))
         }
-        if (latest == null) {
-            return d.rawQuery(
-                "SELECT COALESCE(SUM(CASE WHEN type='in' THEN amount ELSE -amount END),0) " +
-                    "FROM tx WHERE account_id=? AND status='saved'",
-                arrayOf(accountId.toString())
-            ).use { if (it.moveToFirst()) it.getLong(0) else 0L }
-        }
-        val delta = d.rawQuery(
-            "SELECT COALESCE(SUM(CASE WHEN type='in' THEN amount ELSE -amount END),0) FROM tx " +
-                "WHERE account_id=? AND (ts>? OR (ts=? AND id>?))",
-            arrayOf(accountId.toString(), latest.second.toString(), latest.second.toString(), latest.third.toString())
-        ).use { if (it.moveToFirst()) it.getLong(0) else 0L }
-        return latest.first + delta
+        return accountBalanceFromTransactions(rows)
     }
 
     @Synchronized
