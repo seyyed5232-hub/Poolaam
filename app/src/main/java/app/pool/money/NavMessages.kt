@@ -174,7 +174,7 @@ private fun buildTab(
 object NavMessages {
 
     fun home(ctx: Context): NavTab {
-        val txs = Repo.txs(ctx, Int.MAX_VALUE)
+        val txs = Repo.txs(ctx, 300)
         val todayStart = Jalali.todayStart()
         val todayEnd = shiftLocalDays(todayStart, 1)
         val dayOfYear = dayOfYearShamsi(todayStart)
@@ -287,9 +287,6 @@ object NavMessages {
         val savedAccountId = ctx.getSharedPreferences("report_prefs", Context.MODE_PRIVATE)
             .getLong("account_id", -1L)
         val selectedAccountId = if (savedAccountId >= 0L) savedAccountId else null
-        val txs = Repo.txs(ctx, Int.MAX_VALUE).filter {
-            it.status == "saved" && (selectedAccountId == null || it.accountId == selectedAccountId)
-        }
         val todayStart = Jalali.todayStart()
         val dayOfYear = dayOfYearShamsi(todayStart)
         val jd = Jalali.fromMillis(todayStart)
@@ -301,10 +298,18 @@ object NavMessages {
         val weekStart = shiftLocalDays(todayStart, -6)
         val weekEnd = shiftLocalDays(todayStart, 1)
         val prevWeekStart = shiftLocalDays(weekStart, -7)
+        val from = minOf(prevMonthRange.first, prevWeekStart)
+        val to = maxOf(monthRange.second, weekEnd)
+        val txs = Repo.txsBetween(ctx, from, to).filter {
+            it.status == "saved" && (selectedAccountId == null || it.accountId == selectedAccountId)
+        }
 
-        val outTxs = txs.filter { it.type == "out" }
+        val outTxs = txs.filter { it.type == "out" && (it.groupId == null || it.fee > 0L) }.map {
+            if (it.groupId != null) it.copy(amount = it.fee, note = "انتقال · کارمزد انتقال · ") else it
+        }
+        val inTxs = txs.filter { it.type == "in" }
         val monthOutTxs = outTxs.filter { it.ts in monthRange.first until monthRange.second }
-        val monthInTxs = txs.filter { it.type == "in" && it.ts in monthRange.first until monthRange.second }
+        val monthInTxs = inTxs.filter { it.ts in monthRange.first until monthRange.second }
         val prevMonthOutTxs = outTxs.filter { it.ts in prevMonthRange.first until prevMonthRange.second }
         val weekOutTxs = outTxs.filter { it.ts in weekStart until weekEnd }
         val prevWeekOutTxs = outTxs.filter { it.ts in prevWeekStart until weekStart }
@@ -450,7 +455,7 @@ object NavMessages {
             }
         }
 
-        if (outTxs.isEmpty()) {
+        if (!Repo.hasSavedExpense(ctx, selectedAccountId)) {
             val v = pickVariant("report_no_data", dayOfYear, listOf("هنوز گزارشی نداریم", "گزارشی برای نمایش نیست", "داده‌ای برای گزارش نیست"))
             defs.add(MsgDef("report_no_data", "info", 15, false, v, "گزارشی نیست", "خالی", false))
             val v2 = pickVariant("report_no_data2", dayOfYear, listOf("با چند تراکنش پر می‌شه", "چند تراکنش ثبت کن"))
@@ -602,9 +607,9 @@ object NavMessages {
 
         val budget = ExtraDb.budget(ctx, jd.jy * 100 + jd.jm)
         val monthRange = shamsiMonthRange(todayStart)
-        val monthOut = Repo.txs(ctx, Int.MAX_VALUE)
-            .filter { it.status == "saved" && it.type == "out" && it.ts in monthRange.first until monthRange.second }
-            .sumOf { it.amount }
+        val monthOut = Repo.txsBetween(ctx, monthRange.first, monthRange.second)
+            .filter { it.status == "saved" && it.type == "out" && (it.groupId == null || it.fee > 0L) }
+            .sumOf { if (it.groupId == null) it.amount else it.fee }
 
         if (budget > 0) {
             val pct = ((monthOut * 100.0) / budget).toInt()
