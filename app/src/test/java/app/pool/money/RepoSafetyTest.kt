@@ -17,6 +17,12 @@ class RepoSafetyTest {
     ) = Tx(id, account, time, type, amount, null, 0L, group, status, "", "")
 
     @Test
+    fun legacy_tx_meta_schema_gets_memo_column_without_readding_existing_columns() {
+        assertTrue(txMetaNeedsMemoColumn(setOf("tx_id", "category", "title")))
+        assertFalse(txMetaNeedsMemoColumn(setOf("tx_id", "category", "title", "memo")))
+    }
+
+    @Test
     fun saturating_add_prevents_signed_long_overflow() {
         assertEquals(Long.MAX_VALUE, saturatingAdd(Long.MAX_VALUE - 2L, 10L))
         assertEquals(Long.MIN_VALUE, saturatingAdd(Long.MIN_VALUE + 2L, -10L))
