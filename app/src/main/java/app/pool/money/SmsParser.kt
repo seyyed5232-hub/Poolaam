@@ -28,7 +28,7 @@ object SmsParser {
 
     private val otp = Regex(
         "(?<![\\p{L}])رمز(?:\\u200c?(?:پویا|عبور)|\\s|[:：]|$)|" +
-            "کد\\s*(?:تایید|تأیید|فعال|پویا|یکبار\\s*مصرف|یک‌بار\\s*مصرف)|(?<![A-Za-z0-9])(?:otp|cvv2)(?![A-Za-z0-9])",
+            "کد\\s*(?:تایید|تأیید|فعال|پویا|یکبار\\s*مصرف|یک‌بار\\s*مصرف)|(?<![\\p{L}\\p{N}])(?:otp|cvv2)(?![\\p{L}\\p{N}])",
         RegexOption.IGNORE_CASE
     )
     private val urlRe = Regex("(?i)(https?://|www\\.|\\.com|\\.ir|\\.net|\\.org|t\\.me/|bit\\.ly|splus\\.ir|snapp\\.ir)")
