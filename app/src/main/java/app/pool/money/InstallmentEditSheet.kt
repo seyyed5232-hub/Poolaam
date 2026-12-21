@@ -101,7 +101,7 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
     var remindBefore=inst.remindBefore
     var remindDue=inst.remindDue
     var remindAfter=inst.remindAfter
-    var smsAutoPay=inst.smsAutoPay
+    var smsAutoPay=false
 
     val scroll=ScrollView(this).apply { isVerticalScrollBarEnabled=false; clipToPadding=false }
     val body=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; setPadding(0,esDp(act,8),0,esDp(act,18)) }
@@ -214,7 +214,7 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
     val reminderTitle=esText(act,"یادآور",12f,muted).apply { setPadding(0,esDp(act,22),0,esDp(act,10)) }
     body.addView(reminderTitle)
     val reminders=LinearLayout(act).apply { orientation=LinearLayout.VERTICAL; background=esBg(group,esDp(act,18)); setPadding(esDp(act,14),esDp(act,4),esDp(act,14),esDp(act,4)) }
-    fun reminderRow(text:String, glyph:String, initial:Boolean, changed:(Boolean)->Unit) {
+    fun reminderRow(text:String, glyph:String, initial:Boolean, enabled:Boolean=true, changed:(Boolean)->Unit) {
         var checked=initial
         val row=LinearLayout(act).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; setPadding(0,esDp(act,10),0,esDp(act,10)) }
         row.addView(esGlyph(act,glyph,muted,20))
@@ -247,6 +247,11 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
             knob.background=esBg(if(checked) Color.BLACK else Color.rgb(130,130,130),esDp(act,6))
             changed(checked)
         }
+        if(!enabled) {
+            row.alpha=0.42f
+            switch.isClickable=false
+            switch.isFocusable=false
+        }
         row.addView(switch,LinearLayout.LayoutParams(esDp(act,44),esDp(act,26)))
         reminders.addView(row)
         if(text!="با پیامک پرداخت، خودکار «پرداخت شد»") reminders.addView(View(act).apply { setBackgroundColor(Color.rgb(42,42,42)) },LinearLayout.LayoutParams(-1,esDp(act,1)))
@@ -254,7 +259,7 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
     reminderRow("۳ روز قبل از سررسید","bell",remindBefore){remindBefore=it}
     reminderRow("روز سررسید","bell",remindDue){remindDue=it}
     reminderRow("یک روز بعد، اگر پرداخت نشده","bell",remindAfter){remindAfter=it}
-    reminderRow("با پیامک پرداخت، خودکار «پرداخت شد»","message",smsAutoPay){smsAutoPay=it}
+    reminderRow("پرداخت خودکار با پیامک · فعلاً فعال نیست","message",false,enabled=false){}
     body.addView(reminders)
     scroll.addView(body)
     root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
@@ -325,7 +330,7 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
         val name=titleEdit.text.toString().trim()
         val amt=amount.text.toString().replace(",","").trim().toLongOrNull() ?: 0L
         val dueTs=Jalali.parseIso(due.text.toString().trim())
-        if(provider.isBlank() || name.isBlank() || amt<=0L || total !in 1..36 || paid !in 0..total || dueTs==null) {
+        if(provider.isBlank() || name.isBlank() || amt<=0L || amt>Long.MAX_VALUE/total.toLong() || total !in 1..36 || paid !in 0..total || dueTs==null) {
             toast("اطلاعات قسط کامل یا معتبر نیست"); return@setOnClickListener
         }
         if(ExtraDb.updateInst(act,inst.id,provider,name,amt,total,paid,dueTs,30,
