@@ -5,6 +5,7 @@ import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import java.util.Calendar
 
 data class Account(val id: Long, val name: String, val sender: String, val hint: String)
 
@@ -132,8 +133,54 @@ object Repo {
     private const val TCOLS = "id,account_id,ts,type,amount,balance,fee,group_id,status,raw,note,sms_key"
 
     data class SmsIngestResult(val tx: Tx, val peer: Tx?)
+    data class TxSearchResult(val total: Int, val items: List<Tx>)
 
     private fun w(c: Context): SQLiteDatabase = Db.get(c).writableDatabase
+
+    private fun txSearchExpression(): String =
+        "REPLACE(REPLACE(REPLACE(REPLACE(LOWER(" +
+            "COALESCE(a.name,'') || ' ' || COALESCE(t.note,'') || ' ' || " +
+            "COALESCE(t.raw,'') || ' ' || CAST(t.amount AS TEXT)" +
+            "), 'ي','ی'), 'ك','ک'), ' ', ''), char(8204), '')"
+
+    internal fun txSearchPattern(query: String): String =
+        "%" + query.trim().lowercase()
+            .replace("ي", "ی").replace("ك", "ک")
+            .replace(" ", "").replace("\u200c", "")
+            .replace("\\", "\\\\")
+            .replace("%", "\\%").replace("_", "\\_") + "%"
+
+    @Synchronized
+    fun searchTxs(c: Context, query: String): TxSearchResult {
+        val db = w(c)
+        val jalaliDay = Jalali.parseIso(query)
+        val where: String
+        val args: Array<String>
+        if (jalaliDay != null) {
+            val end = Calendar.getInstance().apply {
+                timeInMillis = jalaliDay
+                add(Calendar.DAY_OF_MONTH, 1)
+            }.timeInMillis
+            where = "t.ts>=? AND t.ts<?"
+            args = arrayOf(jalaliDay.toString(), end.toString())
+        } else {
+            where = txSearchExpression() + " LIKE ? ESCAPE '\\'"
+            args = arrayOf(txSearchPattern(query))
+        }
+
+        val total = db.rawQuery(
+            "SELECT COUNT(*) FROM tx t LEFT JOIN accounts a ON a.id=t.account_id WHERE " + where,
+            args
+        ).use { if (it.moveToFirst()) it.getInt(0) else 0 }
+        val items = ArrayList<Tx>()
+        val columns = TCOLS.split(",").joinToString(",") { "t." + it.trim() }
+        db.rawQuery(
+            "SELECT " + columns + " FROM tx t LEFT JOIN accounts a ON a.id=t.account_id WHERE " +
+                where + " ORDER BY t.ts DESC,t.id DESC LIMIT 10",
+            args
+        ).use { while (it.moveToNext()) items.add(toTx(it)) }
+        return TxSearchResult(total, items)
+    }
 
     private fun toAccount(q: Cursor) = Account(q.getLong(0), q.getString(1), q.getString(2), q.getString(3))
 
