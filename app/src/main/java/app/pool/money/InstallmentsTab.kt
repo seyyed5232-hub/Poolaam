@@ -190,6 +190,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
 
     val nextInstallment = all.filter { isInstallmentScheduleValid(it) && it.paidCount < it.totalCount }
         .minByOrNull { it.firstDueTs }
+    var nextDueCard: View? = null
     if (nextInstallment != null) {
         val nextCard = LinearLayout(act).apply {
             orientation = LinearLayout.VERTICAL
@@ -256,6 +257,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
                 }
             )
         }
+        nextDueCard = nextCard
         c.addView(nextCard, LinearLayout.LayoutParams(-1, -2).apply {
             bottomMargin = iDp(act, 18f)
         })
@@ -495,16 +497,65 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     c.addView(categoryScroll, LinearLayout.LayoutParams(-1, -2).apply {
         bottomMargin = iDp(act, 14f)
     })
+    val modeBar = LinearLayout(act).apply {
+        orientation = LinearLayout.HORIZONTAL
+        layoutDirection = View.LAYOUT_DIRECTION_RTL
+        background = roundBg(ReportTokens.card, 0, 14)
+        setPadding(iDp(act, 4f), iDp(act, 4f), iDp(act, 4f), iDp(act, 4f))
+    }
+    val modeButtons = ArrayList<Pair<String, TextView>>()
+    fun selectMode(mode: String) {
+        modeButtons.forEach { (key, button) ->
+            val selected = key == mode
+            button.background = roundBg(if (selected) Color.WHITE else Color.TRANSPARENT, 0, 11)
+            button.setTextColor(if (selected) Color.BLACK else ReportTokens.muted)
+        }
+        val installmentsMode = mode == "قسط"
+        installmentSection.visibility = if (installmentsMode) View.VISIBLE else View.GONE
+        personalSection.visibility = if (installmentsMode) View.GONE else View.VISIBLE
+        summaryCard.visibility = if (installmentsMode) View.VISIBLE else View.GONE
+        searchInput.visibility = if (installmentsMode && searchInput.text.isNotBlank()) View.VISIBLE else View.GONE
+        header.visibility = if (installmentsMode) View.VISIBLE else View.GONE
+        categoryScroll.visibility = if (installmentsMode) View.VISIBLE else View.GONE
+        nextDueCard?.visibility = if (installmentsMode) View.VISIBLE else View.GONE
+        personalSection.childrenForMode(mode)
+    }
+    listOf("قسط", "بدهی", "طلب").forEach { mode ->
+        val button = TextView(act).apply {
+            text = mode
+            gravity = Gravity.CENTER
+            textSize = 13f
+            typeface = act.fontText(500)
+            setPadding(0, iDp(act, 10f), 0, iDp(act, 10f))
+            setOnClickListener { selectMode(mode) }
+        }
+        modeButtons.add(mode to button)
+        modeBar.addView(button, LinearLayout.LayoutParams(0, iDp(act, 40f), 1f))
+    }
+    c.addView(modeBar, LinearLayout.LayoutParams(-1, -2).apply {
+        bottomMargin = iDp(act, 16f)
+    })
+    val installmentSection = LinearLayout(act).apply {
+        orientation = LinearLayout.VERTICAL
+        layoutDirection = View.LAYOUT_DIRECTION_RTL
+    }
     if (all.isEmpty()) {
-        c.addView(buildInstallmentsEmptyState(act), LinearLayout.LayoutParams(
+        installmentSection.addView(buildInstallmentsEmptyState(act), LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             iDp(act, 370f)
         ))
     } else {
-        c.addView(providerCol, LinearLayout.LayoutParams(
+        installmentSection.addView(providerCol, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         ))
+    }
+    c.addView(installmentSection)
+
+    val personalSection = LinearLayout(act).apply {
+        orientation = LinearLayout.VERTICAL
+        layoutDirection = View.LAYOUT_DIRECTION_RTL
+        visibility = View.GONE
     }
 
     // ===== تراز شخصی =====
@@ -515,7 +566,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         else debtSum = saturatingAdd(debtSum, safeMagnitude(p.amount))
     }
     if (debtSum > 0 || claimSum > 0) {
-        c.addView(TextView(act).apply {
+        personalSection.addView(TextView(act).apply {
             text = "تراز شخصی"
             setTextColor(Color.parseColor("#777777"))
             textSize = 12f
@@ -527,7 +578,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             this.debt = debtSum
             this.claim = claimSum
         }
-        c.addView(bar, LinearLayout.LayoutParams(
+        personalSection.addView(bar, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             iDp(act, 22f)
         ).apply {
@@ -570,13 +621,14 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             gravity = Gravity.LEFT
         }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { gravity = Gravity.LEFT })
-        c.addView(numsRow)
+        personalSection.addView(numsRow)
 
         // کارت‌های بدهی/طلب؛ لمس هر کارت، گزینه‌های تسویه را باز می‌کند.
         for (p in people) {
             val type = if (p.amount > 0) "طلب" else "بدهی"
             val amountAbs = safeMagnitude(p.amount)
             val row = LinearLayout(act).apply {
+                tag = if (p.amount > 0) "claim" else "debt"
                 orientation = LinearLayout.VERTICAL
                 layoutDirection = View.LAYOUT_DIRECTION_RTL
                 background = roundBg(ReportTokens.card, 0, 12)
@@ -655,12 +707,23 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
                 layoutDirection = View.LAYOUT_DIRECTION_RTL
                 setPadding(0, iDp(act, 6f), 0, 0)
             })
-            c.addView(row, LinearLayout.LayoutParams(
+            personalSection.addView(row, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { bottomMargin = iDp(act, 10f) })
         }
     }
+
+    if (people.isEmpty()) {
+        personalSection.addView(TextView(act).apply {
+            text = "هنوز بدهی یا طلبی ثبت نکرده‌ای"
+            setTextColor(Color.parseColor("#777777"))
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setPadding(0, iDp(act, 36f), 0, iDp(act, 36f))
+        })
+    }
+    c.addView(personalSection)
 
     // ===== دکمه شناور (AddLever) =====
     val lever = AddLeverView(act).apply {
@@ -923,6 +986,14 @@ private fun buildInstallmentCard(
     card.isLongClickable = false
 
     return card
+}
+
+private fun LinearLayout.childrenForMode(mode: String) {
+    for (index in 0 until childCount) {
+        val child = getChildAt(index)
+        val tag = child.tag as? String
+        child.visibility = if (tag == null || tag == mode) View.VISIBLE else View.GONE
+    }
 }
 
 private class InstallmentForecastView(
