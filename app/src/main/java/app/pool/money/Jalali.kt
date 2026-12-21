@@ -125,8 +125,8 @@ object Jalali {
         val era = cal.get(Calendar.ERA)
         val gregorianYear = cal.get(Calendar.YEAR)
         // Reject extreme timestamps before Gregorian-to-day-number arithmetic.
-        // The supported Jalali range (-61..3177) maps to Gregorian years 560..3798.
-        require(era == java.util.GregorianCalendar.AD && gregorianYear in 560..3798) {
+        // The supported Jalali range (-61..3177) maps to Gregorian years 560..3799.
+        require(era == java.util.GregorianCalendar.AD && gregorianYear in 560..3799) {
             "Timestamp is outside the supported Jalali range"
         }
         return toJalali(gregorianYear, cal.get(Calendar.MONTH) + 1, cal.get(Calendar.DAY_OF_MONTH))
