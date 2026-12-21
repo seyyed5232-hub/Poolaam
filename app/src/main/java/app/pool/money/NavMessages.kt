@@ -31,8 +31,11 @@ internal fun faDigits(s: String): String {
 
 internal fun faNumS(n: Number): String = faDigits(n.toString())
 
-internal fun remainingInstallmentAmount(totalCount: Int, paidCount: Int, installmentAmount: Long): Long =
-    (totalCount - paidCount).coerceAtLeast(0).toLong() * installmentAmount
+internal fun remainingInstallmentAmount(totalCount: Int, paidCount: Int, installmentAmount: Long): Long {
+    val remaining = (totalCount.toLong() - paidCount.toLong()).coerceAtLeast(0L)
+    if (remaining == 0L || installmentAmount <= 0L) return 0L
+    return if (installmentAmount > Long.MAX_VALUE / remaining) Long.MAX_VALUE else remaining * installmentAmount
+}
 
 internal fun overdueInstallmentCount(firstDueTs: Long, intervalDays: Int, remainingCount: Int, todayStart: Long, anchorDay: Int = 0): Int {
     if (intervalDays <= 0 || remainingCount <= 0) return 0
@@ -290,7 +293,7 @@ object NavMessages {
 
             val outToday = todayTxs
                 .filter { it.type == "out" && (it.groupId == null || it.fee > 0L) }
-                .sumOf { if (it.groupId == null) it.amount else it.fee }
+                .fold(0L) { total, tx -> saturatingAdd(total, if (tx.groupId == null) tx.amount else tx.fee) }
             if (outToday > 0) {
                 val amt = compactToman(outToday)
                 val v = pickVariant("home_tx_out", dayOfYear, listOf("خرج امروز $amt", "$amt خرج امروزت بود"))
@@ -308,9 +311,9 @@ object NavMessages {
                 Jalali.fromMillis(it.ts).let { date -> Triple(date.jy, date.jm, date.jd) }
             }.toSet().size
             if (daysWithData >= 7) {
-                val dailyOutSum = lookback.sumOf { it.amount }
+                val dailyOutSum = lookback.fold(0L) { total, tx -> saturatingAdd(total, tx.amount) }
                 val avg = dailyOutSum / daysWithData
-                if (outToday > 0 && outToday >= 2 * avg) {
+                if (outToday > 0 && outToday / 2L >= avg) {
                     val v = pickVariant("home_big_out", dayOfYear, listOf("امروز خرج بزرگی داشتی", "خرج امروز بزرگ بود"))
                     defs.add(MsgDef("home_big_out", "amount", 10, false, v, "خرج بزرگ", "$nToday امروز", false))
                 }
@@ -374,10 +377,10 @@ object NavMessages {
         val weekOutTxs = outTxs.filter { it.ts in weekStart until weekEnd }
         val prevWeekOutTxs = outTxs.filter { it.ts in prevWeekStart until weekStart }
 
-        val monthOut = monthOutTxs.sumOf { it.amount }
-        val prevMonthOut = prevMonthOutTxs.sumOf { it.amount }
-        val weekOut = weekOutTxs.sumOf { it.amount }
-        val prevWeekOut = prevWeekOutTxs.sumOf { it.amount }
+        val monthOut = monthOutTxs.fold(0L) { total, tx -> saturatingAdd(total, tx.amount) }
+        val prevMonthOut = prevMonthOutTxs.fold(0L) { total, tx -> saturatingAdd(total, tx.amount) }
+        val weekOut = weekOutTxs.fold(0L) { total, tx -> saturatingAdd(total, tx.amount) }
+        val prevWeekOut = prevWeekOutTxs.fold(0L) { total, tx -> saturatingAdd(total, tx.amount) }
 
         val budget = ExtraDb.budget(ctx, jd.jy * 100 + jd.jm)
         if (budget > 0 && monthOut > budget) {
@@ -407,15 +410,15 @@ object NavMessages {
         val catSource = if (weekOutTxs.isNotEmpty()) weekOutTxs else monthOutTxs
         if (catSource.isNotEmpty()) {
             val byCat = catSource.groupBy { it.note.split("·").getOrNull(1)?.trim().orEmpty().ifEmpty { "سایر" } }
-            val topEntry = byCat.maxByOrNull { it.value.sumOf { t -> t.amount } }
+            val topEntry = byCat.maxByOrNull { it.value.fold(0L) { total, tx -> saturatingAdd(total, tx.amount) } }
             if (topEntry != null) {
                 val catName = shortName(topEntry.key)
                 val v = pickVariant("report_top_cat", dayOfYear, listOf("بیشترین خرج: $catName", "بیشترین خرجت $catName بود"))
                 defs.add(MsgDef("report_top_cat", "category", 4, false, v, "بیشترین: $catName", "۷ روز", false))
 
-                val total = catSource.sumOf { it.amount }
+                val total = catSource.fold(0L) { sum, tx -> saturatingAdd(sum, tx.amount) }
                 if (total > 0) {
-                    val share = (topEntry.value.sumOf { it.amount } * 100 / total).toInt()
+                    val share = ((topEntry.value.fold(0L) { sum, tx -> saturatingAdd(sum, tx.amount) }.toDouble() / total.toDouble()) * 100.0).toInt()
                     val v2 = pickVariant("report_cat_share", dayOfYear, listOf("$catName ${faNumS(share)}٪ خرجته", "${faNumS(share)}٪ خرج روی $catName"))
                     defs.add(MsgDef("report_cat_share", "category_share", 5, false, v2, "${faNumS(share)}٪ $catName", "۷ روز", false))
                 }
@@ -456,7 +459,7 @@ object NavMessages {
         }
 
         if (monthInTxs.isNotEmpty()) {
-            val inSum = monthInTxs.sumOf { it.amount }
+            val inSum = monthInTxs.fold(0L) { total, tx -> saturatingAdd(total, tx.amount) }
             val save = inSum - monthOut
             if (save > 0) {
                 val amt = compactToman(save)
@@ -473,7 +476,7 @@ object NavMessages {
             Jalali.fromMillis(it.ts).let { date -> Triple(date.jy, date.jm, date.jd) }
         }.toSet().size
         if (daysWithData >= 3) {
-            val dailyAvg = last7.sumOf { it.amount } / 7L
+            val dailyAvg = last7.fold(0L) { total, tx -> saturatingAdd(total, tx.amount) } / 7L
             if (dailyAvg > 0) {
                 val amt = compactToman(dailyAvg)
                 val v = pickVariant("report_daily_avg", dayOfYear, listOf("میانگین روزانه $amt", "روزی $amt میانگین"))
@@ -483,7 +486,7 @@ object NavMessages {
             val byDay = last7.groupBy {
                 Jalali.fromMillis(it.ts).let { date -> Triple(date.jy, date.jm, date.jd) }
             }
-            val heaviest = byDay.maxByOrNull { it.value.sumOf { t -> t.amount } }
+            val heaviest = byDay.maxByOrNull { it.value.fold(0L) { total, tx -> saturatingAdd(total, tx.amount) } }
             if (heaviest != null) {
                 val dayName = dayNameOfShamsiDate(heaviest.key.third, heaviest.key.first, heaviest.key.second)
                 val v = pickVariant("report_heaviest_day", dayOfYear, listOf("گران‌ترین روز: $dayName", "بیشترین خرج روی $dayName"))
@@ -624,14 +627,14 @@ object NavMessages {
         }
 
         if (thisMonthInsts.isNotEmpty()) {
-            val totalMonth = thisMonthInsts.sumOf { it.instAmount }
+            val totalMonth = thisMonthInsts.fold(0L) { total, inst -> saturatingAdd(total, inst.instAmount) }
             val amt = compactToman(totalMonth)
             val v = pickVariant("loan_month_total", dayOfYear, listOf("قسط این ماه $amt", "مجموع اقساط ماه $amt"))
             defs.add(MsgDef("loan_month_total", "amount", 9, false, v, "قسط این ماه", "این ماه", false))
         }
 
-        val totalRemain = insts.sumOf {
-            remainingInstallmentAmount(it.totalCount, it.paidCount, it.instAmount)
+        val totalRemain = insts.fold(0L) { total, inst ->
+            saturatingAdd(total, remainingInstallmentAmount(inst.totalCount, inst.paidCount, inst.instAmount))
         }
         if (totalRemain > 0) {
             val amt = compactToman(totalRemain)
@@ -678,7 +681,7 @@ object NavMessages {
         val monthRange = shamsiMonthRange(todayStart)
         val monthOut = Repo.txsBetween(ctx, monthRange.first, monthRange.second)
             .filter { it.status == "saved" && it.type == "out" && (it.groupId == null || it.fee > 0L) }
-            .sumOf { if (it.groupId == null) it.amount else it.fee }
+            .fold(0L) { total, tx -> saturatingAdd(total, if (tx.groupId == null) tx.amount else tx.fee) }
 
         if (budget > 0) {
             val pct = ((monthOut * 100.0) / budget).toInt()
