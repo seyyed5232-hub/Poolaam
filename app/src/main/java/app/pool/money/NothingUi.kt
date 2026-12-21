@@ -296,7 +296,7 @@ class DotMatrixView(c: Context) : View(c) {
             val pat = patterns[ch] ?: continue
             val ox = sx + ci * 6 * step
             for (row in 0..6) for (col in 0..4) {
-                if (pat[row][col] == '1') canvas.drawCircle(ox + col * step, sy + row * step, r, p)
+                if (pat.getOrNull(row)?.getOrNull(col) == '1') canvas.drawCircle(ox + col * step, sy + row * step, r, p)
             }
         }
     }
@@ -348,7 +348,7 @@ class MiniBarChartView(c: Context) : View(c) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         val base = h - dpf(context, 2f)
         for (i in 0 until n) {
-            val v = values[i]
+            val v = values.getOrNull(i) ?: 0L
             val bh = if (v <= 0) dpf(context, 4f) else ((v.toFloat() / max) * (h - dpf(context, 8f))).coerceAtLeast(dpf(context, 6f))
             val l = sx + i * (bw + gap)
             p.color = if (i == highlightIndex) NC.RED else accent
