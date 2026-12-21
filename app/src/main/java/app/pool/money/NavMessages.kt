@@ -108,6 +108,23 @@ private fun shiftLocalDays(ts: Long, days: Int): Long =
         add(java.util.Calendar.DAY_OF_YEAR, days)
     }.timeInMillis
 
+private fun localDayOrdinal(ts: Long): Long {
+    val local = java.util.Calendar.getInstance().apply { timeInMillis = ts }
+    val utc = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply {
+        clear()
+        set(
+            local.get(java.util.Calendar.YEAR),
+            local.get(java.util.Calendar.MONTH),
+            local.get(java.util.Calendar.DAY_OF_MONTH),
+            0, 0, 0
+        )
+    }
+    return utc.timeInMillis / 86400000L
+}
+
+private fun daysBetweenLocal(fromTs: Long, toTs: Long): Int =
+    (localDayOrdinal(toTs) - localDayOrdinal(fromTs)).toInt()
+
 private fun formatShamsiDate(ts: Long): String {
     val d = Jalali.fromMillis(ts)
     return "${faNumS(d.jd)} ${Jalali.monthName(d.jm)}"
@@ -191,11 +208,11 @@ object NavMessages {
         val insts = ExtraDb.insts(ctx)
         val nextInst = insts.minByOrNull { it.firstDueTs }
         if (nextInst != null) {
-            val days = ((nextInst.firstDueTs - todayStart) / 86400000L).toInt()
+            val days = daysBetweenLocal(todayStart, nextInst.firstDueTs)
             val prov = shortName(nextInst.provider)
             when {
                 days < 0 -> {
-                    val late = ((todayStart - nextInst.firstDueTs) / 86400000L).toInt().coerceAtLeast(1)
+                    val late = (-days).coerceAtLeast(1)
                     defs.add(MsgDef("home_inst_overdue", "inst", 1, true, "قسط $prov ${faNumS(late)} روز معوقه", "قسط معوق", "معوق", true))
                 }
                 days == 0 -> defs.add(MsgDef("home_inst_today", "inst", 2, true, "قسط $prov امروز سررسیده", "قسط امروز", "قسط", true))
@@ -496,14 +513,14 @@ object NavMessages {
         }
 
         val sorted = insts.sortedBy { it.firstDueTs }
-        val overdue = sorted.filter { it.firstDueTs < todayStart }
-        val todayInsts = sorted.filter { it.firstDueTs >= todayStart && it.firstDueTs < todayStart + 86400000L }
-        val tomorrowInsts = sorted.filter { it.firstDueTs >= todayStart + 86400000L && it.firstDueTs < todayStart + 2 * 86400000L }
+        val overdue = sorted.filter { daysBetweenLocal(it.firstDueTs, todayStart) > 0 }
+        val todayInsts = sorted.filter { daysBetweenLocal(todayStart, it.firstDueTs) == 0 }
+        val tomorrowInsts = sorted.filter { daysBetweenLocal(todayStart, it.firstDueTs) == 1 }
 
         if (overdue.isNotEmpty()) {
             if (overdue.size == 1) {
                 val o = overdue.first()
-                val days = ((todayStart - o.firstDueTs) / 86400000L).toInt()
+                val days = daysBetweenLocal(o.firstDueTs, todayStart).coerceAtLeast(1)
                 val prov = shortName(o.provider)
                 defs.add(MsgDef("loan_overdue", "inst", 1, true, "قسط $prov ${faNumS(days)} روز دیرتر شده", "${faNumS(days)} روز دیر شده", "معوق", true))
             } else {
@@ -525,9 +542,9 @@ object NavMessages {
             defs.add(MsgDef("loan_tomorrow", "inst", 3, true, "قسط ${shortName(t.provider)} فردا سررسیده", "قسط فردا", "فردا", true))
         }
 
-        val next = sorted.firstOrNull { it.firstDueTs >= todayStart }
+        val next = sorted.firstOrNull { daysBetweenLocal(todayStart, it.firstDueTs) >= 0 }
         if (next != null) {
-            val days = ((next.firstDueTs - todayStart) / 86400000L).toInt()
+            val days = daysBetweenLocal(todayStart, next.firstDueTs)
             val prov = shortName(next.provider)
             val amt = compactToman(next.instAmount)
             when {
