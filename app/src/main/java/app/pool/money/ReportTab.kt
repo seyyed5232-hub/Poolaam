@@ -243,7 +243,7 @@ internal class ReportScreen(private val act: MainActivity) {
         filterBtn.addView(filterDot, FrameLayout.LayoutParams(dp(act, 6), dp(act, 6), Gravity.TOP or Gravity.LEFT).apply {
             leftMargin = dp(act, 8); topMargin = dp(act, 8)
         })
-        // دکمه فیلتر در ردیف اصلی تاریخ قرار می‌گیرد تا هر سه المان هم‌راستا باشند.
+        header.addView(filterBtn, LinearLayout.LayoutParams(dp(act, 40), dp(act, 40)))
         c.addView(header, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
         // ===== ردیف عنوان =====
@@ -333,10 +333,9 @@ internal class ReportScreen(private val act: MainActivity) {
             0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
         ))
 
-        // آیکون فیلتر/تنظیمات کنار تاریخ و در همان ردیف سه‌المانه قرار می‌گیرد.
-        titleRow.addView(filterBtn, LinearLayout.LayoutParams(dp(act, 40), dp(act, 40)).apply {
-            marginStart = dp(act, 8)
-        })
+        // ردیف بازه و تاریخ کمی بالاتر می‌آید؛ آیکون تنظیمات در مقابل پایین‌تر قرار می‌گیرد.
+        titleRow.translationY = -dpf(act, 3f)
+        filterBtn.translationY = dpf(act, 3f)
         c.addView(titleRow)
 
         // ===== ریل خط‌کش =====
