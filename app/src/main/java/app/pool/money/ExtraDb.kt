@@ -33,6 +33,9 @@ internal fun advanceInstallmentDue(ts: Long, intervalDays: Int, anchorDay: Int =
     val (gy, gm, gd) = Jalali.toGregorian(targetYear, targetMonth, targetDay)
 
     return sourceCalendar.apply {
+        // Reset the day before changing month/year: otherwise a Gregorian day
+        // such as 31 can overflow into the following month before gd is applied.
+        set(java.util.Calendar.DAY_OF_MONTH, 1)
         set(java.util.Calendar.YEAR, gy)
         set(java.util.Calendar.MONTH, gm - 1)
         set(java.util.Calendar.DAY_OF_MONTH, gd)
