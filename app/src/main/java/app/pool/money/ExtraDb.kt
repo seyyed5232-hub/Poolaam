@@ -239,11 +239,21 @@ object ExtraDb {
         val clean = name.trim()
         if (clean.isBlank() || clean.length > 40) return false
         ensure(c)
+        val d = db(c)
+        d.beginTransaction()
         return try {
-            db(c).update("installment_categories", ContentValues().apply { put("name", clean) },
+            val changed = d.update("installment_categories", ContentValues().apply { put("name", clean) },
                 "id=?", arrayOf(id.toString())) == 1
+            if (changed) {
+                d.update("installments", ContentValues().apply { put("provider", clean) },
+                    "category_id=?", arrayOf(id.toString()))
+                d.setTransactionSuccessful()
+            }
+            changed
         } catch (_: android.database.sqlite.SQLiteConstraintException) {
             false
+        } finally {
+            d.endTransaction()
         }
     }
 
