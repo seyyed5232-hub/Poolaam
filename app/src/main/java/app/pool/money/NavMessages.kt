@@ -222,15 +222,33 @@ object NavMessages {
         }
 
         val insts = ExtraDb.insts(ctx)
-        val nextInst = insts.minByOrNull { it.firstDueTs }
+        val overdueCount = insts.sumOf { inst ->
+            overdueInstallmentCount(
+                inst.firstDueTs,
+                inst.intervalDays,
+                (inst.totalCount - inst.paidCount).coerceAtLeast(0),
+                todayStart,
+                inst.anchorDay
+            )
+        }
+        if (overdueCount > 0) {
+            if (overdueCount == 1) {
+                val overdueInst = insts.first { it.firstDueTs < todayStart }
+                val late = daysBetweenLocal(overdueInst.firstDueTs, todayStart).coerceAtLeast(1)
+                val prov = shortName(overdueInst.provider)
+                defs.add(MsgDef("home_inst_overdue", "inst", 1, true, "قسط $prov ${faNumS(late)} روز معوقه", "قسط معوق", "معوق", true))
+            } else {
+                val count = faNumS(overdueCount)
+                defs.add(MsgDef("home_inst_overdue_n", "inst", 1, true, "$count قسط معوق داری", "$count قسط معوق", "معوق", true))
+            }
+        }
+
+        val nextInst = insts.filter { daysBetweenLocal(todayStart, it.firstDueTs) >= 0 }
+            .minByOrNull { it.firstDueTs }
         if (nextInst != null) {
             val days = daysBetweenLocal(todayStart, nextInst.firstDueTs)
             val prov = shortName(nextInst.provider)
             when {
-                days < 0 -> {
-                    val late = (-days).coerceAtLeast(1)
-                    defs.add(MsgDef("home_inst_overdue", "inst", 1, true, "قسط $prov ${faNumS(late)} روز معوقه", "قسط معوق", "معوق", true))
-                }
                 days == 0 -> defs.add(MsgDef("home_inst_today", "inst", 2, true, "قسط $prov امروز سررسیده", "قسط امروز", "قسط", true))
                 days == 1 -> defs.add(MsgDef("home_inst_tomorrow", "inst", 3, true, "قسط $prov فردا سررسیده", "قسط فردا", "قسط", true))
                 days in 2..3 -> {
