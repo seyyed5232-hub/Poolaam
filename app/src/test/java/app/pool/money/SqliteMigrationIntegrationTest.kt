@@ -12,40 +12,54 @@ class SqliteMigrationIntegrationTest {
     fun legacy_sms_key_migration_preserves_rows_and_clears_only_duplicate_keys() {
         DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->
             db.createStatement().use { statement ->
-                statement.execute("CREATE TABLE tx (id INTEGER PRIMARY KEY, raw TEXT NOT NULL)")
-                statement.execute("INSERT INTO tx(id,raw) VALUES (1,'first'),(2,'duplicate'),(3,'unique')")
+                statement.execute("CREATE TABLE tx (id INTEGER PRIMARY KEY, raw TEXT NOT NULL, sms_key TEXT)")
+                statement.execute(
+                    "INSERT INTO tx(id,raw,sms_key) VALUES (1,'first','duplicate'),(2,'duplicate','duplicate'),(3,'unique','other')"
+                )
             }
 
-            smsKeyMigrationStatements(oldVersion = 1, hasSmsKey = false).forEach { sql ->
+            smsKeyMigrationStatements(oldVersion = 1, hasSmsKey = true).forEach { sql ->
                 db.createStatement().use { it.execute(sql) }
             }
-            db.createStatement().use { statement ->
-                statement.executeUpdate("UPDATE tx SET sms_key='same' WHERE id IN (1,2)")
-                statement.executeUpdate("UPDATE tx SET sms_key='other' WHERE id=3")
-            }
 
-            val rows = db.createStatement().executeQuery("SELECT COUNT(*) FROM tx")
-            rows.use { assertTrue(it.next()); assertEquals(3, it.getInt(1)) }
+            val rowCount = db.createStatement().executeQuery("SELECT COUNT(*) FROM tx")
+            rowCount.use { assertTrue(it.next()); assertEquals(3, it.getInt(1)) }
 
             val keys = db.createStatement().executeQuery("SELECT id,sms_key FROM tx ORDER BY id")
             keys.use {
-                assertTrue(it.next()); assertEquals(1, it.getInt(1)); assertEquals("same", it.getString(2))
-                assertTrue(it.next()); assertEquals(2, it.getInt(1)); assertEquals("same", it.getString(2))
+                assertTrue(it.next()); assertEquals(1, it.getInt(1)); assertEquals("duplicate", it.getString(2))
+                assertTrue(it.next()); assertEquals(2, it.getInt(1)); assertEquals(null, it.getString(2))
                 assertTrue(it.next()); assertEquals(3, it.getInt(1)); assertEquals("other", it.getString(2))
             }
 
-            // Recreate a pre-index legacy state with duplicate keys and run the
-            // actual deduplication statement before creating the unique index.
-            db.createStatement().use { statement ->
-                statement.executeUpdate("UPDATE tx SET sms_key='dup' WHERE id IN (1,2)")
-                smsKeyMigrationStatements(oldVersion = 1, hasSmsKey = true).forEach(statement::execute)
+            var duplicateRejected = false
+            try {
+                db.createStatement().use {
+                    it.executeUpdate("INSERT INTO tx(id,raw,sms_key) VALUES (4,'again','duplicate')")
+                }
+            } catch (_: java.sql.SQLException) {
+                duplicateRejected = true
             }
-            val duplicateCount = db.createStatement().executeQuery(
-                "SELECT COUNT(*) FROM tx WHERE sms_key='dup'"
-            )
-            duplicateCount.use { assertTrue(it.next()); assertEquals(1, it.getInt(1)) }
-            val rowCount = db.createStatement().executeQuery("SELECT COUNT(*) FROM tx")
-            rowCount.use { assertTrue(it.next()); assertEquals(3, it.getInt(1)) }
+            assertTrue("Unique index must reject a duplicate non-null SMS key", duplicateRejected)
+        }
+    }
+
+    @Test
+    fun legacy_sms_key_migration_adds_missing_column_before_indexing() {
+        DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->
+            db.createStatement().use {
+                it.execute("CREATE TABLE tx (id INTEGER PRIMARY KEY, raw TEXT NOT NULL)")
+                it.execute("INSERT INTO tx(id,raw) VALUES (1,'legacy')")
+            }
+            smsKeyMigrationStatements(oldVersion = 1, hasSmsKey = false).forEach { sql ->
+                db.createStatement().use { it.execute(sql) }
+            }
+            val columns = db.createStatement().executeQuery("PRAGMA table_info(tx)")
+            val names = HashSet<String>()
+            columns.use { while (it.next()) names.add(it.getString("name")) }
+            assertTrue(names.contains("sms_key"))
+            val count = db.createStatement().executeQuery("SELECT COUNT(*) FROM tx")
+            count.use { assertTrue(it.next()); assertEquals(1, it.getInt(1)) }
         }
     }
 
