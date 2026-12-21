@@ -501,6 +501,15 @@ class IconView(c: Context) : View(c) {
                 ln(4f, 5f, 20f, 5f); ln(9f, 3f, 15f, 3f)
                 ln(10f, 11f, 10f, 18f); ln(14f, 11f, 14f, 18f)
             }
+            "pencil" -> {
+                val path = Path()
+                path.moveTo(px(4f), py(17f)); path.lineTo(px(15.5f), py(5.5f))
+                path.quadTo(px(17.5f), py(3.5f), px(19.5f), py(5.5f))
+                path.quadTo(px(21.5f), py(7.5f), px(19.5f), py(9.5f))
+                path.lineTo(px(8f), py(21f)); path.lineTo(px(3f), py(22f)); path.close()
+                canvas.drawPath(path, p)
+                ln(4f, 17f, 8f, 21f)
+            }
             "moon" -> {
                 val path = Path()
                 path.moveTo(px(18f), py(15f))
