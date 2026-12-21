@@ -3,7 +3,7 @@ name: Build Pool APK
 on:
   workflow_dispatch:
   push:
-    branches: [ main, master, fix/installments-payment-progress, feat/installment-edit-bottom-sheet, feat/installment-reminder-scheduling ]
+    branches: [ main, master, fix/installments-payment-progress, feat/installment-edit-bottom-sheet, feat/installment-reminder-scheduling, feat/installments-empty-state ]
 
 permissions:
   contents: write
@@ -85,7 +85,7 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
 
       - name: Publish direct APK download
-        if: github.ref == 'refs/heads/feat/installment-reminder-scheduling'
+        if: github.ref == 'refs/heads/feat/installment-reminder-scheduling' || github.ref == 'refs/heads/feat/installments-empty-state'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: poolaam-debug-${{ github.run_number }}
