@@ -205,4 +205,163 @@ class SqliteMigrationIntegrationTest {
     fun sms_key_migration_is_not_reapplied_after_schema_version_two() {
         assertTrue(smsKeyMigrationStatements(oldVersion = 2, hasSmsKey = true).isEmpty())
     }
+
+    // These tests exercise SQLite's real transaction and constraint behavior using
+    // the same guarded SQL patterns as Repo. They do not invoke Android Repo APIs.
+    @Test
+    fun duplicate_sms_insert_is_ignored_without_creating_a_second_transaction() {
+        DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->
+            db.createStatement().use {
+                it.execute("CREATE TABLE tx (id INTEGER PRIMARY KEY, sms_key TEXT)")
+                it.execute("CREATE UNIQUE INDEX tx_sms_key_unique ON tx(sms_key) WHERE sms_key IS NOT NULL")
+            }
+            val insert = db.prepareStatement("INSERT OR IGNORE INTO tx(id,sms_key) VALUES (?,?)")
+            insert.use {
+                it.setLong(1, 1L); it.setString(2, "same-delivery")
+                assertEquals(1, it.executeUpdate())
+                it.setLong(1, 2L); it.setString(2, "same-delivery")
+                assertEquals(0, it.executeUpdate())
+            }
+            db.createStatement().executeQuery("SELECT COUNT(*) FROM tx").use {
+                assertTrue(it.next())
+                assertEquals(1, it.getInt(1))
+            }
+        }
+    }
+
+    @Test
+    fun sms_transfer_match_rolls_back_insert_when_only_one_pair_member_updates() {
+        DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->
+            db.createStatement().use { s ->
+                s.execute("CREATE TABLE tx (id INTEGER PRIMARY KEY, group_id INTEGER, status TEXT)")
+                s.execute("INSERT INTO tx VALUES (10,NULL,'pending')")
+                s.execute(
+                    "CREATE TRIGGER ignore_incoming_link BEFORE UPDATE ON tx " +
+                        "WHEN OLD.id=11 BEGIN SELECT RAISE(IGNORE); END"
+                )
+            }
+            db.autoCommit = false
+            try {
+                db.createStatement().executeUpdate("INSERT INTO tx VALUES (11,NULL,'pending')")
+                val out = db.prepareStatement(
+                    "UPDATE tx SET group_id=10 WHERE id=10 AND group_id IS NULL AND status='pending'"
+                )
+                out.use { assertEquals(1, it.executeUpdate()) }
+                val incoming = db.prepareStatement(
+                    "UPDATE tx SET group_id=10 WHERE id=11 AND group_id IS NULL AND status='pending'"
+                )
+                val changed = incoming.use { it.executeUpdate() }
+                assertEquals(0, changed)
+                db.rollback()
+            } finally {
+                db.autoCommit = true
+            }
+            db.createStatement().executeQuery("SELECT COUNT(*) FROM tx").use {
+                assertTrue(it.next()); assertEquals(1, it.getInt(1))
+            }
+            db.createStatement().executeQuery("SELECT group_id FROM tx WHERE id=10").use {
+                assertTrue(it.next()); assertEquals(null as Integer?, it.getObject(1) as Integer?)
+            }
+        }
+    }
+
+    @Test
+    fun manual_transfer_link_rolls_back_first_update_if_second_update_fails() {
+        DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->
+            db.createStatement().use { s ->
+                s.execute("CREATE TABLE tx (id INTEGER PRIMARY KEY, group_id INTEGER)")
+                s.execute("INSERT INTO tx VALUES (20,NULL),(21,NULL)")
+                s.execute(
+                    "CREATE TRIGGER ignore_second_link BEFORE UPDATE ON tx " +
+                        "WHEN OLD.id=21 BEGIN SELECT RAISE(IGNORE); END"
+                )
+            }
+            db.autoCommit = false
+            try {
+                val out = db.prepareStatement(
+                    "UPDATE tx SET group_id=20 WHERE id=20 AND group_id IS NULL"
+                )
+                out.use { assertEquals(1, it.executeUpdate()) }
+                val incoming = db.prepareStatement(
+                    "UPDATE tx SET group_id=20 WHERE id=21 AND group_id IS NULL"
+                )
+                incoming.use { assertEquals(0, it.executeUpdate()) }
+                db.rollback()
+            } finally {
+                db.autoCommit = true
+            }
+            val rows = db.createStatement().executeQuery("SELECT id,group_id FROM tx ORDER BY id")
+            rows.use {
+                assertTrue(it.next()); assertEquals(20, it.getInt(1)); assertEquals(null as Integer?, it.getObject(2) as Integer?)
+                assertTrue(it.next()); assertEquals(21, it.getInt(1)); assertEquals(null as Integer?, it.getObject(2) as Integer?)
+            }
+        }
+    }
+
+    @Test
+    fun grouped_confirmation_rolls_back_when_update_count_is_not_two() {
+        DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->
+            db.createStatement().use { s ->
+                s.execute("CREATE TABLE tx (id INTEGER PRIMARY KEY, status TEXT NOT NULL)")
+                s.execute("INSERT INTO tx VALUES (30,'pending'),(31,'pending')")
+                s.execute(
+                    "CREATE TRIGGER ignore_second_confirmation BEFORE UPDATE ON tx " +
+                        "WHEN OLD.id=31 BEGIN SELECT RAISE(IGNORE); END"
+                )
+            }
+            db.autoCommit = false
+            try {
+                val changed = db.createStatement().executeUpdate(
+                    "UPDATE tx SET status='saved' WHERE id IN (30,31) AND status='pending'"
+                )
+                assertEquals(1, changed)
+                // Repo commits a grouped transition only when exactly two rows changed.
+                db.rollback()
+            } finally {
+                db.autoCommit = true
+            }
+            val rows = db.createStatement().executeQuery("SELECT status FROM tx ORDER BY id")
+            rows.use {
+                assertTrue(it.next()); assertEquals("pending", it.getString(1))
+                assertTrue(it.next()); assertEquals("pending", it.getString(1))
+            }
+        }
+    }
+
+    @Test
+    fun deleting_transaction_and_metadata_is_atomic_when_transaction_delete_fails() {
+        DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->
+            db.createStatement().use { s ->
+                s.execute("CREATE TABLE tx (id INTEGER PRIMARY KEY)")
+                s.execute("CREATE TABLE tx_meta (tx_id INTEGER PRIMARY KEY, memo TEXT)")
+                s.execute("INSERT INTO tx VALUES (40)")
+                s.execute("INSERT INTO tx_meta VALUES (40,'keep-me')")
+                s.execute(
+                    "CREATE TRIGGER reject_tx_delete BEFORE DELETE ON tx " +
+                        "BEGIN SELECT RAISE(ABORT,'forced delete failure'); END"
+                )
+            }
+            db.autoCommit = false
+            try {
+                db.createStatement().executeUpdate(
+                    "DELETE FROM tx_meta WHERE tx_id IN (SELECT id FROM tx WHERE id=40)"
+                )
+                try {
+                    db.createStatement().executeUpdate("DELETE FROM tx WHERE id=40")
+                    throw AssertionError("Expected the transaction delete trigger to abort")
+                } catch (_: java.sql.SQLException) {
+                    db.rollback()
+                }
+            } finally {
+                db.autoCommit = true
+            }
+            db.createStatement().executeQuery("SELECT memo FROM tx_meta WHERE tx_id=40").use {
+                assertTrue(it.next()); assertEquals("keep-me", it.getString(1))
+            }
+            db.createStatement().executeQuery("SELECT COUNT(*) FROM tx WHERE id=40").use {
+                assertTrue(it.next()); assertEquals(1, it.getInt(1))
+            }
+        }
+    }
+
 }
