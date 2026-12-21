@@ -9,6 +9,15 @@ import org.junit.Test
 class SmsDedupeTest {
 
     @Test
+    fun multipart_sms_requires_every_segment_to_have_the_same_nonblank_sender() {
+        assertEquals("+989121234567", smsMultipartSender(listOf("+989121234567", "+989121234567")))
+        assertNull(smsMultipartSender(listOf("+989121234567", "BANK")))
+        assertNull(smsMultipartSender(listOf("+989121234567", null)))
+        assertNull(smsMultipartSender(emptyList()))
+        assertNull(smsMultipartSender(listOf("  ")))
+    }
+
+    @Test
     fun dedupe_key_is_stable_for_trimmed_sender_and_body() {
         val key = smsDedupeKey("  +989121234567  ", 1_765_000_000_000L, "  واریز ۱۰۰۰۰۰ ریال  ")
         assertEquals(
