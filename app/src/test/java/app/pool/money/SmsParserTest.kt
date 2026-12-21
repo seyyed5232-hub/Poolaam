@@ -70,6 +70,16 @@ class SmsParserTest {
     }
 
     @Test
+    fun rejects_masked_card_transfer_notice_with_tiny_amount_code() {
+        assertNull(SmsParser.parse("انتقال به\\n502229*2319\\nمبلغ 17"))
+        val realTransfer = SmsParser.parse(
+            "انتقال وجه به کارت 502229*2319\\nمبلغ: 10,000,000 ریال\\nمانده: 90,000,000 ریال"
+        )
+        assertEquals("out", realTransfer?.type)
+        assertEquals(1_000_000L, realTransfer?.amount)
+    }
+
+    @Test
     fun rejects_one_time_codes_even_when_sms_contains_a_valid_amount_and_direction() {
         assertNull(SmsParser.parse("خرید مبلغ: 220,000 ریال کد یکبار مصرف: 123456"))
         assertNull(SmsParser.parse("انتقال مبلغ 17,030,000 ریال کد پویا: 650005"))
