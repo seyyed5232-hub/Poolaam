@@ -1125,7 +1125,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     val insts = ExtraDb.insts(this)
     val nextInst = insts.firstOrNull()
     if (nextInst != null) {
-        val dueDays = ((nextInst.firstDueTs - Jalali.todayStart()) / 86400000L).toInt()
+        val dueDays = daysBetweenLocal(Jalali.todayStart(), nextInst.firstDueTs)
         if (dueDays <= 7) {
             val insCard = LinearLayout(this)
             insCard.orientation = LinearLayout.HORIZONTAL
