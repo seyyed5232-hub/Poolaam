@@ -104,7 +104,9 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         setPadding(0, 0, 0, iDp(act, 16f))
     }
     top.addView(TextView(act).apply {
-        text = "■ اقساط"
+        text = android.text.SpannableString("■ اقساط").apply {
+            setSpan(android.text.style.ForegroundColorSpan(ReportTokens.red), 0, 1, android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
         setTextColor(ReportTokens.text)
         textSize = 25f
         typeface = act.fontText(700)
@@ -575,7 +577,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     // ===== تراز شخصی =====
     var debtSum = 0L
     var claimSum = 0L
-    for (p in people) {
+    for (p in people.filter { it.amount != 0L }) {
         if (p.amount > 0) claimSum = saturatingAdd(claimSum, p.amount)
         else debtSum = saturatingAdd(debtSum, safeMagnitude(p.amount))
     }
@@ -638,7 +640,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         personalSection.addView(numsRow)
 
         // کارت‌های بدهی/طلب؛ لمس هر کارت، گزینه‌های تسویه را باز می‌کند.
-        for (p in people) {
+        for (p in people.filter { it.amount != 0L }) {
             val type = if (p.amount > 0) "طلب" else "بدهی"
             val amountAbs = safeMagnitude(p.amount)
             val row = LinearLayout(act).apply {
@@ -728,7 +730,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         }
     }
 
-    if (people.isEmpty()) {
+    if (people.none { it.amount != 0L }) {
         personalSection.addView(TextView(act).apply {
             text = "هنوز بدهی یا طلبی ثبت نکرده‌ای"
             setTextColor(Color.parseColor("#777777"))
@@ -1034,7 +1036,7 @@ private class InstallmentForecastView(
         val maxAmount = months.maxOfOrNull { it.amount }?.coerceAtLeast(1L) ?: 1L
         val slot = w / months.size
         months.forEachIndexed { index, month ->
-            val x = slot * (index + 0.5f)
+            val x = w - slot * (index + 0.5f)
             val ratio = (month.amount.toDouble() / maxAmount.toDouble()).toFloat().coerceIn(0f, 1f)
             val y = bottom - (bottom - top) * ratio
             val active = index == 0
