@@ -390,6 +390,10 @@ object Repo {
         return out
     }
 
+    @Synchronized
+    fun validTransferGroupIdsForTransactions(c: Context, transactions: List<Tx>): Set<Long> =
+        validTransferGroupsInDb(w(c), transactions.mapNotNull { it.groupId })
+
     private fun validTransferGroupsInDb(d: SQLiteDatabase, groupIds: Collection<Long>): Set<Long> {
         if (groupIds.isEmpty()) return emptySet()
         val members = ArrayList<Tx>()
