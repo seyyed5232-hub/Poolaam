@@ -189,6 +189,20 @@ internal fun isInsertableUnlinkedTx(t: Tx): Boolean =
         t.amount > 0L && t.fee >= 0L && t.groupId == null &&
         t.status in listOf("pending", "saved")
 
+internal fun validTransferGroupIds(transactions: List<Tx>): Set<Long> =
+    transactions.filter { it.groupId != null }
+        .groupBy { it.groupId!! }
+        .filter { (groupId, members) -> isValidTransferGroup(groupId, members) }
+        .keys
+
+internal fun txCountsAsIncome(tx: Tx, validGroups: Set<Long>): Boolean =
+    tx.type == "in" && (tx.groupId == null || tx.groupId !in validGroups)
+
+internal fun txExpenseAmount(tx: Tx, validGroups: Set<Long>): Long? {
+    if (tx.type != "out") return null
+    return if (tx.groupId != null && tx.groupId in validGroups) tx.fee else tx.amount
+}
+
 
 object Repo {
     private const val WINDOW = 5 * 60 * 1000L
@@ -376,15 +390,33 @@ object Repo {
         return out
     }
 
+    private fun validTransferGroupsInDb(d: SQLiteDatabase, groupIds: Collection<Long>): Set<Long> {
+        if (groupIds.isEmpty()) return emptySet()
+        val members = ArrayList<Tx>()
+        for (groupId in groupIds.toSet()) {
+            d.rawQuery(
+                "SELECT $TCOLS FROM tx WHERE group_id=?",
+                arrayOf(groupId.toString())
+            ).use { while (it.moveToNext()) members.add(toTx(it)) }
+        }
+        return validTransferGroupIds(members)
+    }
+
     @Synchronized
     fun hasSavedExpense(c: Context, accountId: Long?): Boolean {
+        val d = w(c)
         val sql = if (accountId == null) {
-            "SELECT 1 FROM tx WHERE status='saved' AND type='out' AND (group_id IS NULL OR fee>0) LIMIT 1"
+            "SELECT $TCOLS FROM tx WHERE status='saved' AND type='out'"
         } else {
-            "SELECT 1 FROM tx WHERE status='saved' AND type='out' AND (group_id IS NULL OR fee>0) AND account_id=? LIMIT 1"
+            "SELECT $TCOLS FROM tx WHERE status='saved' AND type='out' AND account_id=?"
         }
-        return w(c).rawQuery(sql, if (accountId == null) null else arrayOf(accountId.toString())).use {
-            it.moveToFirst()
+        val rows = ArrayList<Tx>()
+        d.rawQuery(sql, if (accountId == null) null else arrayOf(accountId.toString())).use {
+            while (it.moveToNext()) rows.add(toTx(it))
+        }
+        val validGroups = validTransferGroupsInDb(d, rows.mapNotNull { it.groupId })
+        return rows.any { tx ->
+            tx.groupId == null || tx.groupId !in validGroups || tx.fee > 0L
         }
     }
 
@@ -630,20 +662,25 @@ object Repo {
         val accountFilter = if (ids.isEmpty()) "" else
             " AND account_id IN (" + ids.joinToString(",") { "?" } + ")"
         val args = arrayOf(lo.toString(), hi.toString()) + ids.map { it.toString() }.toTypedArray()
+        val d = w(c)
+        val rows = ArrayList<Tx>()
+        d.rawQuery(
+            "SELECT $TCOLS FROM tx WHERE status='saved' AND ts BETWEEN ? AND ?$accountFilter",
+            args
+        ).use { cur -> while (cur.moveToNext()) rows.add(toTx(cur)) }
+
+        // A non-null group_id alone does not make a transfer valid. Load all
+        // members (including rows outside the report range) before excluding
+        // internal movements from income/expense totals.
+        val validGroups = validTransferGroupsInDb(d, rows.mapNotNull { it.groupId })
         var income = 0L
         var expense = 0L
-        w(c).rawQuery(
-            "SELECT type,amount,fee,group_id FROM tx WHERE status='saved' " +
-                "AND ts BETWEEN ? AND ?$accountFilter",
-            args
-        ).use { cur ->
-            while (cur.moveToNext()) {
-                val type = cur.getString(0)
-                val amount = cur.getLong(1)
-                val fee = cur.getLong(2)
-                val hasGroup = !cur.isNull(3)
-                if (type == "in" && !hasGroup) income = saturatingAdd(income, amount)
-                if (type == "out") expense = saturatingAdd(expense, if (hasGroup) fee else amount)
+        for (tx in rows) {
+            if (txCountsAsIncome(tx, validGroups)) {
+                income = saturatingAdd(income, tx.amount)
+            }
+            txExpenseAmount(tx, validGroups)?.let { amount ->
+                expense = saturatingAdd(expense, amount)
             }
         }
         return Pair(income, expense)
