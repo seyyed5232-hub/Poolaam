@@ -102,6 +102,26 @@ class NavMessagesTest {
     }
 
     @Test
+    fun monthly_installment_due_date_tracks_jalali_month_end() {
+        val lastDayOfSixthMonth = Jalali.toMillis(1405, 6, 31, 14, 25)
+        val next = advanceInstallmentDue(lastDayOfSixthMonth, 30)
+        val nextDate = Jalali.fromMillis(next)
+        assertEquals(Jalali.JDate(1405, 7, 30), nextDate)
+        assertEquals("14:25", Jalali.formatTime(next))
+
+        val following = Jalali.fromMillis(advanceInstallmentDue(next, 30))
+        assertEquals(Jalali.JDate(1405, 8, 30), following)
+    }
+
+    @Test
+    fun monthly_installment_due_date_preserves_non_month_end_day() {
+        val due = Jalali.toMillis(1405, 6, 29, 9, 10)
+        val next = advanceInstallmentDue(due, 30)
+        assertEquals(Jalali.JDate(1405, 7, 29), Jalali.fromMillis(next))
+        assertEquals("09:10", Jalali.formatTime(next))
+    }
+
+    @Test
     fun overdue_installment_count_never_exceeds_unpaid_installments() {
         val firstDue = Jalali.toMillis(1405, 1, 1)
         val today = advanceInstallmentDue(firstDue, 365)
