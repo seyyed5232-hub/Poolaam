@@ -270,6 +270,23 @@ class RepoSafetyTest {
     }
 
     @Test
+    fun account_balance_uses_latest_timestamp_and_id_anchor_and_counts_later_same_time_rows() {
+        val olderAtSameTime = tx(20, 10, 200, "in", 500, status = "saved").copy(balance = 500)
+        val latestAnchor = tx(21, 10, 200, "in", 700, status = "saved").copy(balance = 700)
+        val beforeAnchorAtSameTime = tx(19, 10, 200, "in", 900, status = "saved")
+        val afterAnchorAtSameTime = tx(22, 10, 200, "out", 50, status = "saved")
+        val laterSaved = tx(23, 10, 300, "in", 100, status = "saved")
+        val laterPending = tx(24, 10, 400, "in", 9_000)
+        assertEquals(
+            750L,
+            accountBalanceFromTransactions(
+                listOf(laterPending, laterSaved, afterAnchorAtSameTime,
+                    latestAnchor, beforeAnchorAtSameTime, olderAtSameTime)
+            )
+        )
+    }
+
+    @Test
     fun account_balance_fallback_ignores_pending_transactions() {
         val savedIn = tx(1, 10, 100, "in", 1_000, status = "saved")
         val savedOut = tx(2, 10, 200, "out", 250, status = "saved")
