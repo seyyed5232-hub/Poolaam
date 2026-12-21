@@ -478,7 +478,7 @@ object NavMessages {
 
                 val total = catSource.fold(0L) { sum, tx -> saturatingAdd(sum, tx.amount) }
                 if (total > 0) {
-                    val share = ((topEntry.value.fold(0L) { sum, tx -> saturatingAdd(sum, tx.amount) }.toDouble() / total.toDouble()) * 100.0).toInt()
+                    val share = safePercentDelta(topEntry.value.fold(0L) { sum, tx -> saturatingAdd(sum, tx.amount) }, total)
                     val v2 = pickVariant("report_cat_share", dayOfYear, listOf("$catName ${faNumS(share)}٪ خرجته", "${faNumS(share)}٪ خرج روی $catName"))
                     defs.add(MsgDef("report_cat_share", "category_share", 5, false, v2, "${faNumS(share)}٪ $catName", "۷ روز", false))
                 }
@@ -774,7 +774,7 @@ object NavMessages {
             .fold(0L, ::saturatingAdd)
 
         if (budget > 0) {
-            val pct = ((monthOut * 100.0) / budget).toInt()
+            val pct = safePercentDelta(monthOut, budget)
             if (pct > 100) {
                 defs.add(MsgDef("me_over_budget", "budget", 4, true, "خرجت از سقف ماه گذشته", "سقف رد شد", "${faNumS(pct)}٪", true))
             } else if (pct >= 80) {
