@@ -6,13 +6,19 @@ import android.content.Intent
 import android.util.Log
 import android.provider.Telephony
 
+internal fun smsMultipartSender(senders: List<String?>): String? {
+    val first = senders.firstOrNull()?.takeIf { it.isNotBlank() } ?: return null
+    if (senders.any { it != first }) return null
+    return first
+}
+
 class SmsReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         if (i.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
         val msgs = Telephony.Sms.Intents.getMessagesFromIntent(i) ?: return
         if (msgs.isEmpty()) return
+        val sender = smsMultipartSender(msgs.map { it.originatingAddress }) ?: return
         val body = msgs.joinToString("") { it.messageBody ?: "" }
-        val sender = msgs[0].originatingAddress ?: ""
         val receivedAt = msgs.minOfOrNull { it.timestampMillis } ?: System.currentTimeMillis()
         try {
             Ingest.handle(c, sender, body, receivedAt)
