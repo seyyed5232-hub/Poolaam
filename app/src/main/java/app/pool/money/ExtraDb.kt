@@ -239,8 +239,12 @@ object ExtraDb {
         val clean = name.trim()
         require(clean.isNotBlank() && clean.length <= 40)
         ensure(c)
-        return db(c).update("installment_categories", ContentValues().apply { put("name", clean) },
-            "id=?", arrayOf(id.toString())) == 1
+        return try {
+            db(c).update("installment_categories", ContentValues().apply { put("name", clean) },
+                "id=?", arrayOf(id.toString())) == 1
+        } catch (_: android.database.sqlite.SQLiteConstraintException) {
+            false
+        }
     }
 
     fun deleteInstallmentCategory(c: Context, id: Long): Boolean {
@@ -370,7 +374,8 @@ object ExtraDb {
             put("remind_before", if (remindBefore) 1 else 0)
             put("remind_due", if (remindDue) 1 else 0)
             put("remind_after", if (remindAfter) 1 else 0)
-            if (categoryId != null) put("category_id", categoryId) else putNull("category_id")
+            // A caller that does not know about categories must not erase the existing assignment.
+            if (categoryId != null) put("category_id", categoryId)
         }
         val changed = database.update("installments", values, "id = ?", arrayOf(id.toString())) == 1
         if (changed) InstallmentReminderScheduler.scheduleFor(c, id)
