@@ -420,10 +420,15 @@ object NavMessages {
             it.status == "saved" && (selectedAccountId == null || it.accountId == selectedAccountId)
         }
 
-        val outTxs = txs.filter { it.type == "out" && (it.groupId == null || it.fee > 0L) }.map {
-            if (it.groupId != null) it.copy(amount = it.fee, note = "انتقال · کارمزد انتقال · ") else it
+        val validReportTransferGroups = Repo.validTransferGroupIdsForTransactions(ctx, txs)
+        val outTxs = txs.mapNotNull { tx ->
+            txExpenseAmount(tx, validReportTransferGroups)?.let { amount ->
+                tx.copy(amount = amount, note = if (tx.groupId != null && tx.groupId in validReportTransferGroups) {
+                    "انتقال · کارمزد انتقال · "
+                } else tx.note)
+            }
         }
-        val inTxs = txs.filter { it.type == "in" }
+        val inTxs = txs.filter { txCountsAsIncome(it, validReportTransferGroups) }
         val monthOutTxs = outTxs.filter { it.ts in monthRange.first until monthRange.second }
         val monthInTxs = inTxs.filter { it.groupId == null && it.ts in monthRange.first until monthRange.second }
         val prevMonthOutTxs = outTxs.filter { it.ts in prevMonthRange.first until prevMonthRange.second }
