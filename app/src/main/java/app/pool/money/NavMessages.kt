@@ -298,7 +298,8 @@ object NavMessages {
         }
 
         val nextInst = insts.filter {
-            it.firstDueTs > 0L && it.paidCount < it.totalCount &&
+            it.firstDueTs > 0L && it.intervalDays > 0 &&
+                it.totalCount in 1..36 && it.paidCount in 0 until it.totalCount &&
                 daysBetweenLocal(todayStart, it.firstDueTs) >= 0
         }.minByOrNull { it.firstDueTs }
         if (nextInst != null) {
