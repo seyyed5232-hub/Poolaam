@@ -435,6 +435,7 @@ class NavTabView(c: Context) : FrameLayout(c) {
     private fun applySurface() { background = roundBg(if (isActive) NB_ON_SURF else NB_OFF_SURF, 0, NavTokens.activeRadius) }
 
     fun bind(tab: NavTab, active: Boolean) {
+        stopActiveAnimations()
         removeAllViews()
         this.tab = tab; this.isActive = active
         applySurface(); buildIdleIcon(); buildActiveContent()
