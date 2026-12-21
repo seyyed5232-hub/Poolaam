@@ -43,6 +43,7 @@ object SmsParser {
         "(?:مبلغ|برداشت|واریز|خرید|پرداخت|انتقال|دریافت)(?:(?!کارت|شماره|حساب)[^0-9\\n]){0,20}([0-9][0-9,]*)"
     )
     private val acctRe = Regex("حساب[ \\t]*[:：]?[ \\t]*([0-9][0-9.\\-]*)")
+    private val maskedCardTransferRe = Regex("انتقال\\s+به[\\s\\S]{0,50}[0-9]{4,8}\\*[0-9]{2,8}")
     private val dottedRe = Regex("(?m)^[ \\t]*([0-9]{2,}(?:\\.[0-9]+){2,})[ \\t]*\$")
     private val outWords = listOf("برداشت", "خرید", "پرداخت", "انتقال از", "انتقال به", "انتقال وجه به", "کارت به کارت")
     private val inWords = listOf("واریز", "دریافت", "سود")
@@ -83,6 +84,8 @@ object SmsParser {
             }
         }
         if (amount == null || amount <= 0) return null
+        // A tiny amount attached to a masked-card transfer notice is an OTP-like code, not a real transfer.
+        if (amount < 1_000L && maskedCardTransferRe.containsMatchIn(t)) return null
 
         if (type == null) {
             val outIdx = outWords.map { t.indexOf(it) }.filter { it >= 0 }.minOrNull() ?: -1
