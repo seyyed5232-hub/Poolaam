@@ -95,6 +95,7 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
     root.addView(handleArea,LinearLayout.LayoutParams(-1,esDp(act,26)))
 
     var provider=inst.provider
+    var categoryId=inst.categoryId ?: ExtraDb.installmentCategories(act).firstOrNull { it.name.equals(inst.provider, true) }?.id
     var total=inst.totalCount.coerceIn(1,36)
     var paid=inst.paidCount.coerceIn(0,total)
     var saved=false
@@ -144,20 +145,25 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
 
     body.addView(esText(act,"سرویس / فروشنده",12f,muted).apply { setPadding(0,0,0,esDp(act,8)) })
     val providerRow=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_RTL }
-    val providerNames=listOf("اسنپ‌پی","دیجی‌پی","تارا","سایر")
-    val providerViews=mutableListOf<Pair<String,LinearLayout>>()
+    var availableCategories=ExtraDb.installmentCategories(act)
+    if(availableCategories.isEmpty()) {
+        listOf("اسنپ‌پی","دیجی‌پی","تارا","سایر").forEach { ExtraDb.addInstallmentCategory(act,it) }
+        availableCategories=ExtraDb.installmentCategories(act)
+    }
+    val providerNames=availableCategories.map { it.name }
+    val providerViews=mutableListOf<Pair<ExtraDb.InstallmentCategory,LinearLayout>>()
     fun updateProviders() {
         providerViews.forEach { pair ->
-            val selected=provider==pair.first || (pair.first=="سایر" && provider !in listOf("اسنپ‌پی","اسنپ پی","دیجی‌پی","دیجی پی","تارا"))
-            val isOther=pair.first=="سایر"
-            pair.second.background=esBg(if(selected && !isOther) white else chip,esDp(act,11))
+            val selected=categoryId==pair.first.id
+            pair.second.background=esBg(if(selected) white else chip,esDp(act,11))
             for(i in 0 until pair.second.childCount) {
                 val child=pair.second.getChildAt(i)
-                if(child is TextView) child.setTextColor(if(isOther) white else if(selected) Color.BLACK else white)
+                if(child is TextView) child.setTextColor(if(selected) Color.BLACK else white)
             }
         }
     }
     providerNames.forEach { name ->
+        val category=availableCategories.first { it.name==name }
         val v=LinearLayout(act).apply {
             orientation=LinearLayout.HORIZONTAL
             gravity=Gravity.CENTER
@@ -167,14 +173,33 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
             isFocusable=true
             addView(esText(act,name,12f,white,true).apply { gravity=Gravity.CENTER })
             setOnClickListener {
-                provider=if(name=="سایر") "سایر" else name
+                categoryId=category.id
+                provider=category.name
                 providerTitle.text=provider
                 updateProviders()
             }
         }
-        providerViews.add(name to v)
-        providerRow.addView(v,LinearLayout.LayoutParams(-2,esDp(act,40)).apply { if(name!="اسنپ‌پی") marginStart=esDp(act,6) })
+        providerViews.add(category to v)
+        providerRow.addView(v,LinearLayout.LayoutParams(-2,esDp(act,40)).apply { if(providerViews.size>1) marginStart=esDp(act,6) })
     }
+    val addCategory=esText(act,"＋ دسته جدید",11f,muted).apply {
+        gravity=Gravity.CENTER
+        setPadding(esDp(act,10),esDp(act,8),esDp(act,10),esDp(act,8))
+        isClickable=true
+        setOnClickListener {
+            act.showNothingInput("دسته‌بندی جدید",hint="نام دسته‌بندی") { raw ->
+                val newId=ExtraDb.addInstallmentCategory(act,raw)
+                if(newId>0L) {
+                    categoryId=newId
+                    provider=raw.trim()
+                    providerTitle.text=provider
+                    act.toast("دسته‌بندی اضافه شد")
+                    act.refresh(true)
+                } else act.toast("ساخت دسته‌بندی انجام نشد")
+            }
+        }
+    }
+    providerRow.addView(addCategory,LinearLayout.LayoutParams(-2,esDp(act,40)).apply { marginStart=esDp(act,6) })
     updateProviders()
     body.addView(providerRow)
 
@@ -278,7 +303,7 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
         total!=inst.totalCount || paid!=inst.paidCount ||
         due.text.toString().trim()!=Jalali.formatIso(inst.firstDueTs).substringBefore(" ") ||
         remindBefore!=inst.remindBefore || remindDue!=inst.remindDue ||
-        remindAfter!=inst.remindAfter
+        remindAfter!=inst.remindAfter || categoryId!=inst.categoryId
     var isDismissing=false
     var sheetShown=false
     fun animateDismiss() {
@@ -332,7 +357,7 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
             toast("اطلاعات قسط کامل یا معتبر نیست"); return@setOnClickListener
         }
         if(ExtraDb.updateInst(act,inst.id,provider,name,amt,total,paid,dueTs,30,
-            inst.paymentAccount,remindBefore,remindDue,remindAfter)) {
+            inst.paymentAccount,remindBefore,remindDue,remindAfter,categoryId)) {
             saved=true; animateDismiss(); toast("تغییرات قسط ذخیره شد"); refresh(true)
         } else toast("ذخیره تغییرات انجام نشد")
     }
