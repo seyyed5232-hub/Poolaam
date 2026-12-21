@@ -49,7 +49,7 @@ private class InstallmentGlyph(c: android.content.Context, private val kind: Str
 }
 private fun esGlyph(c: android.content.Context, kind: String, color: Int, size: Int = 20): View =
     IconView(c).apply {
-        this.kind = when(kind) { "bag" -> "basket"; "layers" -> "layers"; "check" -> "check"; "calendar" -> "calendar"; "repeat" -> "repeat"; "bell" -> "bell"; "message" -> "message"; "trash" -> "tag"; else -> kind }
+        this.kind = when(kind) { "bag" -> "basket"; "layers" -> "layers"; "check" -> "check"; "calendar" -> "calendar"; "repeat" -> "repeat"; "bell" -> "bell"; "message" -> "message"; "trash"; else -> kind }
         this.color = color
         boxed = false
         layoutParams = LinearLayout.LayoutParams(esDp(c,size),esDp(c,size))
