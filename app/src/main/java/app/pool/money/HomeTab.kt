@@ -316,17 +316,23 @@ private class AccountsRailView(c: Context) : View(c) {
         val maxIdx = (labels.size - 1).coerceAtLeast(0)
         val clamped = pos.coerceIn(0f, maxIdx.toFloat())
         if (Math.abs(clamped - currentPos) < 0.0002f) return
+        val previousPos = currentPos
         currentPos = clamped
         val nearest = Math.round(currentPos).coerceIn(0, maxIdx)
         var crossedMajor = false
+        if (fromTouch && previousPos != clamped) {
+            crossedMajor = (0..maxIdx).any { mark ->
+                (previousPos < mark && clamped >= mark) ||
+                    (previousPos > mark && clamped <= mark)
+            }
+        }
         if (nearest != lastDetent && Math.abs(currentPos - nearest) < 0.22f) {
             lastDetent = nearest
             triggerPulse(nearest)
-            crossedMajor = true
         }
         if (fromTouch) {
             val tickStep = dpf(context, 8f).coerceAtLeast(6f)
-            val tickIndex = (xFromPos(currentPos) / tickStep).roundToInt()
+            val tickIndex = (xFromPos(currentPos) / tickStep).toInt()
             if (tickIndex != lastHapticTick) {
                 performHapticFeedback(
                     if (crossedMajor) HapticFeedbackConstants.LONG_PRESS
