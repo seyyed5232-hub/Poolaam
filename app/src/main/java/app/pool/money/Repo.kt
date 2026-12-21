@@ -202,6 +202,11 @@ internal fun validTransferGroupIds(transactions: List<Tx>): Set<Long> =
 internal fun txCountsAsIncome(tx: Tx, validGroups: Set<Long>): Boolean =
     tx.type == "in" && (tx.groupId == null || tx.groupId !in validGroups)
 
+internal fun timelineTransferRows(transactions: List<Tx>, validGroups: Set<Long>): List<Tx> =
+    transactions.filter { tx ->
+        tx.groupId == null || tx.groupId !in validGroups || tx.type == "out"
+    }
+
 internal fun txExpenseAmount(tx: Tx, validGroups: Set<Long>): Long? {
     if (tx.type != "out") return null
     return if (tx.groupId != null && tx.groupId in validGroups) tx.fee else tx.amount
