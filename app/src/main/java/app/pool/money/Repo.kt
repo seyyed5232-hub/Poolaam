@@ -174,6 +174,12 @@ internal fun txSaveTarget(id: Long, groupId: Long?, groupMembers: List<Tx> = emp
     ) "group_id = ?" to groupId.toString()
     else "id = ?" to id.toString()
 
+/** New rows must start unlinked; validated transfer APIs create groups atomically. */
+internal fun isInsertableUnlinkedTx(t: Tx): Boolean =
+    t.accountId > 0L && t.ts > 0L && t.type in listOf("in", "out") &&
+        t.amount > 0L && t.fee >= 0L && t.groupId == null &&
+        t.status in listOf("pending", "saved")
+
 
 object Repo {
     private const val WINDOW = 5 * 60 * 1000L
@@ -275,8 +281,7 @@ object Repo {
 
     @Synchronized
     fun insertTx(c: Context, t: Tx): Long {
-        if (t.accountId <= 0L || t.ts <= 0L || t.type !in listOf("in", "out") ||
-            t.amount <= 0L || t.fee < 0L || t.status !in listOf("pending", "saved")) return -1L
+        if (!isInsertableUnlinkedTx(t)) return -1L
         val accountExists = w(c).rawQuery(
             "SELECT 1 FROM accounts WHERE id=?", arrayOf(t.accountId.toString())
         ).use { it.moveToFirst() }
