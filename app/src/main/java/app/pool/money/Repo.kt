@@ -124,6 +124,22 @@ internal fun transferWindowBounds(ts: Long, window: Long): Pair<Long, Long> {
     return start to end
 }
 
+/** A persisted transfer group must contain exactly its outgoing and incoming rows. */
+internal fun isValidTransferGroup(groupId: Long, members: List<Tx>): Boolean {
+    if (groupId <= 0L || members.size != 2) return false
+    val outgoing = members.singleOrNull { it.type == "out" } ?: return false
+    val incoming = members.singleOrNull { it.type == "in" } ?: return false
+    if (members.any { it.groupId != groupId || it.status !in listOf("pending", "saved") }) return false
+    if (outgoing.id != groupId || outgoing.id == incoming.id) return false
+    if (outgoing.accountId <= 0L || incoming.accountId <= 0L || outgoing.accountId == incoming.accountId) return false
+    if (outgoing.ts <= 0L || incoming.ts <= 0L || outgoing.amount <= 0L || incoming.amount <= 0L) return false
+    if (outgoing.status != incoming.status) return false
+    val difference = if (outgoing.ts >= incoming.ts) outgoing.ts - incoming.ts else incoming.ts - outgoing.ts
+    if (difference > 5 * 60 * 1000L) return false
+    if (outgoing.amount < incoming.amount || outgoing.amount - incoming.amount > 3000L) return false
+    return outgoing.fee == outgoing.amount - incoming.amount && incoming.fee == 0L
+}
+
 internal fun txDeleteTarget(id: Long, groupId: Long?): Pair<String, String> =
     if (groupId != null) "group_id = ?" to groupId.toString()
     else "id = ?" to id.toString()
@@ -432,9 +448,17 @@ object Repo {
                 }
                 val group = outgoing.id
                 val fee = outgoing.amount - incoming.amount
-                d.execSQL("UPDATE tx SET group_id=?,fee=? WHERE id=?", arrayOf<Any>(group, fee, outgoing.id))
-                d.execSQL("UPDATE tx SET group_id=?,fee=0 WHERE id=?", arrayOf<Any>(group, incoming.id))
-                linkedCurrent = if (inserted.id == outgoing.id) {
+                val groupIdInUse = d.rawQuery(
+                    "SELECT 1 FROM tx WHERE group_id=? LIMIT 1", arrayOf(group.toString())
+                ).use { it.moveToFirst() }
+                if (!groupIdInUse) {
+                    d.execSQL("UPDATE tx SET group_id=?,fee=? WHERE id=?", arrayOf<Any>(group, fee, outgoing.id))
+                    d.execSQL("UPDATE tx SET group_id=?,fee=0 WHERE id=?", arrayOf<Any>(group, incoming.id))
+                } else {
+                    linkedCurrent = inserted
+                    linkedPeer = null
+                }
+                if (!groupIdInUse) linkedCurrent = if (inserted.id == outgoing.id) {
                     inserted.copy(groupId = group, fee = fee, status = if (peerAlreadySaved) "saved" else inserted.status)
                 } else inserted.copy(groupId = group, fee = 0L, status = if (peerAlreadySaved) "saved" else inserted.status)
                 linkedPeer = if (peer.id == outgoing.id) {
@@ -466,6 +490,13 @@ object Repo {
                 !isTransferPair(currentOut, currentIn)
             ) return false
 
+            // The outgoing row ID is the canonical group ID. Never reuse it
+            // if legacy/corrupt data already references that group ID.
+            val groupIdInUse = d.rawQuery(
+                "SELECT 1 FROM tx WHERE group_id=? LIMIT 1", arrayOf(currentOut.id.toString())
+            ).use { it.moveToFirst() }
+            if (groupIdInUse) return false
+
             val fee = currentOut.amount - currentIn.amount
             val outUpdate = d.compileStatement(
                 "UPDATE tx SET group_id = ?, fee = ? WHERE id = ? AND group_id IS NULL"
@@ -483,7 +514,15 @@ object Repo {
             val inChanged = inUpdate.executeUpdateDelete()
 
             linked = outChanged == 1 && inChanged == 1
-            if (linked) d.setTransactionSuccessful()
+            if (linked) {
+                if (currentOut.status == "saved" || currentIn.status == "saved") {
+                    d.execSQL(
+                        "UPDATE tx SET status='saved' WHERE id IN (?,?)",
+                        arrayOf(currentOut.id, currentIn.id)
+                    )
+                }
+                d.setTransactionSuccessful()
+            }
         } finally {
             d.endTransaction()
         }
