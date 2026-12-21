@@ -149,6 +149,8 @@ internal fun accountBalanceFromTransactions(transactions: List<Tx>): Long {
     return saturatingAdd(latest.balance ?: 0L, delta)
 }
 
+internal fun isSmsTransferCandidate(tx: Tx): Boolean = tx.raw != "manual"
+
 internal fun hasUniqueMutualTransferMatch(current: Tx, candidate: Tx, reverseCandidates: List<Tx>): Boolean {
     if (!isTransferPair(current, candidate)) return false
     val matches = reverseCandidates.filter { isTransferPair(candidate, it) }
@@ -575,7 +577,7 @@ object Repo {
         val candidates = ArrayList<Tx>()
         val (windowStart, windowEnd) = transferWindowBounds(t.ts, WINDOW)
         w(c).rawQuery(
-            "SELECT $TCOLS FROM tx WHERE status IN ('pending','saved') AND group_id IS NULL AND account_id != ? " +
+            "SELECT $TCOLS FROM tx WHERE status IN ('pending','saved') AND group_id IS NULL AND raw != 'manual' AND account_id != ? " +
                 "AND type = ? AND ts BETWEEN ? AND ? AND id != ?",
             arrayOf(t.accountId.toString(), other, windowStart.toString(),
                 windowEnd.toString(), t.id.toString())
