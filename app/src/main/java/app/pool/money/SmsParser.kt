@@ -43,7 +43,7 @@ object SmsParser {
     )
     private val acctRe = Regex("حساب[ \\t]*[:：]?[ \\t]*([0-9][0-9.\\-]*)")
     private val dottedRe = Regex("(?m)^[ \\t]*([0-9]{2,}(?:\\.[0-9]+){2,})[ \\t]*\$")
-    private val outWords = listOf("برداشت", "خرید", "پرداخت", "انتقال از", "انتقال به", "کارت به کارت")
+    private val outWords = listOf("برداشت", "خرید", "پرداخت", "انتقال از", "انتقال به", "انتقال وجه به", "کارت به کارت")
     private val inWords = listOf("واریز", "دریافت", "سود")
 
     fun isPromo(raw: String): Boolean {
