@@ -43,6 +43,13 @@ class RepoSafetyTest {
     }
 
     @Test
+    fun transaction_search_pattern_normalizes_persian_letters_and_escapes_wildcards() {
+        assertEquals("%کارت\\%\\_%", txSearchPattern(" كارت %_ "))
+        assertEquals("%بانکملت%", txSearchPattern("بانک ملت"))
+        assertEquals("%علی%", txSearchPattern("علي"))
+    }
+
+    @Test
     fun transfer_matching_window_clamps_at_valid_timestamp_boundaries() {
         assertEquals(1L to 300_001L, transferWindowBounds(1L, 300_000L))
         assertEquals(
