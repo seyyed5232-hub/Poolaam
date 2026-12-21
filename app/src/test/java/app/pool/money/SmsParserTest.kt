@@ -126,6 +126,16 @@ class SmsParserTest {
     }
 
     @Test
+    fun parses_outgoing_transfer_to_a_card() {
+        val result = SmsParser.parse(
+            "انتقال وجه به کارت 502229*2319\\nمبلغ: 10,000 ریال\\nمانده: 90,000 ریال"
+        )
+        assertEquals("out", result?.type)
+        assertEquals(1_000L, result?.amount)
+        assertEquals(9_000L, result?.balance)
+    }
+
+    @Test
     fun still_parses_a_direct_amount_after_a_transaction_keyword() {
         val result = SmsParser.parse("برداشت: 50000 ریال")
         assertEquals("out", result?.type)
