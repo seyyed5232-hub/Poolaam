@@ -260,7 +260,7 @@ class SqliteMigrationIntegrationTest {
                 assertTrue(it.next()); assertEquals(1, it.getInt(1))
             }
             db.createStatement().executeQuery("SELECT group_id FROM tx WHERE id=10").use {
-                assertTrue(it.next()); assertEquals(null as Integer?, it.getObject(1) as Integer?)
+                assertTrue(it.next()); assertEquals(null, it.getObject(1))
             }
         }
     }
