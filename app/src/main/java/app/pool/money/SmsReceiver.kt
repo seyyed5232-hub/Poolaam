@@ -20,11 +20,24 @@ class SmsReceiver : BroadcastReceiver() {
         val sender = smsMultipartSender(msgs.map { it.originatingAddress }) ?: return
         val body = msgs.joinToString("") { it.messageBody ?: "" }
         val receivedAt = msgs.minOfOrNull { it.timestampMillis } ?: System.currentTimeMillis()
+
+        // Database access and notification work must not block the receiver's main thread.
+        // goAsync keeps the broadcast active while this short task runs off-thread.
+        val pendingResult = goAsync()
         try {
-            Ingest.handle(c, sender, body, receivedAt)
+            Thread({
+                try {
+                    Ingest.handle(c.applicationContext, sender, body, receivedAt)
+                } catch (e: Exception) {
+                    // Do not log exception messages or SMS contents; bank messages contain sensitive data.
+                    Log.e("PoolaamSms", "Failed to process incoming bank SMS (${e.javaClass.simpleName})")
+                } finally {
+                    pendingResult.finish()
+                }
+            }, "PoolaamSmsReceiver").start()
         } catch (e: Exception) {
-            // Do not log exception messages or SMS contents; bank messages contain sensitive data.
-            Log.e("PoolaamSms", "Failed to process incoming bank SMS (${e.javaClass.simpleName})")
+            pendingResult.finish()
+            Log.e("PoolaamSms", "Failed to start SMS processing (${e.javaClass.simpleName})")
         }
     }
 }
