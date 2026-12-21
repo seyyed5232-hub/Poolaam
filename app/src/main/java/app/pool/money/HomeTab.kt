@@ -582,10 +582,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
 
     val accBal = LinkedHashMap<Long, Long>()
     for (a in railAccounts) {
-        val latest = allTxs.firstOrNull { it.accountId == a.id && it.balance != null }?.balance
-        val bal: Long = latest ?: allTxs.filter { it.accountId == a.id && it.status == "saved" }
-            .sumOf { if (it.type == "in") it.amount else -it.amount }
-        accBal[a.id] = bal
+        accBal[a.id] = Repo.accountBalance(this, a.id)
     }
 
     val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
