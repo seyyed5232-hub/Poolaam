@@ -9,7 +9,7 @@ import android.content.Context
  * previous due date was the last day of its month (29/30/31-day months).
  * Other values remain calendar-day intervals.
  */
-internal fun advanceInstallmentDue(ts: Long, intervalDays: Int): Long {
+internal fun advanceInstallmentDue(ts: Long, intervalDays: Int, anchorDay: Int = 0): Long {
     require(intervalDays > 0)
     if (intervalDays != 30) {
         return java.util.Calendar.getInstance().apply {
@@ -21,12 +21,16 @@ internal fun advanceInstallmentDue(ts: Long, intervalDays: Int): Long {
     val source = Jalali.fromMillis(ts)
     val sourceCalendar = java.util.Calendar.getInstance().apply { timeInMillis = ts }
     val sourceMonthLength = Jalali.daysInMonth(source.jy, source.jm)
-    val wasMonthEnd = source.jd == sourceMonthLength
+    val preferredDay = when (anchorDay) {
+        in 1..31 -> anchorDay
+        32 -> 32 // 32 is the persisted "last day of month" anchor.
+        else -> if (source.jd == sourceMonthLength) 32 else source.jd
+    }
     val monthIndex = source.jy * 12 + (source.jm - 1) + 1
     val targetYear = Math.floorDiv(monthIndex, 12)
     val targetMonth = Math.floorMod(monthIndex, 12) + 1
     val targetMonthLength = Jalali.daysInMonth(targetYear, targetMonth)
-    val targetDay = if (wasMonthEnd) targetMonthLength else minOf(source.jd, targetMonthLength)
+    val targetDay = if (preferredDay == 32) targetMonthLength else minOf(preferredDay, targetMonthLength)
     val (gy, gm, gd) = Jalali.toGregorian(targetYear, targetMonth, targetDay)
 
     return sourceCalendar.apply {
@@ -57,6 +61,7 @@ object ExtraDb {
                 "total_amount INTEGER NOT NULL, paid_count INTEGER NOT NULL DEFAULT 0, " +
                 "total_count INTEGER NOT NULL, installment_amount INTEGER NOT NULL, " +
                 "first_due_ts INTEGER NOT NULL, interval_days INTEGER NOT NULL DEFAULT 30, " +
+                "anchor_day INTEGER NOT NULL DEFAULT 0, " +
                 "active INTEGER NOT NULL DEFAULT 1, payment_account TEXT NOT NULL DEFAULT 'بانک تجارت', " +
                 "remind_before INTEGER NOT NULL DEFAULT 1, remind_due INTEGER NOT NULL DEFAULT 1, " +
                 "remind_after INTEGER NOT NULL DEFAULT 1)"
@@ -69,6 +74,7 @@ object ExtraDb {
             }
             if (!exists) d.execSQL("ALTER TABLE installments ADD COLUMN $name $declaration")
         }
+        ensureColumn("anchor_day", "INTEGER NOT NULL DEFAULT 0")
         ensureColumn("payment_account", "TEXT NOT NULL DEFAULT 'بانک تجارت'")
         ensureColumn("remind_before", "INTEGER NOT NULL DEFAULT 1")
         ensureColumn("remind_due", "INTEGER NOT NULL DEFAULT 1")
@@ -77,6 +83,21 @@ object ExtraDb {
         if (!reminderPrefs.getBoolean("enable_installment_after_reminder_v1", false)) {
             d.execSQL("UPDATE installments SET remind_after = 1")
             reminderPrefs.edit().putBoolean("enable_installment_after_reminder_v1", true).apply()
+        }
+        val anchorPrefs = c.getSharedPreferences("poolaam_migrations", Context.MODE_PRIVATE)
+        if (!anchorPrefs.getBoolean("monthly_anchor_day_v1", false)) {
+            val anchors = ArrayList<Pair<Long, Int>>()
+            d.rawQuery("SELECT id,first_due_ts FROM installments WHERE anchor_day=0", null).use { cur ->
+                while (cur.moveToNext()) {
+                    val date = Jalali.fromMillis(cur.getLong(1))
+                    val monthEnd = date.jd == Jalali.daysInMonth(date.jy, date.jm)
+                    anchors.add(cur.getLong(0) to if (monthEnd) 32 else date.jd)
+                }
+            }
+            anchors.forEach { (id, anchor) ->
+                d.execSQL("UPDATE installments SET anchor_day=? WHERE id=?", arrayOf(anchor, id))
+            }
+            anchorPrefs.edit().putBoolean("monthly_anchor_day_v1", true).apply()
         }
         val migrationPrefs = c.getSharedPreferences("poolaam_migrations", Context.MODE_PRIVATE)
         if (!migrationPrefs.getBoolean("all_installments_monthly_v1", false)) {
@@ -93,7 +114,7 @@ object ExtraDb {
         ensure(c)
         val out = ArrayList<Inst>()
         db(c).rawQuery(
-            "SELECT id,provider,title,total_amount,paid_count,total_count,installment_amount,first_due_ts,interval_days,active,payment_account,remind_before,remind_due,remind_after " +
+            "SELECT id,provider,title,total_amount,paid_count,total_count,installment_amount,first_due_ts,interval_days,active,payment_account,remind_before,remind_due,remind_after,anchor_day " +
                 "FROM installments WHERE active = 1 ORDER BY id ASC", null
         ).use {
             while (it.moveToNext()) {
@@ -102,7 +123,7 @@ object ExtraDb {
                         it.getLong(0), it.getString(1), it.getString(2), it.getLong(3),
                         it.getInt(4), it.getInt(5), it.getLong(6), it.getLong(7), it.getInt(8), it.getInt(9) == 1,
                         it.getString(10) ?: "بانک تجارت", it.getInt(11) == 1, it.getInt(12) == 1,
-                        it.getInt(13) == 1
+                        it.getInt(13) == 1, it.getInt(14)
                     )
                 )
             }
@@ -128,6 +149,8 @@ object ExtraDb {
             put("installment_amount", instAmount)
             put("first_due_ts", firstDueTs)
             put("interval_days", intervalDays)
+            val dueDate = Jalali.fromMillis(firstDueTs)
+            put("anchor_day", if (dueDate.jd == Jalali.daysInMonth(dueDate.jy, dueDate.jm)) 32 else dueDate.jd)
             put("active", 1)
             // Explicit values also cover databases whose original column default was 0.
             put("remind_before", 1)
@@ -166,6 +189,8 @@ object ExtraDb {
             put("paid_count", paidCount)
             put("first_due_ts", firstDueTs)
             put("interval_days", intervalDays)
+            val dueDate = Jalali.fromMillis(firstDueTs)
+            put("anchor_day", if (dueDate.jd == Jalali.daysInMonth(dueDate.jy, dueDate.jm)) 32 else dueDate.jd)
             put("active", if (paidCount < totalCount) 1 else 0)
             put("payment_account", paymentAccount.trim())
             put("remind_before", if (remindBefore) 1 else 0)
@@ -190,18 +215,18 @@ object ExtraDb {
         d.beginTransaction()
         val changed = try {
             val currentDue = d.rawQuery(
-                "SELECT first_due_ts,interval_days FROM installments " +
+                "SELECT first_due_ts,interval_days,anchor_day FROM installments " +
                     "WHERE id=? AND active=1 AND paid_count<total_count",
                 arrayOf(id.toString())
             ).use { cur ->
-                if (cur.moveToFirst()) Pair(cur.getLong(0), cur.getInt(1)) else null
+                if (cur.moveToFirst()) Triple(cur.getLong(0), cur.getInt(1), cur.getInt(2)) else null
             }
             if (currentDue == null) {
                 d.setTransactionSuccessful()
                 false
             } else {
                 // Advance by local calendar days, preserving the intended wall-clock date and time.
-                val nextDue = advanceInstallmentDue(currentDue.first, currentDue.second)
+                val nextDue = advanceInstallmentDue(currentDue.first, currentDue.second, currentDue.third)
                 val stmt = d.compileStatement(
                     "UPDATE installments SET " +
                         "paid_count = paid_count + 1, " +
