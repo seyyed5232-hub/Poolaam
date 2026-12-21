@@ -755,7 +755,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
             setOnClickListener {
                 if (Repo.setSaved(act, t.id)) {
                     Notifier.cancel(act, t.id)
-                    transferPeer?.let { Notifier.cancel(act, it.id) }
+                    Repo.transferPeerForTransaction(act, t.id)?.let { Notifier.cancel(act, it.id) }
                     dlg.dismiss()
                     act.refresh(true)
                 } else {
