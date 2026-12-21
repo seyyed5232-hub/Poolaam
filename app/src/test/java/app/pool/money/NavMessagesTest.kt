@@ -139,6 +139,15 @@ class NavMessagesTest {
     }
 
     @Test
+    fun monthly_installment_does_not_overflow_when_gregorian_day_changes_across_months() {
+        // 1405/01/11 maps to Gregorian March 31; 1405/02/11 maps to May 1.
+        val due = Jalali.toMillis(1405, 1, 11, 10, 20)
+        val next = advanceInstallmentDue(due, 30)
+        assertEquals(Jalali.JDate(1405, 2, 11), Jalali.fromMillis(next))
+        assertEquals("10:20", Jalali.formatTime(next))
+    }
+
+    @Test
     fun monthly_installment_due_date_preserves_non_month_end_day() {
         val due = Jalali.toMillis(1405, 6, 29, 9, 10)
         val next = advanceInstallmentDue(due, 30)
