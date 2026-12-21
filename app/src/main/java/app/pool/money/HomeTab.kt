@@ -1028,6 +1028,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             background = roundBg(NC.WHITE, 0, 12)
             setPadding(dp(act, 16), dp(act, 7), dp(act, 16), dp(act, 7))
             setOnClickListener {
+                val categoryNote = if (!isTransfer && curPending.note.isBlank()) smsCatState else null
                 val transferPeer = curPending.groupId?.let {
                     Repo.transferPeer(act, it, curPending.id)
                 }
