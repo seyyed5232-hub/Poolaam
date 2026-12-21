@@ -205,42 +205,11 @@ class MainActivity : Activity() {
         fun openCreateCategory() {
             showNothingInput("دسته‌بندی جدید", hint = "نام دسته‌بندی") { raw ->
                 val name = raw.trim()
-                if (name.isBlank()) {
-                    toast("نام دسته‌بندی را وارد کن")
-                } else {
+                if (name.isBlank()) toast("نام دسته‌بندی را وارد کن")
+                else {
                     val id = ExtraDb.addInstallmentCategory(this, name)
                     if (id <= 0L) toast("ساخت دسته‌بندی انجام نشد")
                     else showInstDetailsDialog(name, id)
-                }
-            }
-        }
-        fun manageCategories() { manageInstallmentCategories() }
-        val categories = ExtraDb.installmentCategories(this)
-            val labels = categories.map { it.name } + "＋ دسته جدید"
-            if (labels.isEmpty()) return
-            showNothingList("مدیریت دسته‌بندی‌ها", labels) { index ->
-                val selected = categories.getOrNull(index)
-                if (selected == null) {
-                    openCreateCategory()
-                } else {
-                    showNothingList("دسته‌بندی · ${selected.name}", listOf("تغییر نام", "حذف دسته‌بندی", "بازگشت")) { action ->
-                        when (action) {
-                            0 -> showNothingInput("تغییر نام دسته‌بندی", initial = selected.name, hint = "نام جدید") { raw ->
-                                val name = raw.trim()
-                                if (name.isBlank()) toast("نام دسته‌بندی نمی‌تواند خالی باشد")
-                                else if (ExtraDb.renameInstallmentCategory(this, selected.id, name)) toast("نام دسته‌بندی تغییر کرد")
-                                else toast("تغییر نام انجام نشد؛ شاید این نام قبلاً وجود دارد")
-                            }
-                            1 -> showNothingList("حذف دسته‌بندی", listOf("حذف دسته‌بندی و نگه‌داشتن اقساط بدون دسته", "انصراف")) { confirm ->
-                                if (confirm == 0) {
-                                    if (ExtraDb.deleteInstallmentCategory(this, selected.id)) {
-                                        toast("دسته‌بندی حذف شد؛ اقساط باقی مانده‌اند")
-                                        refresh(true)
-                                    } else toast("حذف دسته‌بندی انجام نشد")
-                                }
-                            }
-                        }
-                    }
                 }
             }
         }
@@ -253,7 +222,7 @@ class MainActivity : Activity() {
                     showInstDetailsDialog(category.name, category.id)
                 }
                 categories.size -> openCreateCategory()
-                categories.size + 1 -> manageCategories()
+                categories.size + 1 -> manageInstallmentCategories()
             }
         }
     }
