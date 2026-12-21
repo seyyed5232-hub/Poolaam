@@ -209,7 +209,7 @@ private fun buildTab(
 object NavMessages {
 
     fun home(ctx: Context): NavTab {
-        val txs = Repo.txs(ctx, 300)
+        val latestSavedTx = Repo.latestSavedTx(ctx)
         val todayStart = Jalali.todayStart()
         val todayEnd = shiftLocalDays(todayStart, 1)
         val dayOfYear = dayOfYearShamsi(todayStart)
@@ -330,9 +330,8 @@ object NavMessages {
                 val v = pickVariant("home_tx_last", dayOfYear, listOf("آخرین: $tName $amt", "آخرین تراکنش: $tName"))
                 defs.add(MsgDef("home_tx_last", "txlast", 11, false, v, "آخرین تراکنش", "$nToday امروز", false))
             }
-        } else if (txs.isNotEmpty()) {
-            val lastTx = txs.maxByOrNull { it.ts }
-            val daysGap = if (lastTx != null) daysBetweenLocal(lastTx.ts, todayStart).coerceAtLeast(0) else 0
+        } else if (latestSavedTx != null) {
+            val daysGap = daysBetweenLocal(latestSavedTx.ts, todayStart).coerceAtLeast(0)
             if (daysGap >= 3) {
                 val v = pickVariant("home_gap_days", dayOfYear, listOf("${faNumS(daysGap)} روزه تراکنشی نداری", "${faNumS(daysGap)} روز بدون تراکنش"))
                 defs.add(MsgDef("home_gap_days", "tx", 13, false, v, "${faNumS(daysGap)} روز بی‌تراکنش", "۰ امروز", false))
