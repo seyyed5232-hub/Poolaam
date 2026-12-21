@@ -1,0 +1,48 @@
+package app.pool.money
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class RepoSafetyTest {
+    private fun tx(
+        id: Long,
+        account: Long,
+        time: Long,
+        type: String,
+        amount: Long,
+        status: String = "pending",
+        group: Long? = null
+    ) = Tx(id, account, time, type, amount, null, 0L, group, status, "", "")
+
+    @Test
+    fun transfer_pair_accepts_opposite_pending_accounts_with_valid_fee() {
+        val out = tx(1, 10, 1_000_000, "out", 1_003_000)
+        val incoming = tx(2, 20, 1_120_000, "in", 1_000_000)
+        assertTrue(isTransferPair(out, incoming))
+    }
+
+    @Test
+    fun transfer_pair_rejects_non_pending_same_account_or_linked_rows() {
+        val out = tx(1, 10, 1_000_000, "out", 100_000)
+        assertFalse(isTransferPair(out, tx(2, 20, 1_000_000, "in", 100_000, status = "saved")))
+        assertFalse(isTransferPair(out, tx(3, 10, 1_000_000, "in", 100_000)))
+        assertFalse(isTransferPair(out, tx(4, 20, 1_000_000, "in", 100_000, group = 7)))
+    }
+
+    @Test
+    fun transfer_pair_rejects_wrong_direction_fee_and_time_window() {
+        val out = tx(1, 10, 1_000_000, "out", 105_000)
+        assertFalse(isTransferPair(out, tx(2, 20, 1_000_000, "in", 100_000)))
+        assertFalse(isTransferPair(out, tx(3, 20, 1_400_001, "in", 100_000)))
+        assertFalse(isTransferPair(out, tx(4, 20, 1_000_000, "out", 100_000)))
+    }
+
+    @Test
+    fun sms_dedupe_key_is_stable_for_same_delivery_and_changes_with_timestamp() {
+        val first = smsDedupeKey("BANK", 123456L, "برداشت ۱۰۰۰۰ تومان")
+        assertEquals(first, smsDedupeKey("BANK", 123456L, "برداشت ۱۰۰۰۰ تومان"))
+        assertTrue(first != smsDedupeKey("BANK", 123457L, "برداشت ۱۰۰۰۰ تومان"))
+    }
+}
