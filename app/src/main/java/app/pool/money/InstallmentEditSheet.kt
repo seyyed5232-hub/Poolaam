@@ -101,7 +101,6 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
     var remindBefore=inst.remindBefore
     var remindDue=inst.remindDue
     var remindAfter=inst.remindAfter
-    var smsAutoPay=false
 
     val scroll=ScrollView(this).apply { isVerticalScrollBarEnabled=false; clipToPadding=false }
     val body=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; setPadding(0,esDp(act,8),0,esDp(act,18)) }
@@ -254,12 +253,11 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
         }
         row.addView(switch,LinearLayout.LayoutParams(esDp(act,44),esDp(act,26)))
         reminders.addView(row)
-        if(text!="با پیامک پرداخت، خودکار «پرداخت شد»") reminders.addView(View(act).apply { setBackgroundColor(Color.rgb(42,42,42)) },LinearLayout.LayoutParams(-1,esDp(act,1)))
+        reminders.addView(View(act).apply { setBackgroundColor(Color.rgb(42,42,42)) },LinearLayout.LayoutParams(-1,esDp(act,1)))
     }
     reminderRow("۳ روز قبل از سررسید","bell",remindBefore){remindBefore=it}
     reminderRow("روز سررسید","bell",remindDue){remindDue=it}
     reminderRow("یک روز بعد، اگر پرداخت نشده","bell",remindAfter){remindAfter=it}
-    reminderRow("پرداخت خودکار با پیامک · فعلاً فعال نیست","message",false,enabled=false){}
     body.addView(reminders)
     scroll.addView(body)
     root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
@@ -280,7 +278,7 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
         total!=inst.totalCount || paid!=inst.paidCount ||
         due.text.toString().trim()!=Jalali.formatIso(inst.firstDueTs).substringBefore(" ") ||
         remindBefore!=inst.remindBefore || remindDue!=inst.remindDue ||
-        remindAfter!=inst.remindAfter || smsAutoPay!=inst.smsAutoPay
+        remindAfter!=inst.remindAfter
     var isDismissing=false
     var sheetShown=false
     fun animateDismiss() {
@@ -334,7 +332,7 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
             toast("اطلاعات قسط کامل یا معتبر نیست"); return@setOnClickListener
         }
         if(ExtraDb.updateInst(act,inst.id,provider,name,amt,total,paid,dueTs,30,
-            inst.paymentAccount,remindBefore,remindDue,remindAfter,smsAutoPay)) {
+            inst.paymentAccount,remindBefore,remindDue,remindAfter)) {
             saved=true; animateDismiss(); toast("تغییرات قسط ذخیره شد"); refresh(true)
         } else toast("ذخیره تغییرات انجام نشد")
     }
