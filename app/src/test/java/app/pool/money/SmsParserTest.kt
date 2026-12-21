@@ -78,7 +78,7 @@ class SmsParserTest {
     @Test
     fun bank_name_containing_otp_substring_does_not_trigger_otp_rejection() {
         val result = SmsParser.parse(
-            "بانک هرمزگان\\nبرداشت: 50000 ریال\\nمانده: 100000 ریال"
+            "بانک هرمزگان\nبرداشت: 50000 ریال\nمانده: 100000 ریال"
         )
         assertEquals("out", result?.type)
         assertEquals(5_000L, result?.amount)
