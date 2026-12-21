@@ -149,12 +149,7 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
 
     body.addView(esText(act,"دسته‌بندی",12f,muted).apply { setPadding(0,0,0,esDp(act,8)) })
     val providerRow=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_RTL }
-    var availableCategories=ExtraDb.installmentCategories(act)
-    if(availableCategories.isEmpty()) {
-        listOf("اسنپ‌پی","دیجی‌پی","تارا","سایر").forEach { ExtraDb.addInstallmentCategory(act,it) }
-        availableCategories=ExtraDb.installmentCategories(act)
-    }
-    val providerNames=availableCategories.map { it.name }
+    val availableCategories=ExtraDb.installmentCategories(act)
     val providerViews=mutableListOf<Pair<ExtraDb.InstallmentCategory,LinearLayout>>()
     fun updateProviders() {
         providerViews.forEach { pair ->
