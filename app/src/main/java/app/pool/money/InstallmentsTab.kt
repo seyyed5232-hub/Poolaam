@@ -237,7 +237,24 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         })
         nextCard.addView(nextRow)
         nextCard.setOnClickListener {
-            act.showInstallmentEditSheet(nextInstallment)
+            act.showInstallmentPaymentSheet(
+                nextInstallment,
+                confirmPayment = {
+                    try {
+                        val changed = ExtraDb.markPaid(act, nextInstallment.id)
+                        if (!changed) act.toast("این قسط قبلاً پرداخت شده یا دیگر قابل پرداخت نیست")
+                        changed
+                    } catch (t: Throwable) {
+                        android.util.Log.e("INST_CRASH", "next installment payment error", t)
+                        act.toast("ثبت پرداخت ناموفق بود")
+                        false
+                    }
+                },
+                onPaid = {
+                    act.toast("پرداخت قسط ثبت شد")
+                    act.refresh(true)
+                }
+            )
         }
         c.addView(nextCard, LinearLayout.LayoutParams(-1, -2).apply {
             bottomMargin = iDp(act, 18f)
