@@ -13,6 +13,15 @@ class JalaliCalendarTest {
     }
 
     @Test
+    fun handles_consecutive_common_and_leap_esfand_boundaries() {
+        assertEquals(30, Jalali.daysInMonth(1403, 12))
+        assertEquals(29, Jalali.daysInMonth(1404, 12))
+        assertEquals(Triple(2025, 3, 20), Jalali.toGregorian(1403, 12, 30))
+        assertEquals(Triple(2025, 3, 21), Jalali.toGregorian(1404, 1, 1))
+        assertEquals(Jalali.JDate(1404, 1, 1), Jalali.toJalali(2025, 3, 21))
+    }
+
+    @Test
     fun round_trips_dates_around_every_borkowski_break_year() {
         val years = listOf(
             -60, 8, 9, 37, 38, 198, 199, 425, 426, 685, 686, 755, 756,
