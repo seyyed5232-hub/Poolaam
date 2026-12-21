@@ -480,6 +480,27 @@ class IconView(c: Context) : View(c) {
                 ln(5f, 13f, 10f, 18f)
                 ln(10f, 18f, 19f, 7f)
             }
+            "layers" -> {
+                val path = Path()
+                path.moveTo(px(12f), py(3f)); path.lineTo(px(21f), py(8f))
+                path.lineTo(px(12f), py(13f)); path.lineTo(px(3f), py(8f)); path.close()
+                canvas.drawPath(path, p)
+                path.reset(); path.moveTo(px(3f), py(12f)); path.lineTo(px(12f), py(17f)); path.lineTo(px(21f), py(12f))
+                canvas.drawPath(path, p)
+                path.reset(); path.moveTo(px(3f), py(16f)); path.lineTo(px(12f), py(21f)); path.lineTo(px(21f), py(16f))
+                canvas.drawPath(path, p)
+            }
+            "repeat" -> {
+                ln(4f, 8f, 7f, 5f); ln(7f, 5f, 10f, 8f)
+                ln(7f, 5f, 7f, 13f); ln(7f, 13f, 18f, 13f)
+                ln(20f, 16f, 17f, 19f); ln(17f, 19f, 14f, 16f)
+                ln(17f, 19f, 17f, 11f); ln(17f, 11f, 6f, 11f)
+            }
+            "trash" -> {
+                rr(6f, 8f, 18f, 21f, 1.5f)
+                ln(4f, 5f, 20f, 5f); ln(9f, 3f, 15f, 3f)
+                ln(10f, 11f, 10f, 18f); ln(14f, 11f, 14f, 18f)
+            }
             "moon" -> {
                 val path = Path()
                 path.moveTo(px(18f), py(15f))
