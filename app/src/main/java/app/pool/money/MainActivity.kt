@@ -271,8 +271,8 @@ class MainActivity : Activity() {
             } else if (amount <= 0L) {
                 toast("مبلغ باید بیشتر از صفر باشد")
             } else {
-                ExtraDb.addPerson(this, name, if (isClaim) amount else -amount)
-                refresh(true)
+                val id = ExtraDb.addPerson(this, name, if (isClaim) amount else -amount)
+                if (id > 0L) refresh(true) else toast("ثبت اطلاعات انجام نشد؛ دوباره تلاش کن")
             }
         }
     }
@@ -285,11 +285,13 @@ class MainActivity : Activity() {
                 DialogField("ارزش به تومان", numeric = true)
             )
         ) { vals ->
-            val k = vals.getOrElse(0) { "" }.ifEmpty { "سایر" }
-            val a = vals.getOrElse(1) { "" }.toLongOrNull() ?: 0L
-            if (a > 0) {
-                ExtraDb.addAsset(this, k, a)
-                refresh()
+            val k = vals.getOrElse(0) { "" }.trim().ifEmpty { "سایر" }
+            val a = vals.getOrElse(1) { "" }.replace(",", "").trim().toLongOrNull() ?: 0L
+            if (a > 0L) {
+                val id = ExtraDb.addAsset(this, k, a)
+                if (id > 0L) refresh() else toast("ثبت دارایی انجام نشد؛ دوباره تلاش کن")
+            } else {
+                toast("ارزش دارایی باید بیشتر از صفر باشد")
             }
         }
     }
@@ -303,10 +305,12 @@ class MainActivity : Activity() {
             hint = "مبلغ به تومان",
             numeric = true
         ) { s ->
-            val a = s.toLongOrNull() ?: 0L
-            if (a > 0) {
-                ExtraDb.setBudget(this, ym, a)
-                refresh()
+            val a = s.replace(",", "").trim().toLongOrNull() ?: 0L
+            if (a > 0L) {
+                if (ExtraDb.setBudget(this, ym, a)) refresh()
+                else toast("ذخیره سقف بودجه انجام نشد؛ دوباره تلاش کن")
+            } else {
+                toast("مبلغ بودجه باید بیشتر از صفر باشد")
             }
         }
     }
