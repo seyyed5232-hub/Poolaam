@@ -95,6 +95,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     val remainingInstallmentCount = all.filter(::isInstallmentScheduleValid).sumOf {
         (it.totalCount - it.paidCount).coerceAtLeast(0).toLong()
     }
+    val planCount = all.count(::isInstallmentScheduleValid)
 
     // ===== Main header and quick actions =====
     val top = LinearLayout(act).apply {
@@ -174,7 +175,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         setPadding(0, iDp(act, 5f), 0, 0)
     })
     summaryCard.addView(TextView(act).apply {
-        text = "${iFa(remainingInstallmentCount)} قسط باقی‌مانده"
+        text = "تومان · ${iFa(remainingInstallmentCount)} قسط در ${iFa(planCount)} طرح"
         setTextColor(Color.parseColor("#888888"))
         textSize = 11f
         typeface = act.fontText(400)
@@ -561,6 +562,9 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     c.addView(modeBar, LinearLayout.LayoutParams(-1, -2).apply {
         bottomMargin = iDp(act, 16f)
     })
+    // Keep the segmented mode selector directly below the header, as in the reference.
+    c.removeView(modeBar)
+    c.addView(modeBar, 2)
     if (all.isEmpty()) {
         installmentSection.addView(buildInstallmentsEmptyState(act), LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
