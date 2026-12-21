@@ -186,7 +186,63 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         setPadding(0, iDp(act, 8f), 0, 0)
     })
     summaryCard.addView(InstallmentForecastView(act, forecast), LinearLayout.LayoutParams(-1, iDp(act, 112f)))
-    c.addView(summaryCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = iDp(act, 18f) })
+    c.addView(summaryCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = iDp(act, 14f) })
+
+    val nextInstallment = all.filter { isInstallmentScheduleValid(it) && it.paidCount < it.totalCount }
+        .minByOrNull { it.firstDueTs }
+    if (nextInstallment != null) {
+        val nextCard = LinearLayout(act).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            background = roundBg(ReportTokens.card, 0, 16)
+            setPadding(iDp(act, 16f), iDp(act, 14f), iDp(act, 16f), iDp(act, 14f))
+        }
+        nextCard.addView(TextView(act).apply {
+            text = "قسط بعدی"
+            setTextColor(Color.parseColor("#888888"))
+            textSize = 11f
+            typeface = act.fontText(400)
+        })
+        val nextRow = LinearLayout(act).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(0, iDp(act, 8f), 0, 0)
+        }
+        nextRow.addView(LinearLayout(act).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            addView(TextView(act).apply {
+                text = "${nextInstallment.provider} · ${nextInstallment.title}"
+                setTextColor(ReportTokens.text)
+                textSize = 15f
+                typeface = act.fontText(500)
+            })
+            addView(TextView(act).apply {
+                text = installmentDueDate(nextInstallment.firstDueTs)?.let {
+                    "سررسید · ${iFa(it.jd)} ${Jalali.monthName(it.jm)}"
+                } ?: "سررسید نامعتبر"
+                setTextColor(Color.parseColor("#888888"))
+                textSize = 11f
+                typeface = act.fontText(400)
+                setPadding(0, iDp(act, 5f), 0, 0)
+            })
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        nextRow.addView(TextView(act).apply {
+            text = iFmt(nextInstallment.instAmount)
+            setTextColor(ReportTokens.text)
+            textSize = 19f
+            typeface = act.fontMono()
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+        })
+        nextCard.addView(nextRow)
+        nextCard.setOnClickListener {
+            act.showInstallmentEditSheet(nextInstallment)
+        }
+        c.addView(nextCard, LinearLayout.LayoutParams(-1, -2).apply {
+            bottomMargin = iDp(act, 18f)
+        })
+    }
 
     // ===== Header: date =====
     val header = LinearLayout(act).apply {
