@@ -80,6 +80,9 @@ class SmsParserTest {
         assertNull(SmsParser.parse("otp: 123456"))
         assertNull(SmsParser.parse("CVV2: 1234"))
         assertNull(SmsParser.parse("خرید myotpservice 50000 ریال"))
+        val adjacentPersian = SmsParser.parse("خرید کدotp 50000 ریال")
+        assertEquals("out", adjacentPersian?.type)
+        assertEquals(5_000L, adjacentPersian?.amount)
     }
 
     @Test
