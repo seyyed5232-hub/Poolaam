@@ -1,0 +1,29 @@
+package app.pool.money
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class SmsParserTest {
+    @Test
+    fun card_number_is_not_mistaken_for_transaction_amount() {
+        val result = SmsParser.parse(
+            "برداشت از کارت شماره 6037991234567890\nمبلغ: 50000 ریال\nمانده: 100000 ریال"
+        )
+        assertEquals("out", result?.type)
+        assertEquals(5_000L, result?.amount)
+        assertEquals(10_000L, result?.balance)
+    }
+
+    @Test
+    fun does_not_invent_an_amount_from_a_card_number() {
+        assertNull(SmsParser.parse("برداشت از کارت شماره 6037991234567890"))
+    }
+
+    @Test
+    fun still_parses_a_direct_amount_after_a_transaction_keyword() {
+        val result = SmsParser.parse("برداشت: 50000 ریال")
+        assertEquals("out", result?.type)
+        assertEquals(5_000L, result?.amount)
+    }
+}
