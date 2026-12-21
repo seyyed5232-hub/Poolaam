@@ -21,6 +21,23 @@ class SmsParserTest {
     }
 
     @Test
+    fun parses_persian_and_arabic_digits_and_toman_amounts() {
+        val persian = SmsParser.parse("برداشت ۵۰۰۰۰ تومان")
+        assertEquals("out", persian?.type)
+        assertEquals(50_000L, persian?.amount)
+
+        val arabic = SmsParser.parse("واریز ٥٠٠٠٠ ریال")
+        assertEquals("in", arabic?.type)
+        assertEquals(5_000L, arabic?.amount)
+    }
+
+    @Test
+    fun rejects_otp_and_promotional_messages_without_a_balance() {
+        assertNull(SmsParser.parse("رمز پویا: ۱۲۳۴۵۶"))
+        assertNull(SmsParser.parse("جشنواره تخفیف ویژه، برای خرید کلیک کنید"))
+    }
+
+    @Test
     fun still_parses_a_direct_amount_after_a_transaction_keyword() {
         val result = SmsParser.parse("برداشت: 50000 ریال")
         assertEquals("out", result?.type)
