@@ -21,6 +21,7 @@ class RepoSafetyTest {
         val out = tx(1, 10, 1_000_000, "out", 1_003_000)
         val incoming = tx(2, 20, 1_120_000, "in", 1_000_000)
         assertTrue(isTransferPair(out, incoming))
+        assertTrue(isTransferPair(out, tx(3, 30, 1_060_000, "in", 1_000_000, status = "saved")))
     }
 
     @Test
@@ -29,6 +30,7 @@ class RepoSafetyTest {
         assertFalse(isTransferPair(out, tx(2, 20, 1_000_000, "in", 100_000, status = "saved")))
         assertFalse(isTransferPair(out, tx(3, 10, 1_000_000, "in", 100_000)))
         assertFalse(isTransferPair(out, tx(4, 20, 1_000_000, "in", 100_000, group = 7)))
+        assertFalse(isTransferPair(out.copy(status = "saved"), tx(5, 20, 1_000_000, "in", 100_000, status = "saved")))
     }
 
     @Test
