@@ -146,7 +146,7 @@ object Repo {
     internal fun txSearchPattern(query: String): String =
         "%" + query.trim().lowercase()
             .replace("ي", "ی").replace("ك", "ک")
-            .replace(" ", "").replace("\u200c", "")
+            .replace(" ", "").replace("\u200c", "").replace(",", "").replace("٬", "")
             .replace("\\", "\\\\")
             .replace("%", "\\%").replace("_", "\\_") + "%"
 
