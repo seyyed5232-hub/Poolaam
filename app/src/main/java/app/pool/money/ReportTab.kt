@@ -315,7 +315,10 @@ internal class ReportScreen(private val act: MainActivity) {
         titleRow.addView(arrowsCol, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
-        ))
+        ).apply {
+            // فاصله مثلث‌ها از «روز/ماه» برابر فاصله مربع قرمز از عنوان باشد.
+            marginStart = dp(act, 8)
+        })
 
         rangeTv = TextView(act).apply {
             setTextColor(Color.parseColor("#E8E8E8"))
@@ -330,6 +333,9 @@ internal class ReportScreen(private val act: MainActivity) {
             0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
         ))
 
+        // ردیف بازه و تاریخ کمی بالاتر می‌آید؛ آیکون تنظیمات در مقابل پایین‌تر قرار می‌گیرد.
+        titleRow.translationY = -dpf(act, 3f)
+        filterBtn.translationY = dpf(act, 3f)
         c.addView(titleRow)
 
         // ===== ریل خط‌کش =====
@@ -638,9 +644,14 @@ internal class ReportScreen(private val act: MainActivity) {
                 textSize = ReportTokens.legendPctSize
                 typeface = act.fontSpaceMono()
                 setTextColor(ReportTokens.dim)
-                setPadding(dp(act, 6), 0, 0, 0)
             }
-            chip.addView(pctTv)
+            chip.addView(pctTv, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                // فاصله خوانا بین نام دسته و درصد
+                marginStart = dp(act, 8)
+            })
             chip.setOnClickListener {
                 val newIdx = if (ReportState.selectedCategory == i) -1 else i
                 ReportState.selectedCategory = newIdx
