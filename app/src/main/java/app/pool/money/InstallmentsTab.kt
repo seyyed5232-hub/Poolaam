@@ -5,6 +5,10 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.text.Spannable
+import android.text.SpannableString
+import android.text.TextPaint
+import android.text.style.MetricAffectingSpan
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
@@ -26,6 +30,23 @@ private fun iDpf(c: android.content.Context, v: Float): Float =
     android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_DIP, v, c.resources.displayMetrics)
 
 private fun iFmt(n: Long): String = String.format(Locale.US, "%,d", n)
+
+private fun iNumericText(value: String, typeface: Typeface): CharSequence {
+    val result = SpannableString(value)
+    val span = object : MetricAffectingSpan() {
+        override fun updateMeasureState(textPaint: TextPaint) {
+            textPaint.typeface = typeface
+        }
+        override fun updateDrawState(textPaint: TextPaint) {
+            textPaint.typeface = typeface
+        }
+    }
+    val pattern = Regex("[0-9۰-۹٠-٩][0-9۰-۹٠-٩,٬٫]*")
+    for (match in pattern.findAll(value)) {
+        result.setSpan(span, match.range.first, match.range.last + 1, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+    }
+    return result
+}
 
 private fun iFa(n: Number): String {
     val s = n.toString()
@@ -94,7 +115,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
 
     val todayTv = TextView(act).apply {
         val jd = Jalali.fromMillis(System.currentTimeMillis())
-        text = "امروز ${iFa(jd.jd)} ${Jalali.monthName(jd.jm)}"
+        text = iNumericText("امروز ${iFa(jd.jd)} ${Jalali.monthName(jd.jm)}", act.fontSpaceMonoReport())
         setTextColor(Color.parseColor("#777777"))
         textSize = 12f
         typeface = act.fontText(400)
@@ -182,7 +203,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             (it.totalCount - it.paidCount).coerceAtLeast(0).toLong()
         }
         row2.addView(TextView(act).apply {
-            text = if (remainingCount == 0L) "تسویه شد" else "باقی‌مانده · ${iFa(remainingCount)} قسط"
+            text = iNumericText(if (remainingCount == 0L) "تسویه شد" else "باقی‌مانده · ${iFa(remainingCount)} قسط", act.fontSpaceMonoReport())
             setTextColor(Color.parseColor("#777777"))
             textSize = 12f
             typeface = act.fontText(400)
@@ -193,7 +214,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         row2.addView(TextView(act).apply {
             text = if (nextDue != null) {
                 val jd = Jalali.fromMillis(safeFirstDue(nextDue.firstDueTs))
-                "بعدی ${iFa(jd.jd)} ${Jalali.monthName(jd.jm)}"
+                iNumericText("بعدی ${iFa(jd.jd)} ${Jalali.monthName(jd.jm)}", act.fontSpaceMonoReport())
             } else "تسویه شد"
             setTextColor(Color.parseColor("#777777"))
             textSize = 12f
@@ -276,7 +297,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         }
         // سمت راست: بدهی
         numsRow.addView(TextView(act).apply {
-            text = "بدهی ${iFmt(debtSum)}"
+            text = iNumericText("بدهی ${iFmt(debtSum)}", act.fontSpaceMonoReport())
             setTextColor(Color.parseColor("#777777"))
             textSize = 12f
             typeface = act.fontText(400)
@@ -296,7 +317,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
 
         // سمت چپ: طلب کاملاً چسبیده به لبه چپ
         numsRow.addView(TextView(act).apply {
-            text = "طلب ${iFmt(claimSum)}"
+            text = iNumericText("طلب ${iFmt(claimSum)}", act.fontSpaceMonoReport())
             setTextColor(Color.parseColor("#777777"))
             textSize = 12f
             typeface = act.fontText(400)
@@ -550,7 +571,7 @@ private fun buildInstallmentCard(
         progress.append(" · بعدی ${iFa(jd.jd)} ${Jalali.monthName(jd.jm)}")
     }
     row2.addView(TextView(act).apply {
-        text = progress.toString()
+        text = iNumericText(progress.toString(), act.fontSpaceMonoReport())
         setTextColor(Color.parseColor("#777777"))
         textSize = 12f
         typeface = act.fontText(400)
