@@ -294,6 +294,34 @@ class ReportCalcTest {
     }
 
     @Test
+    fun report_refresh_reflects_edited_category_and_deleted_transactions() {
+        val now = shamsi(1405, 9, 26) + 3600_000L
+        val day = shamsi(1405, 9, 20)
+        val original = tx(1, day, 42_000L, "خرید · خوراکی · ")
+
+        val beforeEdit = ReportCalc.buildReport(
+            ReportPeriod.MONTH, 0, null, listOf(original), now
+        )
+        assertEquals(42_000L, beforeEdit.total)
+        assertTrue(beforeEdit.categories.any { it.name == "خوراکی" })
+
+        val edited = original.copy(note = "خرید · درمان · ")
+        val afterEdit = ReportCalc.buildReport(
+            ReportPeriod.MONTH, 0, null, listOf(edited), now
+        )
+        assertEquals(42_000L, afterEdit.total)
+        assertTrue(afterEdit.categories.any { it.name == "درمان" })
+        assertFalse(afterEdit.categories.any { it.name == "خوراکی" })
+
+        // A fresh repository read after deletion no longer supplies the row.
+        val afterDelete = ReportCalc.buildReport(
+            ReportPeriod.MONTH, 0, null, emptyList(), now
+        )
+        assertEquals(0L, afterDelete.total)
+        assertFalse(afterDelete.hasData)
+    }
+
+    @Test
     fun delta_percentage_clamps_when_large_expense_exceeds_previous_period() {
         val now = shamsi(1405, 9, 26) + 3600_000L
         val txs = listOf(
