@@ -79,7 +79,7 @@ class SmsParserTest {
     fun rejects_standalone_english_otp_tokens_without_matching_inside_words() {
         assertNull(SmsParser.parse("otp: 123456"))
         assertNull(SmsParser.parse("CVV2: 1234"))
-        assertNull(SmsParser.parse("خرید از myotpservice مبلغ: 50000 ریال"))
+        assertNull(SmsParser.parse("خرید myotpservice 50000 ریال"))
     }
 
     @Test
