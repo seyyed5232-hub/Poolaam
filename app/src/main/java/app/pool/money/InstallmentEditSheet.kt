@@ -127,6 +127,9 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
             currencyLabel.translationY=(amount.top+amount.baseline-currencyLabel.top-currencyLabel.baseline).toFloat()
         }
     }
+    body.addView(esText(act,"مبلغ هر قسط",12f,muted).apply {
+        setPadding(0,esDp(act,16),0,0)
+    })
     body.addView(amountRow)
     val summary=esText(act,"",12f,muted).apply { typeface=act.fontMono(); gravity=Gravity.RIGHT; setPadding(0,esDp(act,5),0,esDp(act,9)) }
     body.addView(summary)
@@ -135,9 +138,10 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
     fun updateProgress() {
         total=total.coerceIn(1,36); paid=paid.coerceIn(0,total)
         val remaining=(total-paid).coerceAtLeast(0)
-        val totalValue=(amount.text.toString().replace(",","").toLongOrNull() ?: inst.instAmount) * total
-        val paidValue=(amount.text.toString().replace(",","").toLongOrNull() ?: inst.instAmount) * paid
-        summary.text=esNumericText(act,total.toString()+" قسط  ·  باقی‌مانده "+String.format("%,d", (totalValue-paidValue).coerceAtLeast(0))+" از "+String.format("%,d", totalValue))
+        val currentAmount=(amount.text.toString().replace(",","").toLongOrNull() ?: inst.instAmount).coerceAtLeast(0L)
+        val totalValue=saturatingMultiplyNonNegative(currentAmount,total.toLong())
+        val remainingValue=saturatingMultiplyNonNegative(currentAmount,remaining.toLong())
+        summary.text=esNumericText(act,total.toString()+" قسط  ·  باقی‌مانده "+String.format("%,d",remainingValue)+" از "+String.format("%,d",totalValue))
         progress.removeAllViews()
         for(i in 0 until total) progress.addView(View(act).apply { background=esBg(if(i<paid) white else Color.rgb(38,38,38),esDp(act,2)) },LinearLayout.LayoutParams(0,-1,1f).apply { if(i>0) leftMargin=esDp(act,3) })
     }
@@ -209,7 +213,12 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
     }
     providerRow.addView(addCategory,LinearLayout.LayoutParams(-2,esDp(act,40)).apply { marginStart=esDp(act,6) })
     updateProviders()
-    body.addView(providerRow)
+    val providerScroll=android.widget.HorizontalScrollView(act).apply {
+        isHorizontalScrollBarEnabled=false
+        layoutDirection=View.LAYOUT_DIRECTION_RTL
+        addView(providerRow)
+    }
+    body.addView(providerScroll)
     body.addView(esText(act,"مدیریت دسته‌ها",11f,muted).apply {
         gravity=Gravity.LEFT
         setPadding(0,esDp(act,8),0,0)
