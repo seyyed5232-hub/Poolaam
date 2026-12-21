@@ -98,8 +98,9 @@ object ReportCalc {
                 val out = ArrayList<Triple<String, Long, Long>>(7)
                 var d = start
                 while (d < end) {
-                    out.add(Triple(Jalali.weekdayFa(d), d, d + DAY_MS))
-                    d += DAY_MS
+                    val next = addDays(d, 1).coerceAtMost(end)
+                    out.add(Triple(Jalali.weekdayFa(d), d, next))
+                    d = next
                 }
                 out
             }
@@ -152,26 +153,25 @@ object ReportCalc {
             .mapValues { (_, list) -> list.sumOf { it.amount } }
 
         val sortedCurrent = currentByCat.entries.sortedByDescending { it.value }
+        val allNames = (currentByCat.keys + prevByCat.keys).distinct()
         val cats = ArrayList<ReportCategory>()
         val curTotals = ArrayList<Long>()
         val prevTotals = ArrayList<Long>()
 
-        if (sortedCurrent.size <= 4) {
-            var idx = 0
-            for ((name, total) in sortedCurrent) {
-                cats.add(ReportCategory(name, ReportTokens.catColors[idx.coerceAtMost(3)], total, false))
-                curTotals.add(total)
+        if (allNames.size <= 4) {
+            val names = allNames.sortedByDescending { currentByCat[it] ?: 0L }
+            names.forEachIndexed { idx, name ->
+                val current = currentByCat[name] ?: 0L
+                cats.add(ReportCategory(name, ReportTokens.catColors[idx.coerceAtMost(3)], current, false))
+                curTotals.add(current)
                 prevTotals.add(prevByCat[name] ?: 0L)
-                idx++
             }
         } else {
             val top3 = sortedCurrent.take(3)
-            var idx = 0
-            for ((name, total) in top3) {
-                cats.add(ReportCategory(name, ReportTokens.catColors[idx], total, false))
-                curTotals.add(total)
-                prevTotals.add(prevByCat[name] ?: 0L)
-                idx++
+            top3.forEachIndexed { idx, entry ->
+                cats.add(ReportCategory(entry.key, ReportTokens.catColors[idx], entry.value, false))
+                curTotals.add(entry.value)
+                prevTotals.add(prevByCat[entry.key] ?: 0L)
             }
             val top3Names = top3.map { it.key }.toSet()
             val otherCur = sortedCurrent.drop(3).sumOf { it.value }
@@ -192,12 +192,9 @@ object ReportCalc {
 
     private fun mapToCategoryIndex(tx: Tx, cats: List<ReportCategory>): Int {
         val name = categoryNameOf(tx)
-        for (i in cats.indices) {
-            val c = cats[i]
-            if (!c.isOther && c.name == name) return i
-        }
-        val otherIdx = cats.indexOfFirst { it.isOther }
-        return if (otherIdx >= 0) otherIdx else cats.lastIndex.coerceAtLeast(0)
+        val exact = cats.indexOfFirst { !it.isOther && it.name == name }
+        if (exact >= 0) return exact
+        return cats.indexOfFirst { it.isOther }
     }
 
     fun buildReport(
@@ -254,8 +251,10 @@ object ReportCalc {
 
             curTxs.filter { it.ts in rs until re }.forEach { tx ->
                 val ci = mapToCategoryIndex(tx, cats)
-                rowAmounts[ci] += tx.amount
-                txByCat[ci].add(tx)
+                if (ci >= 0) {
+                    rowAmounts[ci] += tx.amount
+                    txByCat[ci].add(tx)
+                }
             }
             if (i < prevSlices.size) {
                 val pSlice = prevSlices[i]
@@ -263,7 +262,7 @@ object ReportCalc {
                 val pre = pSlice.third
                 prevTxs.filter { it.ts in prs until pre }.forEach { tx ->
                     val ci = mapToCategoryIndex(tx, cats)
-                    rowPrev[ci] += tx.amount
+                    if (ci >= 0) rowPrev[ci] += tx.amount
                 }
             }
             for (c in txByCat.indices) txByCat[c].sortByDescending { it.amount }
