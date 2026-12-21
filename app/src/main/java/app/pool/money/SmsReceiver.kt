@@ -17,7 +17,8 @@ class SmsReceiver : BroadcastReceiver() {
         try {
             Ingest.handle(c, sender, body, receivedAt)
         } catch (e: Exception) {
-            Log.e("PoolaamSms", "Failed to process incoming bank SMS", e)
+            // Do not log exception messages or SMS contents; bank messages contain sensitive data.
+            Log.e("PoolaamSms", "Failed to process incoming bank SMS (${e.javaClass.simpleName})")
         }
     }
 }
