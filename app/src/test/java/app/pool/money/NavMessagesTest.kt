@@ -184,4 +184,28 @@ class NavMessagesTest {
         assertEquals(2, overdueInstallmentCount(firstDue, 30, 2, today))
         assertEquals(0, overdueInstallmentCount(firstDue, 30, 0, today))
     }
+    @Test
+    fun monthly_total_counts_every_due_date_in_the_month_including_recurring_contracts() {
+        val monthStart = Jalali.toMillis(1405, 2, 1)
+        val monthEnd = Jalali.toMillis(1405, 3, 1)
+        val previousMonthDue = Jalali.toMillis(1405, 1, 15, 9, 0)
+        val currentMonthFirstDue = Jalali.toMillis(1405, 2, 15, 9, 0)
+
+        // The first contract starts in Farvardin, but its Ordibehesht due date
+        // must still be counted. The second contract has two due dates in Ordibehesht.
+        assertEquals(1, installmentDueCountInRange(previousMonthDue, 30, 4, monthStart, monthEnd))
+        assertEquals(2, installmentDueCountInRange(currentMonthFirstDue, 30, 4, monthStart, monthEnd))
+    }
+
+    @Test
+    fun installment_month_total_respects_remaining_count_and_excludes_out_of_range_dates() {
+        val monthStart = Jalali.toMillis(1405, 2, 1)
+        val monthEnd = Jalali.toMillis(1405, 3, 1)
+        val firstDue = Jalali.toMillis(1405, 2, 10, 8, 0)
+
+        assertEquals(1, installmentDueCountInRange(firstDue, 30, 1, monthStart, monthEnd))
+        assertEquals(0, installmentDueCountInRange(firstDue, 30, 0, monthStart, monthEnd))
+        assertEquals(0, installmentDueCountInRange(firstDue, 30, 4, monthEnd, monthEnd + 1L))
+    }
+
 }
