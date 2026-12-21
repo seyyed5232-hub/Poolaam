@@ -143,6 +143,11 @@ internal fun isValidTransferGroup(groupId: Long, members: List<Tx>): Boolean {
 internal fun transferPeerForNotification(candidate: Tx?, groupCreated: Boolean): Tx? =
     if (groupCreated) candidate else null
 
+internal fun transferPeerFromGroup(groupId: Long, members: List<Tx>, excludingId: Long): Tx? {
+    if (!isValidTransferGroup(groupId, members)) return null
+    return members.singleOrNull { it.id != excludingId }
+}
+
 internal fun pendingTransferDisplayRows(pending: List<Tx>): List<Tx> {
     val result = ArrayList<Tx>()
     val grouped = pending.filter { it.groupId != null }.groupBy { it.groupId!! }
@@ -303,10 +308,12 @@ object Repo {
     @Synchronized
     fun transferPeer(c: Context, groupId: Long, excludingId: Long): Tx? {
         if (groupId <= 0L || excludingId <= 0L) return null
-        return w(c).rawQuery(
-            "SELECT $TCOLS FROM tx WHERE group_id=? AND id<>? ORDER BY ts DESC,id DESC LIMIT 1",
-            arrayOf(groupId.toString(), excludingId.toString())
-        ).use { if (it.moveToFirst()) toTx(it) else null }
+        val members = ArrayList<Tx>()
+        w(c).rawQuery(
+            "SELECT $TCOLS FROM tx WHERE group_id=? ORDER BY ts DESC,id DESC",
+            arrayOf(groupId.toString())
+        ).use { while (it.moveToNext()) members.add(toTx(it)) }
+        return transferPeerFromGroup(groupId, members, excludingId)
     }
 
     @Synchronized
