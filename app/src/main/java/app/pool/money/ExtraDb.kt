@@ -74,12 +74,24 @@ object ExtraDb {
     fun ensure(c: Context) {
         val d = db(c)
         val migrationPrefs = c.getSharedPreferences("poolaam_migrations", Context.MODE_PRIVATE)
-        var enableAfterReminderMigration = false
-        var anchorMigration = false
-        var monthlyMigration = false
-
         d.beginTransaction()
         try {
+            d.execSQL(
+                "CREATE TABLE IF NOT EXISTS app_migrations (migration_key TEXT PRIMARY KEY, applied_at INTEGER NOT NULL DEFAULT 0)"
+            )
+            fun migrationApplied(key: String, legacyPreference: String): Boolean {
+                val recordedInDb = d.rawQuery(
+                    "SELECT 1 FROM app_migrations WHERE migration_key=?",
+                    arrayOf(key)
+                ).use { it.moveToFirst() }
+                return recordedInDb || migrationPrefs.getBoolean(legacyPreference, false)
+            }
+            fun markMigration(key: String) {
+                d.execSQL(
+                    "INSERT OR IGNORE INTO app_migrations(migration_key,applied_at) VALUES(?,?)",
+                    arrayOf(key, System.currentTimeMillis())
+                )
+            }
             d.execSQL(
                 "CREATE TABLE IF NOT EXISTS installments (" +
                     "id INTEGER PRIMARY KEY AUTOINCREMENT, provider TEXT NOT NULL, title TEXT NOT NULL, " +
@@ -105,11 +117,11 @@ object ExtraDb {
             ensureColumn("remind_due", "INTEGER NOT NULL DEFAULT 1")
             ensureColumn("remind_after", "INTEGER NOT NULL DEFAULT 1")
 
-            if (!migrationPrefs.getBoolean("enable_installment_after_reminder_v1", false)) {
+            if (!migrationApplied("enable_installment_after_reminder_v1", "enable_installment_after_reminder_v1")) {
                 d.execSQL("UPDATE installments SET remind_after = 1")
-                enableAfterReminderMigration = true
+                markMigration("enable_installment_after_reminder_v1")
             }
-            if (!migrationPrefs.getBoolean("monthly_anchor_day_v1", false)) {
+            if (!migrationApplied("monthly_anchor_day_v1", "monthly_anchor_day_v1")) {
                 val anchors = ArrayList<Pair<Long, Int>>()
                 d.rawQuery("SELECT id,first_due_ts FROM installments WHERE anchor_day=0", null).use { cur ->
                     while (cur.moveToNext()) {
@@ -124,11 +136,11 @@ object ExtraDb {
                 anchors.forEach { (id, anchor) ->
                     d.execSQL("UPDATE installments SET anchor_day=? WHERE id=?", arrayOf(anchor, id))
                 }
-                anchorMigration = true
+                markMigration("monthly_anchor_day_v1")
             }
-            if (!migrationPrefs.getBoolean("all_installments_monthly_v1", false)) {
+            if (!migrationApplied("all_installments_monthly_v1", "all_installments_monthly_v1")) {
                 d.execSQL("UPDATE installments SET interval_days = 30")
-                monthlyMigration = true
+                markMigration("all_installments_monthly_v1")
             }
 
             d.execSQL("CREATE TABLE IF NOT EXISTS budgets (ym INTEGER PRIMARY KEY, amount INTEGER NOT NULL)")
@@ -143,12 +155,7 @@ object ExtraDb {
             d.endTransaction()
         }
 
-        // Persist migration markers only after the database transaction commits.
-        val editor = migrationPrefs.edit()
-        if (enableAfterReminderMigration) editor.putBoolean("enable_installment_after_reminder_v1", true)
-        if (anchorMigration) editor.putBoolean("monthly_anchor_day_v1", true)
-        if (monthlyMigration) editor.putBoolean("all_installments_monthly_v1", true)
-        if (enableAfterReminderMigration || anchorMigration || monthlyMigration) editor.apply()
+        // Migration records now commit atomically with their database changes.
     }
 
     fun insts(c: Context): List<Inst> {
