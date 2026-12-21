@@ -33,16 +33,16 @@ private fun iFmt(n: Long): String = String.format(Locale.US, "%,d", n)
 
 private fun iNumericText(value: String, typeface: Typeface): CharSequence {
     val result = SpannableString(value)
-    val span = object : MetricAffectingSpan() {
-        override fun updateMeasureState(textPaint: TextPaint) {
-            textPaint.typeface = typeface
-        }
-        override fun updateDrawState(textPaint: TextPaint) {
-            textPaint.typeface = typeface
-        }
-    }
     val pattern = Regex("[0-9۰-۹٠-٩][0-9۰-۹٠-٩,٬٫]*")
     for (match in pattern.findAll(value)) {
+        val span = object : MetricAffectingSpan() {
+            override fun updateMeasureState(textPaint: TextPaint) {
+                textPaint.typeface = typeface
+            }
+            override fun updateDrawState(textPaint: TextPaint) {
+                textPaint.typeface = typeface
+            }
+        }
         result.setSpan(span, match.range.first, match.range.last + 1, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
     }
     return result
