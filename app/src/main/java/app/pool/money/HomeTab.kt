@@ -1033,12 +1033,8 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             background = roundBg(NC.WHITE, 0, 12)
             setPadding(dp(act, 16), dp(act, 7), dp(act, 16), dp(act, 7))
             setOnClickListener {
-                Repo.setSaved(act, curPending.id)
-                if (!isTransfer && curPending.note.isBlank()) {
-                    val db = Db.get(act).writableDatabase
-                    val cv = android.content.ContentValues().apply { put("note", smsCatState) }
-                    db.update("tx", cv, "id=?", arrayOf(curPending.id.toString()))
-                }
+                val categoryNote = if (!isTransfer && curPending.note.isBlank()) smsCatState else null
+                Repo.setSaved(act, curPending.id, categoryNote)
                 Notifier.cancel(act, curPending.id)
                 pendingOrder.remove(curPending.id)
                 if (pendingOrder.isEmpty()) {
