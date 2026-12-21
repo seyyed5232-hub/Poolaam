@@ -87,6 +87,19 @@ internal fun saturatingAdd(a: Long, b: Long): Long = when {
     else -> a + b
 }
 
+internal fun saturatingMultiplyNonNegative(a: Long, b: Long): Long {
+    require(a >= 0L && b >= 0L)
+    return when {
+        a == 0L || b == 0L -> 0L
+        a > Long.MAX_VALUE / b -> Long.MAX_VALUE
+        else -> a * b
+    }
+}
+
+internal fun safeMagnitude(value: Long): Long =
+    if (value == Long.MIN_VALUE) Long.MAX_VALUE else kotlin.math.abs(value)
+
+
 internal fun accountBalanceFromTransactions(transactions: List<Tx>): Long {
     val saved = transactions.filter { it.status == "saved" }
     val latest = saved.filter { it.balance != null }
