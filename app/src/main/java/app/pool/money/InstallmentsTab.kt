@@ -58,8 +58,10 @@ private fun iFa(n: Number): String {
 private fun ExtraDb.Inst.remainingAmount(): Long =
     saturatingMultiplyNonNegative((totalCount - paidCount).coerceAtLeast(0).toLong(), instAmount)
 
-private fun safeFirstDue(ts: Long): Long =
-    if (ts > 0L) ts else System.currentTimeMillis()
+internal fun installmentDueDate(ts: Long): Jalali.JDate? {
+    if (ts <= 0L) return null
+    return try { Jalali.fromMillis(ts) } catch (_: IllegalArgumentException) { null }
+}
 
 internal fun MainActivity.buildInstallments(c: LinearLayout) {
     try {
@@ -192,12 +194,17 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             layoutDirection = View.LAYOUT_DIRECTION_RTL
         }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
-        val nextDue = items.filter { it.paidCount < it.totalCount }.minByOrNull { it.firstDueTs }
+        val unpaidItems = items.filter { it.paidCount < it.totalCount }
+        val nextDue = unpaidItems.filter { it.firstDueTs > 0L && it.intervalDays > 0 }
+            .minByOrNull { it.firstDueTs }
         row2.addView(TextView(act).apply {
-            text = if (nextDue != null) {
-                val jd = Jalali.fromMillis(safeFirstDue(nextDue.firstDueTs))
-                iNumericText("بعدی ${iFa(jd.jd)} ${Jalali.monthName(jd.jm)}", act.fontMono())
-            } else "تسویه شد"
+            text = when {
+                nextDue != null -> installmentDueDate(nextDue.firstDueTs)?.let { jd ->
+                    iNumericText("بعدی ${iFa(jd.jd)} ${Jalali.monthName(jd.jm)}", act.fontMono())
+                } ?: "سررسید نامعتبر"
+                unpaidItems.isNotEmpty() -> "سررسید نامعتبر"
+                else -> "تسویه شد"
+            }
             setTextColor(Color.parseColor("#777777"))
             textSize = 12f
             typeface = act.fontText(400)
@@ -565,8 +572,12 @@ private fun buildInstallmentCard(
     val progress = StringBuilder()
     progress.append("${iFa(inst.paidCount)} از ${iFa(inst.totalCount)}")
     if (inst.paidCount < inst.totalCount) {
-        val jd = Jalali.fromMillis(safeFirstDue(inst.firstDueTs))
-        progress.append(" · بعدی ${iFa(jd.jd)} ${Jalali.monthName(jd.jm)}")
+        val dueDate = installmentDueDate(inst.firstDueTs)
+        if (dueDate != null && inst.intervalDays > 0) {
+            progress.append(" · بعدی ${iFa(dueDate.jd)} ${Jalali.monthName(dueDate.jm)}")
+        } else {
+            progress.append(" · سررسید نامعتبر")
+        }
     }
     row2.addView(TextView(act).apply {
         text = iNumericText(progress.toString(), act.fontMono())
