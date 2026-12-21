@@ -103,6 +103,13 @@ internal fun accountBalanceFromTransactions(transactions: List<Tx>): Long {
     return saturatingAdd(latest.balance ?: 0L, delta)
 }
 
+internal fun transferWindowBounds(ts: Long, window: Long): Pair<Long, Long> {
+    require(ts > 0L && window >= 0L)
+    val start = (ts - window).coerceAtLeast(1L)
+    val end = if (ts > Long.MAX_VALUE - window) Long.MAX_VALUE else ts + window
+    return start to end
+}
+
 internal fun txDeleteTarget(id: Long, groupId: Long?): Pair<String, String> =
     if (groupId != null) "group_id = ?" to groupId.toString()
     else "id = ?" to id.toString()
@@ -286,8 +293,7 @@ object Repo {
         if (t.status != "pending" || t.groupId != null || t.type !in listOf("in", "out")) return null
         val other = if (t.type == "out") "in" else "out"
         val candidates = ArrayList<Tx>()
-        val windowStart = (t.ts - WINDOW).coerceAtLeast(1L)
-        val windowEnd = if (t.ts > Long.MAX_VALUE - WINDOW) Long.MAX_VALUE else t.ts + WINDOW
+        val (windowStart, windowEnd) = transferWindowBounds(t.ts, WINDOW)
         w(c).rawQuery(
             "SELECT $TCOLS FROM tx WHERE status IN ('pending','saved') AND group_id IS NULL AND account_id != ? " +
                 "AND type = ? AND ts BETWEEN ? AND ? AND id != ?",
