@@ -74,6 +74,8 @@ object Jalali {
     }
 
     private fun jalaliDayNumber(jy: Int, jm: Int, jd: Int): Int {
+        require(jm in 1..12) { "Invalid Jalali month: $jm" }
+        require(jd in 1..daysInMonth(jy, jm)) { "Invalid Jalali day: $jy/$jm/$jd" }
         val cal = jalCal(jy)
         val monthOffset = (jm - 1) * 31 - div(jm, 7) * (jm - 7)
         return gregorianToDayNumber(cal.gy, 3, cal.march) + monthOffset + jd - 1
