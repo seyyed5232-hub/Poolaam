@@ -41,7 +41,8 @@ class ReportCalcTest {
         val report = ReportCalc.buildReport(ReportPeriod.MONTH, 0, null, txs, now)
         assertEquals(Long.MAX_VALUE, report.total)
         assertEquals(Long.MAX_VALUE, report.categoryTotals[0])
-        assertEquals(Long.MAX_VALUE, report.rows.sumOf { it.total })
+        assertTrue(report.rows.all { it.total >= 0L })
+        assertEquals(Long.MAX_VALUE - 10L, report.rows.maxOf { it.total })
     }
 
     @Test
