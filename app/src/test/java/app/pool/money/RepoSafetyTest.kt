@@ -96,6 +96,21 @@ class RepoSafetyTest {
     }
 
     @Test
+    fun sms_account_matching_fails_closed_when_sender_or_hint_is_ambiguous() {
+        val accounts = listOf(
+            Account(1, "حساب اول", "BANK", "1234"),
+            Account(2, "حساب دوم", "BANK", "5678"),
+            Account(3, "بانک دیگر", "OTHER", "")
+        )
+        assertEquals(accounts[0], matchAccountForSms(accounts, "BANK", "کارت 1234"))
+        assertEquals(accounts[1], matchAccountForSms(accounts, "BANK", "5678"))
+        assertEquals(null, matchAccountForSms(accounts, "BANK", null))
+        assertEquals(null, matchAccountForSms(accounts, "BANK", "9999"))
+        assertEquals(null, matchAccountForSms(accounts, "UNKNOWN", "1234"))
+        assertEquals(accounts[2], matchAccountForSms(accounts, "OTHER", null))
+    }
+
+    @Test
     fun new_transactions_must_be_inserted_unlinked() {
         val valid = tx(0, 1, 1_000_000, "out", 103_000)
         val manual = valid.copy(status = "saved", raw = "manual", note = "خرید · خوراکی")
