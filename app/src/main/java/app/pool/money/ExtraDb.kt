@@ -289,7 +289,8 @@ object ExtraDb {
 
     fun addInst(
         c: Context, provider: String, title: String, instAmount: Long,
-        totalCount: Int, firstDueTs: Long, intervalDays: Int = 30
+        totalCount: Int, firstDueTs: Long, intervalDays: Int = 30,
+        categoryId: Long? = null
     ): Long {
         require(provider.isNotBlank() && title.isNotBlank())
         require(instAmount > 0L && totalCount in 1..36)
@@ -307,6 +308,11 @@ object ExtraDb {
             put("interval_days", intervalDays)
             val dueDate = Jalali.fromMillis(firstDueTs)
             put("anchor_day", if (dueDate.jd == Jalali.daysInMonth(dueDate.jy, dueDate.jm)) 32 else dueDate.jd)
+            val resolvedCategoryId = categoryId ?: db(c).rawQuery(
+                "SELECT id FROM installment_categories WHERE name=? COLLATE NOCASE",
+                arrayOf(provider.trim())
+            ).use { cur -> if (cur.moveToFirst()) cur.getLong(0) else null }
+            if (resolvedCategoryId != null) put("category_id", resolvedCategoryId)
             put("active", 1)
             // Explicit values also cover databases whose original column default was 0.
             put("remind_before", 1)
