@@ -246,6 +246,7 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
     reminderRow("با پیامک پرداخت، خودکار «پرداخت شد»","message",smsAutoPay){smsAutoPay=it}
     body.addView(reminders)
     scroll.addView(body)
+    applySpaceMonoDigits(root)
     root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
 
     val footer=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; gravity=Gravity.CENTER_VERTICAL; setPadding(0,esDp(act,10),0,esDp(act,4)) }
