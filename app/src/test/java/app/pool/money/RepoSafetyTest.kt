@@ -27,7 +27,7 @@ class RepoSafetyTest {
     @Test
     fun transfer_pair_rejects_non_pending_same_account_or_linked_rows() {
         val out = tx(1, 10, 1_000_000, "out", 100_000)
-        assertFalse(isTransferPair(out, tx(2, 20, 1_000_000, "in", 100_000, status = "saved")))
+        assertFalse(isTransferPair(out, tx(2, 20, 1_000_000, "in", 100_000, status = "ignored")))
         assertFalse(isTransferPair(out, tx(3, 10, 1_000_000, "in", 100_000)))
         assertFalse(isTransferPair(out, tx(4, 20, 1_000_000, "in", 100_000, group = 7)))
         assertFalse(isTransferPair(out.copy(status = "saved"), tx(5, 20, 1_000_000, "in", 100_000, status = "saved")))
