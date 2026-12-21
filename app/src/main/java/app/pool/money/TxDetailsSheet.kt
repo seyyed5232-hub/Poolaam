@@ -684,7 +684,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
                 message = "این تراکنش حذف بشه؟",
                 positive = "حذف"
             ) {
-                Db.get(act).writableDatabase.delete("tx", "id=?", arrayOf(t.id.toString()))
+                Repo.deleteTx(act, t.id)
                 Notifier.cancel(act, t.id)
                 dlg.dismiss()
                 act.refresh(true)
