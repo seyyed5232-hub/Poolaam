@@ -143,7 +143,7 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
     }
     updateProgress()
 
-    body.addView(esText(act,"سرویس / فروشنده",12f,muted).apply { setPadding(0,0,0,esDp(act,8)) })
+    body.addView(esText(act,"دسته‌بندی",12f,muted).apply { setPadding(0,0,0,esDp(act,8)) })
     val providerRow=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_RTL }
     var availableCategories=ExtraDb.installmentCategories(act)
     if(availableCategories.isEmpty()) {
@@ -202,6 +202,12 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
     providerRow.addView(addCategory,LinearLayout.LayoutParams(-2,esDp(act,40)).apply { marginStart=esDp(act,6) })
     updateProviders()
     body.addView(providerRow)
+    body.addView(esText(act,"مدیریت دسته‌ها",11f,muted).apply {
+        gravity=Gravity.LEFT
+        setPadding(0,esDp(act,8),0,0)
+        isClickable=true
+        setOnClickListener { act.manageInstallmentCategories() }
+    })
 
     val fields=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; background=esBg(group,esDp(act,18)); setPadding(esDp(act,14),esDp(act,6),esDp(act,14),esDp(act,6)) }
     fun label(s:String, glyph:String):View = LinearLayout(act).apply {
