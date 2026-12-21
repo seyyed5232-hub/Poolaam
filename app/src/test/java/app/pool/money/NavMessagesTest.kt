@@ -191,10 +191,10 @@ class NavMessagesTest {
         val previousMonthDue = Jalali.toMillis(1405, 1, 15, 9, 0)
         val currentMonthFirstDue = Jalali.toMillis(1405, 2, 15, 9, 0)
 
-        // The first contract starts in Farvardin, but its Ordibehesht due date
-        // must still be counted. The second contract has two due dates in Ordibehesht.
+        // A contract starting in Farvardin still has an Ordibehesht due date.
+        // A weekly contract can have several due dates within the same month.
         assertEquals(1, installmentDueCountInRange(previousMonthDue, 30, 4, monthStart, monthEnd))
-        assertEquals(2, installmentDueCountInRange(currentMonthFirstDue, 30, 4, monthStart, monthEnd))
+        assertEquals(3, installmentDueCountInRange(currentMonthFirstDue, 7, 4, monthStart, monthEnd))
     }
 
     @Test
