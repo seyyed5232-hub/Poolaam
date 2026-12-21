@@ -315,6 +315,13 @@ object Repo {
     }
 
     @Synchronized
+    fun updateNote(c: Context, id: Long, note: String): Boolean {
+        if (id <= 0L) return false
+        val values = ContentValues().apply { put("note", note) }
+        return w(c).update("tx", values, "id=?", arrayOf(id.toString())) == 1
+    }
+
+    @Synchronized
     fun latestSavedTx(c: Context): Tx? =
         w(c).rawQuery(
             "SELECT $TCOLS FROM tx WHERE status='saved' ORDER BY ts DESC,id DESC LIMIT 1",
