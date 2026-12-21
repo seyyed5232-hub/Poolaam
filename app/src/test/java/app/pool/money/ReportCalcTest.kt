@@ -175,6 +175,20 @@ class ReportCalcTest {
         assertEquals(83_000L, report.total)
     }
 
+
+    @Test
+    fun delta_percentage_clamps_when_large_expense_exceeds_previous_period() {
+        val now = shamsi(1405, 9, 26) + 3600_000L
+        val txs = listOf(
+            tx(1, shamsi(1405, 9, 20), Long.MAX_VALUE),
+            tx(2, shamsi(1405, 8, 20), 1L)
+        )
+        val report = ReportCalc.buildReport(ReportPeriod.MONTH, 0, null, txs, now)
+        assertEquals(Long.MAX_VALUE, report.total)
+        assertEquals(1L, report.prevTotal)
+        assertEquals(Int.MIN_VALUE, report.deltaPct)
+    }
+
     @Test
     fun sort_rows_by_amount_with_selected_category() {
         val now = shamsi(1405, 9, 26) + 3600_000L
