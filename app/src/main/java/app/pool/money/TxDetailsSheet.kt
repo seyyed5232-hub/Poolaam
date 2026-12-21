@@ -26,6 +26,7 @@ import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 
 private fun bottomSheetBg(bg: Int, radiusDp: Int = 22): GradientDrawable {
     val d = android.content.res.Resources.getSystem().displayMetrics.density
@@ -716,11 +717,15 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
                 positive = "حذف"
             ) {
                 val transferPeer = t.groupId?.let { Repo.transferPeer(act, it, t.id) }
-                Repo.deleteTx(act, t.id)
-                Notifier.cancel(act, t.id)
-                transferPeer?.let { Notifier.cancel(act, it.id) }
-                dlg.dismiss()
-                act.refresh(true)
+                val deleted = Repo.deleteTx(act, t.id)
+                if (deleted) {
+                    Notifier.cancel(act, t.id)
+                    transferPeer?.let { Notifier.cancel(act, it.id) }
+                    dlg.dismiss()
+                    act.refresh(true)
+                } else {
+                    Toast.makeText(act, "حذف تراکنش انجام نشد؛ دوباره تلاش کن.", Toast.LENGTH_SHORT).show()
+                }
             }
         }
     }
@@ -748,9 +753,11 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
                 if (Repo.setSaved(act, t.id)) {
                     Notifier.cancel(act, t.id)
                     transferPeer?.let { Notifier.cancel(act, it.id) }
+                    dlg.dismiss()
+                    act.refresh(true)
+                } else {
+                    Toast.makeText(act, "ثبت تراکنش انجام نشد؛ دوباره تلاش کن.", Toast.LENGTH_SHORT).show()
                 }
-                dlg.dismiss()
-                act.refresh(true)
             }
         }
         root.addView(regBtn, LinearLayout.LayoutParams(
