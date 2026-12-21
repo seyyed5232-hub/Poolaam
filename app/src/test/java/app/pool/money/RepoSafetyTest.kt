@@ -66,6 +66,16 @@ class RepoSafetyTest {
     }
 
     @Test
+    fun new_transactions_must_be_inserted_unlinked() {
+        val valid = tx(0, 1, 1_000_000, "out", 103_000)
+        assertTrue(isInsertableUnlinkedTx(valid))
+        assertFalse(isInsertableUnlinkedTx(valid.copy(groupId = 77L)))
+        assertFalse(isInsertableUnlinkedTx(valid.copy(accountId = 0L)))
+        assertFalse(isInsertableUnlinkedTx(valid.copy(amount = 0L)))
+        assertFalse(isInsertableUnlinkedTx(valid.copy(type = "transfer")))
+    }
+
+    @Test
     fun deleting_a_valid_transfer_targets_both_rows_by_group_id() {
         val outgoing = tx(77, 1, 1_000_000, "out", 103_000, "saved", 77)
             .copy(fee = 3_000)
