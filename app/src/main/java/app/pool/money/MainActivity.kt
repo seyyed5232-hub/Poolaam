@@ -116,7 +116,6 @@ class MainActivity : Activity() {
         navBar.onTabSelected = { idx ->
             tab = idx
             refresh(true)
-            updateNav(true)
         }
         root.addView(
             navBar,
