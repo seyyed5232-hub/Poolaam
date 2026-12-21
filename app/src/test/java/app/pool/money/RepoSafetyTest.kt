@@ -286,4 +286,31 @@ class RepoSafetyTest {
         assertEquals(3_000L, txExpenseAmount(validOut, validGroups))
         assertEquals(80_000L, txExpenseAmount(malformedOut, validGroups))
     }
+
+    @Test
+    fun transfer_pair_accepts_exact_time_and_fee_boundaries_but_rejects_ambiguous_data() {
+        val outgoing = tx(101, 1, 1_000_000, "out", 103_000, "pending")
+        val incoming = tx(102, 2, 1_300_000, "in", 100_000, "saved")
+        assertTrue(isTransferPair(outgoing, incoming))
+        assertTrue(isTransferPair(incoming, outgoing))
+
+        assertFalse(isTransferPair(outgoing, incoming.copy(ts = 1_300_001)))
+        assertFalse(isTransferPair(outgoing, incoming.copy(amount = 99_999)))
+        assertFalse(isTransferPair(outgoing.copy(amount = 103_001), incoming))
+        assertFalse(isTransferPair(outgoing, incoming.copy(accountId = outgoing.accountId)))
+        assertFalse(isTransferPair(outgoing, incoming.copy(fee = 1)))
+        assertFalse(isTransferPair(outgoing.copy(status = "saved"), incoming.copy(status = "saved")))
+        assertFalse(isTransferPair(outgoing.copy(groupId = 999), incoming))
+        assertFalse(isTransferPair(outgoing.copy(type = "other"), incoming))
+    }
+
+    @Test
+    fun transfer_pair_timestamp_comparison_does_not_overflow_at_long_boundary() {
+        val outgoing = tx(201, 1, Long.MAX_VALUE - 100L, "out", 50_000)
+        val nearbyIncoming = tx(202, 2, Long.MAX_VALUE - 200L, "in", 49_000, "saved")
+        val distantIncoming = tx(203, 2, 1L, "in", 49_000, "saved")
+        assertTrue(isTransferPair(outgoing, nearbyIncoming))
+        assertFalse(isTransferPair(outgoing, distantIncoming))
+    }
+
 }
