@@ -61,6 +61,9 @@ internal fun settledPersonAmount(current: Long, payment: Long): Long {
 internal fun txMetaMemoMigrationSql(columns: Set<String>): String? =
     if (txMetaNeedsMemoColumn(columns)) "ALTER TABLE tx_meta ADD COLUMN memo TEXT NOT NULL DEFAULT ''" else null
 
+// Keep the eligibility predicate shared by both the read and guarded update in payInst.
+internal const val INSTALLMENT_PAYMENT_ELIGIBILITY = "active=1 AND total_count BETWEEN 1 AND 36 AND paid_count>=0 AND paid_count<total_count AND first_due_ts>0 AND interval_days>0 AND installment_amount>0 AND total_amount>0"
+
 object ExtraDb {
     data class Inst(
         val id: Long, val provider: String, val title: String,
@@ -288,8 +291,7 @@ object ExtraDb {
         val changed = try {
             val currentDue = d.rawQuery(
                 "SELECT first_due_ts,interval_days,anchor_day FROM installments " +
-                    "WHERE id=? AND active=1 AND total_count BETWEEN 1 AND 36 AND paid_count>=0 AND paid_count<total_count " +
-                    "AND first_due_ts>0 AND interval_days>0 AND inst_amount>0 AND total_amount>0",
+                    "WHERE id=? AND $INSTALLMENT_PAYMENT_ELIGIBILITY",
                 arrayOf(id.toString())
             ).use { cur ->
                 if (cur.moveToFirst()) Triple(cur.getLong(0), cur.getInt(1), cur.getInt(2)) else null
@@ -305,9 +307,7 @@ object ExtraDb {
                         "paid_count = paid_count + 1, " +
                         "first_due_ts = ?, " +
                         "active = CASE WHEN paid_count + 1 >= total_count THEN 0 ELSE 1 END " +
-                        "WHERE id = ? AND active = 1 AND total_count BETWEEN 1 AND 36 AND paid_count >= 0 " +
-                            "AND paid_count < total_count AND first_due_ts > 0 AND interval_days > 0 " +
-                            "AND inst_amount > 0 AND total_amount > 0"
+                        "WHERE id = ? AND $INSTALLMENT_PAYMENT_ELIGIBILITY"
                 )
                 stmt.bindLong(1, nextDue)
                 stmt.bindLong(2, id)
