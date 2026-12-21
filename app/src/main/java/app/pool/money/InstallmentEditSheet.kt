@@ -110,12 +110,18 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
 
     val amountRow=LinearLayout(act).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_LTR; gravity=Gravity.RIGHT or Gravity.CENTER_VERTICAL; setPadding(0,esDp(act,18),0,0) }
     val amount=EditText(this).apply { setText(inst.instAmount.toString()); setTextColor(white); setHintTextColor(muted); textSize=50f; typeface=act.fontMono(); inputType=InputType.TYPE_CLASS_NUMBER; setSingleLine(true); background=null; gravity=Gravity.RIGHT or Gravity.CENTER_VERTICAL; textDirection=View.TEXT_DIRECTION_LTR; includeFontPadding=true; minWidth=0; setPadding(0,esDp(act,3),0,esDp(act,8)) }
-    amountRow.addView(esText(act,"تومان",17f,muted).apply {
-        gravity=Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-        translationY=esDp(act,-3).toFloat()
-        setPadding(0,0,esDp(act,10),esDp(act,12))
-    },LinearLayout.LayoutParams(-2,esDp(act,78)))
+    val currencyLabel=esText(act,"تومان",17f,muted).apply {
+        gravity=Gravity.CENTER
+        setPadding(0,0,esDp(act,10),0)
+    }
+    amountRow.addView(currencyLabel,LinearLayout.LayoutParams(-2,esDp(act,78)))
     amountRow.addView(amount,LinearLayout.LayoutParams(-2,esDp(act,78)))
+    // Match actual text baselines rather than relying on bottom gravity or visual offsets.
+    amountRow.addOnLayoutChangeListener { _,_,_,_,_,_,_,_,_ ->
+        if (amount.baseline >= 0 && currencyLabel.baseline >= 0) {
+            currencyLabel.translationY=(amount.top+amount.baseline-currencyLabel.top-currencyLabel.baseline).toFloat()
+        }
+    }
     body.addView(amountRow)
     val summary=esText(act,"",12f,muted).apply { typeface=act.fontMono(); gravity=Gravity.RIGHT; setPadding(0,esDp(act,5),0,esDp(act,9)) }
     body.addView(summary)
@@ -246,7 +252,6 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
     reminderRow("با پیامک پرداخت، خودکار «پرداخت شد»","message",smsAutoPay){smsAutoPay=it}
     body.addView(reminders)
     scroll.addView(body)
-    applySpaceMonoDigits(root)
     root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
 
     val footer=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; gravity=Gravity.CENTER_VERTICAL; setPadding(0,esDp(act,10),0,esDp(act,4)) }
@@ -302,6 +307,7 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
     dlg.setOnKeyListener { _,key,event ->
         if(key==android.view.KeyEvent.KEYCODE_BACK && event.action==android.view.KeyEvent.ACTION_UP) { closeSheet(); true } else false
     }
+    applySpaceMonoDigits(root)
     dlg.setContentView(root)
     dlg.window?.apply {
         setBackgroundDrawableResource(android.R.color.transparent)
