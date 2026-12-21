@@ -34,6 +34,15 @@ class RepoSafetyTest {
     }
 
     @Test
+    fun transfer_matching_window_clamps_at_valid_timestamp_boundaries() {
+        assertEquals(1L to 300_001L, transferWindowBounds(1L, 300_000L))
+        assertEquals(
+            (Long.MAX_VALUE - 300_000L) to Long.MAX_VALUE,
+            transferWindowBounds(Long.MAX_VALUE, 300_000L)
+        )
+    }
+
+    @Test
     fun deleting_a_transfer_targets_both_rows_by_group_id() {
         assertEquals("group_id = ?", txDeleteTarget(10L, 77L).first)
         assertEquals("77", txDeleteTarget(10L, 77L).second)
