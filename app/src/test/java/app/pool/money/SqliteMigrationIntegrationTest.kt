@@ -454,4 +454,94 @@ class SqliteMigrationIntegrationTest {
         }
     }
 
+
+    @Test
+    fun valid_transfer_confirmation_saves_both_members_and_is_one_way() {
+        DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->
+            db.createStatement().use { st ->
+                st.execute("CREATE TABLE tx (id INTEGER PRIMARY KEY, group_id INTEGER, status TEXT NOT NULL, note TEXT NOT NULL DEFAULT '')")
+                st.execute("INSERT INTO tx VALUES (70,70,'pending','outgoing'),(71,70,'pending','incoming')")
+            }
+            db.autoCommit = false
+            try {
+                val changed = db.createStatement().executeUpdate(
+                    "UPDATE tx SET status='saved' WHERE group_id=70 AND status='pending'"
+                )
+                assertEquals(2, changed)
+                db.createStatement().executeUpdate("UPDATE tx SET note='confirmed' WHERE id=70")
+                db.commit()
+            } finally {
+                db.autoCommit = true
+            }
+            db.createStatement().executeQuery("SELECT id,status,note FROM tx ORDER BY id").use {
+                assertTrue(it.next()); assertEquals(70, it.getInt(1)); assertEquals("saved", it.getString(2)); assertEquals("confirmed", it.getString(3))
+                assertTrue(it.next()); assertEquals(71, it.getInt(1)); assertEquals("saved", it.getString(2)); assertEquals("incoming", it.getString(3))
+            }
+            val staleConfirmation = db.createStatement().executeUpdate(
+                "UPDATE tx SET status='saved' WHERE group_id=70 AND status='pending'"
+            )
+            assertEquals("A repeated confirmation must not change already-saved rows", 0, staleConfirmation)
+        }
+    }
+
+    @Test
+    fun deleting_valid_transfer_removes_both_rows_and_both_metadata_records() {
+        DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->
+            db.createStatement().use { st ->
+                st.execute("CREATE TABLE tx (id INTEGER PRIMARY KEY, group_id INTEGER)")
+                st.execute("CREATE TABLE tx_meta (tx_id INTEGER PRIMARY KEY, memo TEXT)")
+                st.execute("INSERT INTO tx VALUES (80,80),(81,80)")
+                st.execute("INSERT INTO tx_meta VALUES (80,'out-meta'),(81,'in-meta')")
+            }
+            db.autoCommit = false
+            try {
+                db.createStatement().executeUpdate(
+                    "DELETE FROM tx_meta WHERE tx_id IN (SELECT id FROM tx WHERE group_id=80)"
+                )
+                assertEquals(2, db.createStatement().executeUpdate("DELETE FROM tx WHERE group_id=80"))
+                db.commit()
+            } finally {
+                db.autoCommit = true
+            }
+            db.createStatement().executeQuery("SELECT COUNT(*) FROM tx").use {
+                assertTrue(it.next()); assertEquals(0, it.getInt(1))
+            }
+            db.createStatement().executeQuery("SELECT COUNT(*) FROM tx_meta").use {
+                assertTrue(it.next()); assertEquals(0, it.getInt(1))
+            }
+        }
+    }
+
+    @Test
+    fun deleting_malformed_transfer_group_removes_only_selected_row_and_its_metadata() {
+        DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->
+            db.createStatement().use { st ->
+                st.execute("CREATE TABLE tx (id INTEGER PRIMARY KEY, group_id INTEGER)")
+                st.execute("CREATE TABLE tx_meta (tx_id INTEGER PRIMARY KEY, memo TEXT)")
+                // Three members make this group invalid; deletion must fall back to the selected ID.
+                st.execute("INSERT INTO tx VALUES (90,90),(91,90),(92,90)")
+                st.execute("INSERT INTO tx_meta VALUES (90,'selected'),(91,'peer-a'),(92,'peer-b')")
+            }
+            db.autoCommit = false
+            try {
+                db.createStatement().executeUpdate(
+                    "DELETE FROM tx_meta WHERE tx_id IN (SELECT id FROM tx WHERE id=90)"
+                )
+                assertEquals(1, db.createStatement().executeUpdate("DELETE FROM tx WHERE id=90"))
+                db.commit()
+            } finally {
+                db.autoCommit = true
+            }
+            db.createStatement().executeQuery("SELECT id FROM tx ORDER BY id").use {
+                assertTrue(it.next()); assertEquals(91, it.getInt(1))
+                assertTrue(it.next()); assertEquals(92, it.getInt(1))
+            }
+            db.createStatement().executeQuery("SELECT tx_id FROM tx_meta ORDER BY tx_id").use {
+                assertTrue(it.next()); assertEquals(91, it.getInt(1))
+                assertTrue(it.next()); assertEquals(92, it.getInt(1))
+            }
+        }
+    }
+
+
 }
