@@ -113,13 +113,13 @@ private fun shamsiPrevMonthRange(refTs: Long): Pair<Long, Long> {
     return Pair(start, nextStart)
 }
 
-private fun shiftLocalDays(ts: Long, days: Int): Long =
+internal fun shiftLocalDays(ts: Long, days: Int): Long =
     java.util.Calendar.getInstance().apply {
         timeInMillis = ts
         add(java.util.Calendar.DAY_OF_YEAR, days)
     }.timeInMillis
 
-private fun localDayOrdinal(ts: Long): Long {
+internal fun localDayOrdinal(ts: Long): Long {
     val local = java.util.Calendar.getInstance().apply { timeInMillis = ts }
     val utc = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply {
         clear()
@@ -206,8 +206,9 @@ object NavMessages {
         val todayStart = Jalali.todayStart()
         val todayEnd = shiftLocalDays(todayStart, 1)
         val dayOfYear = dayOfYearShamsi(todayStart)
-        val todayTxs = txs.filter { it.status == "saved" && it.ts in todayStart until todayEnd }
-        val pending = txs.count { it.status == "pending" }
+        val todayTxs = Repo.txsBetween(ctx, todayStart, todayEnd)
+            .filter { it.status == "saved" }
+        val pending = Repo.pendingCount(ctx)
 
         val defs = ArrayList<MsgDef>()
         val N = faNumS(pending)
@@ -275,9 +276,9 @@ object NavMessages {
             }
 
             val lookbackStart = shiftLocalDays(todayStart, -29)
-            val lookback = txs.filter {
+            val lookback = Repo.txsBetween(ctx, lookbackStart, todayEnd).filter {
                 it.status == "saved" && it.type == "out" &&
-                    (it.groupId == null || it.fee > 0L) && it.ts in lookbackStart until todayEnd
+                    (it.groupId == null || it.fee > 0L)
             }.map {
                 if (it.groupId != null) it.copy(amount = it.fee) else it
             }
