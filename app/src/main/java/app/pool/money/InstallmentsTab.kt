@@ -40,7 +40,7 @@ private fun ExtraDb.Inst.remainingAmount(): Long =
 private fun safeFirstDue(ts: Long): Long =
     if (ts > 0L) ts else System.currentTimeMillis()
 
-private fun MainActivity.fontSpaceMonoReport(): Typeface {
+internal fun MainActivity.fontSpaceMonoReport(): Typeface {
     return try { Typeface.createFromAsset(assets, "space_mono_regular.ttf") }
     catch (_: Throwable) { Typeface.MONOSPACE }
 }
