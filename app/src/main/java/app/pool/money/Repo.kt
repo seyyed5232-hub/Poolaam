@@ -159,7 +159,7 @@ internal fun pendingTransferDisplayRows(pending: List<Tx>): List<Tx> {
         }
     }
     pending.filter { it.id !in handled }.forEach { result.add(it) }
-    return result.sortedBy { it.id }
+    return result.sortedWith(compareByDescending<Tx> { it.ts }.thenByDescending { it.id })
 }
 
 internal fun txDeleteTarget(id: Long, groupId: Long?): Pair<String, String> =
