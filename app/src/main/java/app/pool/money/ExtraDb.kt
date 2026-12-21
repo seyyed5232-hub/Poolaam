@@ -146,9 +146,18 @@ object ExtraDb {
                     while (cur.moveToNext()) {
                         val dueTs = cur.getLong(1)
                         if (dueTs > 0L) {
-                            val date = Jalali.fromMillis(dueTs)
-                            val monthEnd = date.jd == Jalali.daysInMonth(date.jy, date.jm)
-                            anchors.add(cur.getLong(0) to if (monthEnd) 32 else date.jd)
+                            // Legacy databases may contain timestamps outside the
+                            // calendar's supported range. Do not let one bad row
+                            // abort the entire one-time migration.
+                            val date = try {
+                                Jalali.fromMillis(dueTs)
+                            } catch (_: IllegalArgumentException) {
+                                null
+                            }
+                            if (date != null) {
+                                val monthEnd = date.jd == Jalali.daysInMonth(date.jy, date.jm)
+                                anchors.add(cur.getLong(0) to if (monthEnd) 32 else date.jd)
+                            }
                         }
                     }
                 }
