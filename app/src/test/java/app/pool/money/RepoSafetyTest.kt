@@ -6,27 +6,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RepoSafetyTest {
-internal fun settledPersonAmount(current: Long, payment: Long): Long {
-    require(payment > 0L)
-    return when {
-        current > 0L -> current - minOf(payment, current)
-        current < 0L -> {
-            if (current != Long.MIN_VALUE && payment >= -current) 0L
-            else current + payment
-        }
-        else -> 0L
-    }
-    @Test
-    fun person_settlement_handles_long_min_value_without_overflow() {
-        assertEquals(-1L, settledPersonAmount(Long.MIN_VALUE, Long.MAX_VALUE))
-        assertEquals(0L, settledPersonAmount(-500L, 500L))
-        assertEquals(-200L, settledPersonAmount(-500L, 300L))
-        assertEquals(200L, settledPersonAmount(500L, 300L))
-        assertEquals(0L, settledPersonAmount(500L, 700L))
-    }
-
-}
-
     private fun tx(
         id: Long,
         account: Long,
@@ -36,6 +15,15 @@ internal fun settledPersonAmount(current: Long, payment: Long): Long {
         status: String = "pending",
         group: Long? = null
     ) = Tx(id, account, time, type, amount, null, 0L, group, status, "", "")
+
+    @Test
+    fun person_settlement_handles_long_min_value_without_overflow() {
+        assertEquals(-1L, settledPersonAmount(Long.MIN_VALUE, Long.MAX_VALUE))
+        assertEquals(0L, settledPersonAmount(-500L, 500L))
+        assertEquals(-200L, settledPersonAmount(-500L, 300L))
+        assertEquals(200L, settledPersonAmount(500L, 300L))
+        assertEquals(0L, settledPersonAmount(500L, 700L))
+    }
 
     @Test
     fun deleting_a_transfer_targets_both_rows_by_group_id() {
