@@ -168,6 +168,13 @@ internal fun txDeleteTarget(id: Long, groupId: Long?, groupMembers: List<Tx> = e
     ) "group_id = ?" to groupId.toString()
     else "id = ?" to id.toString()
 
+internal fun txSaveTarget(id: Long, groupId: Long?, groupMembers: List<Tx> = emptyList()): Pair<String, String> =
+    if (groupId != null && isValidTransferGroup(groupId, groupMembers) &&
+        groupMembers.any { it.id == id }
+    ) "group_id = ?" to groupId.toString()
+    else "id = ?" to id.toString()
+
+
 object Repo {
     private const val WINDOW = 5 * 60 * 1000L
     private const val TCOLS = "id,account_id,ts,type,amount,balance,fee,group_id,status,raw,note,sms_key"
@@ -377,11 +384,22 @@ object Repo {
         val d = w(c)
         d.beginTransaction()
         try {
-            d.execSQL(
-                "UPDATE tx SET status = 'saved' WHERE id = ? OR " +
-                    "(group_id IS NOT NULL AND group_id = (SELECT group_id FROM tx WHERE id = ?))",
-                arrayOf<Any>(id, id)
-            )
+            val groupId = d.rawQuery(
+                "SELECT group_id FROM tx WHERE id=?",
+                arrayOf(id.toString())
+            ).use { cur ->
+                if (cur.moveToFirst() && !cur.isNull(0)) cur.getLong(0) else null
+            }
+            val groupMembers = if (groupId == null) emptyList() else {
+                val members = ArrayList<Tx>()
+                d.rawQuery(
+                    "SELECT $TCOLS FROM tx WHERE group_id=?",
+                    arrayOf(groupId.toString())
+                ).use { while (it.moveToNext()) members.add(toTx(it)) }
+                members
+            }
+            val (where, arg) = txSaveTarget(id, groupId, groupMembers)
+            d.execSQL("UPDATE tx SET status='saved' WHERE $where", arrayOf(arg))
             if (note != null) {
                 d.execSQL("UPDATE tx SET note = ? WHERE id = ?", arrayOf<Any>(note, id))
             }
