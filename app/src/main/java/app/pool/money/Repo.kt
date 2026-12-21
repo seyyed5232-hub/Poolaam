@@ -415,12 +415,16 @@ object Repo {
         validTransferGroupsInDb(w(c), transactions.mapNotNull { it.groupId })
 
     private fun validTransferGroupsInDb(d: SQLiteDatabase, groupIds: Collection<Long>): Set<Long> {
-        if (groupIds.isEmpty()) return emptySet()
+        val ids = groupIds.filter { it > 0L }.distinct()
+        if (ids.isEmpty()) return emptySet()
         val members = ArrayList<Tx>()
-        for (groupId in groupIds.toSet()) {
+        // Read all relevant groups in one indexed/filtered query per safe
+        // SQLite bind batch instead of rescanning the transaction table per group.
+        for (batch in ids.chunked(900)) {
+            val placeholders = batch.joinToString(",") { "?" }
             d.rawQuery(
-                "SELECT $TCOLS FROM tx WHERE group_id=?",
-                arrayOf(groupId.toString())
+                "SELECT $TCOLS FROM tx WHERE group_id IN ($placeholders)",
+                batch.map { it.toString() }.toTypedArray()
             ).use { while (it.moveToNext()) members.add(toTx(it)) }
         }
         return validTransferGroupIds(members)
