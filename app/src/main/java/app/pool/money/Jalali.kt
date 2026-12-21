@@ -5,66 +5,99 @@ import java.util.Calendar
 object Jalali {
     data class JDate(val jy: Int, val jm: Int, val jd: Int)
 
-    private val gDays = intArrayOf(0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334)
     private val monthNames = arrayOf(
         "", "فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور",
         "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"
     )
     private val weekDays = arrayOf("SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT")
+    private val breakYears = intArrayOf(
+        -61, 9, 38, 199, 426, 686, 756, 818, 1111, 1181,
+        1210, 1635, 2060, 2097, 2192, 2262, 2324, 2394, 2456, 3178
+    )
 
     private fun div(a: Int, b: Int): Int = Math.floorDiv(a, b)
+    private fun mod(a: Int, b: Int): Int = Math.floorMod(a, b)
 
-    fun toJalali(gy: Int, gm: Int, gd: Int): JDate {
-        val gy2 = if (gm > 2) gy + 1 else gy
-        var days = 355666 + (365 * gy) + div(gy2 + 3, 4) - div(gy2 + 99, 100) +
-            div(gy2 + 399, 400) + gd + gDays[gm - 1]
-        var jy = -1595 + (33 * div(days, 12053))
-        days %= 12053
-        jy += 4 * div(days, 1461)
-        days %= 1461
-        if (days > 365) {
-            jy += div(days - 1, 365)
-            days = (days - 1) % 365
+    private data class JalCalResult(val leap: Int, val gy: Int, val march: Int)
+
+    /**
+     * Borkowski's break-year algorithm. The 33-year cadence is interrupted
+     * at known astronomical break years; a fixed 33-year cycle alone drifts.
+     * Supported Jalali years: -61 through 3177.
+     */
+    private fun jalCal(jy: Int): JalCalResult {
+        require(jy in breakYears.first() until breakYears.last()) {
+            "Jalali year out of supported range: $jy"
         }
-        val jm: Int
-        val jd: Int
-        if (days < 186) {
-            jm = 1 + div(days, 31)
-            jd = 1 + (days % 31)
-        } else {
-            jm = 7 + div(days - 186, 30)
-            jd = 1 + ((days - 186) % 30)
+        val gy = jy + 621
+        var leapJ = -14
+        var jp = breakYears[0]
+        var jm = 0
+        var jump = 0
+        for (i in 1 until breakYears.size) {
+            jm = breakYears[i]
+            jump = jm - jp
+            if (jy < jm) break
+            leapJ += div(jump, 33) * 8 + div(mod(jump, 33), 4)
+            jp = jm
         }
-        return JDate(jy, jm, jd)
+        val n = jy - jp
+        leapJ += div(n, 33) * 8 + div(mod(n, 33) + 3, 4)
+        if (mod(jump, 33) == 4 && jump - n == 4) leapJ++
+
+        val leapG = div(gy, 4) - div((div(gy, 100) + 1) * 3, 4) - 150
+        val march = 20 + leapJ - leapG
+
+        var adjusted = n
+        if (jump - n < 6) adjusted = n - jump + div(jump + 4, 33) * 33
+        var leap = mod(mod(adjusted + 1, 33) - 1, 4)
+        if (leap == -1) leap = 4
+        return JalCalResult(leap, gy, march)
     }
 
-    fun toGregorian(jy: Int, jm: Int, jd: Int): Triple<Int, Int, Int> {
-        val jy2 = jy + 1595
-        var days = -355668 + (365 * jy2) + (div(jy2, 33) * 8) + div((jy2 % 33) + 3, 4) +
-            jd + (if (jm < 7) (jm - 1) * 31 else ((jm - 7) * 30) + 186)
-        var gy = 400 * div(days, 146097)
-        days %= 146097
-        if (days > 36524) {
-            gy += 100 * div(--days, 36524)
-            days %= 36524
-            if (days >= 365) days++
-        }
-        gy += 4 * div(days, 1461)
-        days %= 1461
-        if (days > 365) {
-            gy += div(days - 1, 365)
-            days = (days - 1) % 365
-        }
-        var gd = days + 1
-        val leap = (gy % 4 == 0 && gy % 100 != 0) || (gy % 400 == 0)
-        val sal = intArrayOf(0, 31, if (leap) 29 else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
-        var gm = 1
-        while (gm <= 12 && gd > sal[gm]) {
-            gd -= sal[gm]
-            gm++
-        }
+    private fun gregorianToDayNumber(gy: Int, gm: Int, gd: Int): Int {
+        var days = div((gy + div(gm - 8, 6) + 100100) * 1461, 4) +
+            div(153 * mod(gm + 9, 12) + 2, 5) + gd - 34840408
+        days = days - div(div(gy + 100100 + div(gm - 8, 6), 100) * 3, 4) + 752
+        return days
+    }
+
+    private fun dayNumberToGregorian(dayNumber: Int): Triple<Int, Int, Int> {
+        var j = 4 * dayNumber + 139361631
+        j += div(div(4 * dayNumber + 183187720, 146097) * 3, 4) * 4 - 3908
+        val i = div(mod(j, 1461), 4) * 5 + 308
+        val gd = div(mod(i, 153), 5) + 1
+        val gm = mod(div(i, 153), 12) + 1
+        val gy = div(j, 1461) - 100100 + div(8 - gm, 6)
         return Triple(gy, gm, gd)
     }
+
+    private fun jalaliDayNumber(jy: Int, jm: Int, jd: Int): Int {
+        val cal = jalCal(jy)
+        val monthOffset = (jm - 1) * 31 - div(jm, 7) * (jm - 7)
+        return gregorianToDayNumber(cal.gy, 3, cal.march) + monthOffset + jd - 1
+    }
+
+    fun toJalali(gy: Int, gm: Int, gd: Int): JDate {
+        val dayNumber = gregorianToDayNumber(gy, gm, gd)
+        val gregorianYear = dayNumberToGregorian(dayNumber).first
+        var jy = gregorianYear - 621
+        val cal = jalCal(jy)
+        val firstDay = gregorianToDayNumber(cal.gy, 3, cal.march)
+        var k = dayNumber - firstDay
+        if (k >= 0) {
+            if (k <= 185) return JDate(jy, 1 + div(k, 31), 1 + mod(k, 31))
+            k -= 186
+        } else {
+            jy--
+            k += 179
+            if (cal.leap == 1) k++
+        }
+        return JDate(jy, 7 + div(k, 30), 1 + mod(k, 30))
+    }
+
+    fun toGregorian(jy: Int, jm: Int, jd: Int): Triple<Int, Int, Int> =
+        dayNumberToGregorian(jalaliDayNumber(jy, jm, jd))
 
     fun fromMillis(ts: Long): JDate {
         val cal = Calendar.getInstance()
@@ -95,11 +128,10 @@ object Jalali {
     }
 
     fun daysInMonth(jy: Int, jm: Int): Int {
+        if (jm !in 1..12) return 0
         if (jm <= 6) return 31
         if (jm <= 11) return 30
-        val g = toGregorian(jy, 12, 30)
-        val back = toJalali(g.first, g.second, g.third)
-        return if (back.jd == 30) 30 else 29
+        return if (jalCal(jy).leap == 0) 30 else 29
     }
 
     fun formatShort(ts: Long): String {
