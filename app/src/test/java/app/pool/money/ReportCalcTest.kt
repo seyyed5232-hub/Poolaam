@@ -51,7 +51,7 @@ class ReportCalcTest {
         )
         val r = ReportCalc.buildReport(ReportPeriod.MONTH, 0, null, txs, now)
         assertTrue(r.hasData)
-        assertEquals(155_000L, r.total)
+        assertEquals(150_000L, r.total)
         assertEquals(1, r.categories.size)
         assertEquals("خوراکی", r.categories[0].name)
         assertEquals(150_000L, r.categoryTotals[0])
@@ -128,7 +128,7 @@ class ReportCalcTest {
             tx(5, shamsi(1405, 9, 21), 50_000)
         )
         val r = ReportCalc.buildReport(ReportPeriod.MONTH, 0, null, txs, now)
-        assertEquals(150_000L, r.total)
+        assertEquals(155_000L, r.total)
     }
 
     @Test
