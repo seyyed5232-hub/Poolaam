@@ -925,8 +925,12 @@ internal class ReportScreen(private val act: MainActivity) {
             })
             txRow.setOnClickListener {
                 // Report rows may use a fee-only projection for valid transfers.
-                // Open the persisted transaction so details always show its original amount and note.
-                val original = Repo.txById(act, tx.id) ?: tx
+                // Never open a stale projection if the persisted transaction was deleted.
+                val original = Repo.txById(act, tx.id)
+                if (original == null) {
+                    renderContent(false)
+                    return@setOnClickListener
+                }
                 act.showTxDetailsSheet(original, original.accountId.toString())
             }
             col.addView(txRow)
