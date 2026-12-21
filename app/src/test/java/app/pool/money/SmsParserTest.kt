@@ -61,6 +61,15 @@ class SmsParserTest {
     }
 
     @Test
+    fun merchant_name_does_not_make_a_real_purchase_sms_look_like_a_url() {
+        val result = SmsParser.parse(
+            "خرید از دیجی‌کالا جت\nمبلغ: 220,000 ریال\nمانده: 1,000,000 ریال"
+        )
+        assertEquals("out", result?.type)
+        assertEquals(22_000L, result?.amount)
+    }
+
+    @Test
     fun rejects_otp_and_promotional_messages_without_a_balance() {
         assertNull(SmsParser.parse("رمز پویا: ۱۲۳۴۵۶"))
         assertNull(SmsParser.parse("جشنواره تخفیف ویژه، برای خرید کلیک کنید"))
