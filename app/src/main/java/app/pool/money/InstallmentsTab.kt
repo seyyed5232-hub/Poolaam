@@ -63,6 +63,11 @@ internal fun installmentDueDate(ts: Long): Jalali.JDate? {
     return try { Jalali.fromMillis(ts) } catch (_: IllegalArgumentException) { null }
 }
 
+internal fun isInstallmentScheduleValid(inst: ExtraDb.Inst): Boolean =
+    inst.totalCount in 1..36 && inst.paidCount in 0..inst.totalCount &&
+        inst.instAmount > 0L && inst.firstDueTs > 0L && inst.intervalDays > 0 &&
+        installmentDueDate(inst.firstDueTs) != null
+
 internal fun MainActivity.buildInstallments(c: LinearLayout) {
     try {
         buildInstallmentsInner(c)
@@ -194,15 +199,16 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             layoutDirection = View.LAYOUT_DIRECTION_RTL
         }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
-        val unpaidItems = items.filter { it.paidCount < it.totalCount }
-        val nextDue = unpaidItems.filter { it.firstDueTs > 0L && it.intervalDays > 0 }
-            .minByOrNull { it.firstDueTs }
+        val validItems = items.filter(::isInstallmentScheduleValid)
+        val unpaidItems = validItems.filter { it.paidCount < it.totalCount }
+        val hasInvalidItems = items.any { !isInstallmentScheduleValid(it) }
+        val nextDue = unpaidItems.minByOrNull { it.firstDueTs }
         row2.addView(TextView(act).apply {
             text = when {
                 nextDue != null -> installmentDueDate(nextDue.firstDueTs)?.let { jd ->
                     iNumericText("بعدی ${iFa(jd.jd)} ${Jalali.monthName(jd.jm)}", act.fontMono())
                 } ?: "سررسید نامعتبر"
-                unpaidItems.isNotEmpty() -> "سررسید نامعتبر"
+                unpaidItems.isNotEmpty() || hasInvalidItems -> "اطلاعات قسط نامعتبر"
                 else -> "تسویه شد"
             }
             setTextColor(Color.parseColor("#777777"))
@@ -570,13 +576,16 @@ private fun buildInstallmentCard(
         layoutDirection = View.LAYOUT_DIRECTION_RTL
     }
     val progress = StringBuilder()
-    progress.append("${iFa(inst.paidCount)} از ${iFa(inst.totalCount)}")
-    if (inst.paidCount < inst.totalCount) {
-        val dueDate = installmentDueDate(inst.firstDueTs)
-        if (dueDate != null && inst.intervalDays > 0) {
-            progress.append(" · بعدی ${iFa(dueDate.jd)} ${Jalali.monthName(dueDate.jm)}")
-        } else {
-            progress.append(" · سررسید نامعتبر")
+    val scheduleValid = isInstallmentScheduleValid(inst)
+    if (!scheduleValid) {
+        progress.append("اطلاعات قسط نامعتبر")
+    } else {
+        progress.append("${iFa(inst.paidCount)} از ${iFa(inst.totalCount)}")
+        if (inst.paidCount < inst.totalCount) {
+            val dueDate = installmentDueDate(inst.firstDueTs)
+            if (dueDate != null) {
+                progress.append(" · بعدی ${iFa(dueDate.jd)} ${Jalali.monthName(dueDate.jm)}")
+            }
         }
     }
     row2.addView(TextView(act).apply {
@@ -587,7 +596,7 @@ private fun buildInstallmentCard(
         layoutDirection = View.LAYOUT_DIRECTION_RTL
     }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
-    if (inst.paidCount < inst.totalCount) {
+    if (scheduleValid && inst.paidCount < inst.totalCount) {
         row2.addView(TextView(act).apply {
             text = "پرداخت قسط"
             setTextColor(Color.parseColor("#DDDDDD"))
@@ -630,7 +639,7 @@ private fun buildInstallmentCard(
                 }
             }
         })
-    } else {
+    } else if (scheduleValid) {
         // جمله «قسط تسویه شد» زیر نوار، با محو شدن بعد از ۳ ثانیه
         val tvDone = TextView(act).apply {
             text = "قسط تسویه شد"
@@ -648,6 +657,15 @@ private fun buildInstallmentCard(
                 tvDone.animate().alpha(0f).setDuration(400).start()
             } catch (_: Throwable) {}
         }, 3000)
+    } else {
+        card.addView(TextView(act).apply {
+            text = "اطلاعات قسط نامعتبر است"
+            setTextColor(Color.parseColor("#999999"))
+            textSize = 12f
+            typeface = act.fontText(400)
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(0, iDp(act, 6f), 0, 0)
+        })
     }
     card.addView(row2)
 
