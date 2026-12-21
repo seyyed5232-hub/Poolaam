@@ -63,7 +63,7 @@ internal fun MainActivity.buildInstallments(c: LinearLayout) {
 
 private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     val act = this
-    c.setBackgroundColor(ReportTokens.bg)
+    c.setBackgroundColor(Color.BLACK)
     val all = ExtraDb.insts(act)
     val people = ExtraDb.people(act)
 
