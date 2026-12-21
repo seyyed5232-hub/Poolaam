@@ -133,6 +133,7 @@ class MainActivity : Activity() {
         if (nb.activeIndex != tab) {
             nb.selectTab(tab.coerceIn(0, 3))
         }
+        nb.updateTabs(BottomNavHelper.buildTabs(this))
     }
 
     internal fun toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_SHORT).show()
