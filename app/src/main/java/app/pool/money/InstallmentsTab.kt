@@ -56,7 +56,7 @@ private fun iFa(n: Number): String {
 }
 
 private fun ExtraDb.Inst.remainingAmount(): Long =
-    ((totalCount - paidCount).coerceAtLeast(0)) * instAmount
+    saturatingMultiplyNonNegative((totalCount - paidCount).coerceAtLeast(0).toLong(), instAmount)
 
 private fun safeFirstDue(ts: Long): Long =
     if (ts > 0L) ts else System.currentTimeMillis()
@@ -162,7 +162,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
 
         row1.addView(providerTitleRow, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
-        val totalRemain = items.sumOf { it.remainingAmount() }
+        val totalRemain = items.fold(0L) { total, inst -> saturatingAdd(total, inst.remainingAmount()) }
         row1.addView(TextView(act).apply {
             text = iFmt(totalRemain)
             setTextColor(Color.parseColor("#AAAAAA"))
@@ -255,7 +255,8 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     var debtSum = 0L
     var claimSum = 0L
     for (p in people) {
-        if (p.amount > 0) claimSum += p.amount else debtSum += -p.amount
+        if (p.amount > 0) claimSum = saturatingAdd(claimSum, p.amount)
+        else debtSum = saturatingAdd(debtSum, safeMagnitude(p.amount))
     }
     if (debtSum > 0 || claimSum > 0) {
         c.addView(TextView(act).apply {
@@ -294,7 +295,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { gravity = Gravity.RIGHT })
 
         // وسط: خالص
-        val net = claimSum - debtSum
+        val net = saturatingAdd(claimSum, -debtSum)
         numsRow.addView(TextView(act).apply {
             text = (if (net >= 0) "+" else "−") + iFmt(Math.abs(net))
             setTextColor(Color.parseColor("#777777"))
@@ -318,7 +319,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         // کارت‌های بدهی/طلب؛ لمس هر کارت، گزینه‌های تسویه را باز می‌کند.
         for (p in people) {
             val type = if (p.amount > 0) "طلب" else "بدهی"
-            val amountAbs = kotlin.math.abs(p.amount)
+            val amountAbs = safeMagnitude(p.amount)
             val row = LinearLayout(act).apply {
                 orientation = LinearLayout.VERTICAL
                 layoutDirection = View.LAYOUT_DIRECTION_RTL
@@ -334,9 +335,12 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
                     ) { action ->
                         when (action) {
                             0 -> {
-                                if (amountAbs > 0L) {
-                                    ExtraDb.settlePerson(act, p.id, amountAbs)
-                                    act.toast("تسویه کامل ثبت شد")
+                                if (p.amount == Long.MIN_VALUE) {
+                                    act.toast("مبلغ از محدوده قابل ثبت بیشتر است؛ تسویه کامل ممکن نیست")
+                                } else if (amountAbs > 0L) {
+                                    val remaining = ExtraDb.settlePerson(act, p.id, amountAbs)
+                                    if (remaining == 0L) act.toast("تسویه کامل ثبت شد")
+                                    else act.toast("تسویه کامل انجام نشد")
                                     act.refresh(true)
                                 }
                             }
@@ -353,7 +357,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
                                     val remaining = ExtraDb.settlePerson(act, p.id, amount)
                                     if (remaining == null) act.toast("این مورد پیدا نشد")
                                     else {
-                                        act.toast(if (remaining == 0L) "تسویه کامل شد" else "تسویه جزئی ثبت شد · مانده ${iFmt(kotlin.math.abs(remaining))}")
+                                        act.toast(if (remaining == 0L) "تسویه کامل شد" else "تسویه جزئی ثبت شد · مانده ${iFmt(safeMagnitude(remaining))}")
                                         act.refresh(true)
                                     }
                                 }
