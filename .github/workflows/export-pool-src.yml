@@ -1,0 +1,33 @@
+name: Export Poolaam Core Sources
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export-source:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source branch
+        uses: actions/checkout@v4
+        with:
+          ref: feat/installments-empty-state
+
+      - name: Extract core source archive
+        run: |
+          test -f pool-src.zip
+          mkdir -p exported-pool-src
+          unzip -q pool-src.zip -d exported-pool-src
+          echo "Extracted files:"
+          find exported-pool-src -type f | sort | head -200
+          echo "Total files: $(find exported-pool-src -type f | wc -l)"
+
+      - name: Upload extracted sources
+        uses: actions/upload-artifact@v4
+        with:
+          name: poolaam-core-sources
+          path: exported-pool-src/
+          if-no-files-found: error
+          retention-days: 1
