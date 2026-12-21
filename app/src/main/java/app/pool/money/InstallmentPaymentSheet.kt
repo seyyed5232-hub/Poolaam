@@ -48,7 +48,7 @@ internal fun MainActivity.showInstallmentPaymentSheet(
             text = value
             textSize = size
             setTextColor(color)
-            typeface = fontText(if (bold) 700 else 400)
+            typeface = this@showInstallmentPaymentSheet.fontText(if (bold) 700 else 400)
             includeFontPadding = false
         }
     root.addView(label("پرداخت قسط ${installment.paidCount + 1} از ${installment.totalCount}", 13f, Color.rgb(145,145,145)))
@@ -56,7 +56,7 @@ internal fun MainActivity.showInstallmentPaymentSheet(
         setPadding(0, ipsDp(this@showInstallmentPaymentSheet, 12f), 0, ipsDp(this@showInstallmentPaymentSheet, 24f))
     })
     root.addView(label(String.format(Locale.US, "%,d", installment.instAmount), 48f, Color.WHITE).apply {
-        typeface = fontMono()
+        typeface = this@showInstallmentPaymentSheet.fontMono()
         gravity = Gravity.RIGHT
         layoutDirection = View.LAYOUT_DIRECTION_LTR
     })
@@ -107,7 +107,7 @@ internal fun MainActivity.showInstallmentPaymentSheet(
     dialog.setContentView(root)
     dialog.window?.apply {
         setBackgroundDrawableResource(android.R.color.transparent)
-        setLayout(WindowManager.LayoutParams.MATCH_PARENT, (resources.displayMetrics.heightPixels * 0.88f).toInt())
+        setLayout(WindowManager.LayoutParams.MATCH_PARENT, (this@showInstallmentPaymentSheet.resources.displayMetrics.heightPixels * 0.88f).toInt())
         setGravity(Gravity.BOTTOM)
         addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         attributes = attributes.apply { dimAmount = 0.72f }
