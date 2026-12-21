@@ -783,10 +783,9 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
 
                 val time = Jalali.formatTime(tx.ts)
                 val accName = rawAccounts.firstOrNull { it.id == tx.accountId }?.name ?: "حساب"
-                val sub = if (tx.groupId != null) {
-                    val peers = allTxs.filter { it.groupId == tx.groupId && it.id != tx.id }
-                    val peer = peers.singleOrNull()
-                    if (peer == null || peer.type == tx.type) {
+                val sub = if (tx.groupId != null && tx.groupId in validTransferGroupsForHome) {
+                    val peer = Repo.transferPeer(act, tx.groupId, tx.id)
+                    if (peer == null) {
                         listOf("گروه انتقال نامعتبر", time).joinToString(" · ")
                     } else {
                         val outTx = if (tx.type == "out") tx else peer
@@ -795,6 +794,8 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
                         val toName = rawAccounts.firstOrNull { it.id == inTx.accountId }?.name ?: "?"
                         listOf("از $fromName به $toName", time).joinToString(" · ")
                     }
+                } else if (tx.groupId != null) {
+                    listOf("گروه انتقال نامعتبر", time).joinToString(" · ")
                 } else {
                     val cat = catOf(tx)
                     if (accId == null) {
@@ -885,7 +886,10 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
 
     if (curPending != null) {
         val accName = rawAccounts.firstOrNull { it.id == curPending.accountId }?.name ?: "بانک"
-        val isTransfer = curPending.groupId != null
+        val transferPeer = curPending.groupId?.let {
+            Repo.transferPeer(act, it, curPending.id)
+        }
+        val isTransfer = transferPeer != null
         val stackWrap = FrameLayout(this)
         stackWrap.clipChildren = false
         stackWrap.clipToPadding = false
@@ -1026,9 +1030,6 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             setPadding(dp(act, 16), dp(act, 7), dp(act, 16), dp(act, 7))
             setOnClickListener {
                 val categoryNote = if (!isTransfer && curPending.note.isBlank()) smsCatState else null
-                val transferPeer = curPending.groupId?.let {
-                    Repo.transferPeer(act, it, curPending.id)
-                }
                 val saved = Repo.setSaved(act, curPending.id, categoryNote)
                 if (saved) {
                     Notifier.cancel(act, curPending.id)
@@ -1063,9 +1064,6 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             ) {
                 // Delete through Repo so linked transfer rows and their tx_meta
                 // records are removed atomically in one database transaction.
-                val transferPeer = curPending.groupId?.let {
-                    Repo.transferPeer(act, it, curPending.id)
-                }
                 val deleted = Repo.deleteTx(act, curPending.id)
                 if (deleted) {
                     Notifier.cancel(act, curPending.id)
