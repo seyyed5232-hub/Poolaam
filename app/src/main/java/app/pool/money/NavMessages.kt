@@ -34,6 +34,17 @@ internal fun faNumS(n: Number): String = faDigits(n.toString())
 internal fun remainingInstallmentAmount(totalCount: Int, paidCount: Int, installmentAmount: Long): Long =
     (totalCount - paidCount).coerceAtLeast(0).toLong() * installmentAmount
 
+internal fun overdueInstallmentCount(firstDueTs: Long, intervalDays: Int, remainingCount: Int, todayStart: Long): Int {
+    if (intervalDays <= 0 || remainingCount <= 0) return 0
+    var due = firstDueTs
+    var count = 0
+    while (count < remainingCount && due < todayStart) {
+        count++
+        due = advanceInstallmentDue(due, intervalDays)
+    }
+    return count
+}
+
 fun compactToman(amount: Long): String {
     val abs = kotlin.math.abs(amount)
     return when {
@@ -526,14 +537,22 @@ object NavMessages {
         val todayInsts = sorted.filter { daysBetweenLocal(todayStart, it.firstDueTs) == 0 }
         val tomorrowInsts = sorted.filter { daysBetweenLocal(todayStart, it.firstDueTs) == 1 }
 
-        if (overdue.isNotEmpty()) {
-            if (overdue.size == 1) {
+        val overdueInstallments = overdue.sumOf { inst ->
+            overdueInstallmentCount(
+                inst.firstDueTs,
+                inst.intervalDays,
+                (inst.totalCount - inst.paidCount).coerceAtLeast(0),
+                todayStart
+            )
+        }
+        if (overdueInstallments > 0) {
+            if (overdueInstallments == 1 && overdue.size == 1) {
                 val o = overdue.first()
                 val days = daysBetweenLocal(o.firstDueTs, todayStart).coerceAtLeast(1)
                 val prov = shortName(o.provider)
                 defs.add(MsgDef("loan_overdue", "inst", 1, true, "قسط $prov ${faNumS(days)} روز دیرتر شده", "${faNumS(days)} روز دیر شده", "معوق", true))
             } else {
-                defs.add(MsgDef("loan_overdue_n", "inst", 1, true, "${faNumS(overdue.size)} قسط معوق داری", "${faNumS(overdue.size)} قسط معوق", "معوق", true))
+                defs.add(MsgDef("loan_overdue_n", "inst", 1, true, "${faNumS(overdueInstallments)} قسط معوق داری", "${faNumS(overdueInstallments)} قسط معوق", "معوق", true))
             }
         }
 
