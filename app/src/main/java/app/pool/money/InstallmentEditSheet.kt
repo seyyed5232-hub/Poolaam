@@ -95,7 +95,7 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
     val amount=EditText(this).apply { setText(inst.instAmount.toString()); setTextColor(white); setHintTextColor(muted); textSize=50f; typeface=try { Typeface.create(act.fontSpaceMonoReport(),Typeface.BOLD) } catch (_: Throwable) { Typeface.create("monospace",Typeface.BOLD) }; inputType=InputType.TYPE_CLASS_NUMBER; setSingleLine(true); background=null; gravity=Gravity.RIGHT or Gravity.CENTER_VERTICAL; textDirection=View.TEXT_DIRECTION_LTR; includeFontPadding=true; minWidth=0; setPadding(0,esDp(act,3),0,esDp(act,8)) }
     amountRow.addView(esText(act,"تومان",17f,muted).apply {
         gravity=Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-        translationY=esDp(act,7).toFloat()
+        translationY=esDp(act,3).toFloat()
         setPadding(0,0,esDp(act,10),esDp(act,12))
     },LinearLayout.LayoutParams(-2,esDp(act,78)))
     amountRow.addView(amount,LinearLayout.LayoutParams(-2,esDp(act,78)))
@@ -118,22 +118,38 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
     body.addView(esText(act,"سرویس / فروشنده",12f,muted).apply { setPadding(0,0,0,esDp(act,8)) })
     val providerRow=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_RTL }
     val providerNames=listOf("اسنپ‌پی","دیجی‌پی","تارا","سایر")
-    val providerViews=mutableListOf<Pair<String,TextView>>()
+    val providerViews=mutableListOf<Pair<String,LinearLayout>>()
     fun updateProviders() {
         providerViews.forEach { pair ->
             val selected=provider==pair.first || (pair.first=="سایر" && provider !in listOf("اسنپ‌پی","اسنپ پی","دیجی‌پی","دیجی پی","تارا"))
-            pair.second.setTextColor(if(selected) Color.BLACK else white)
-            pair.second.background=esBg(if(selected) white else chip,esDp(act,11))
+            val isOther=pair.first=="سایر"
+            pair.second.background=esBg(if(selected && !isOther) white else chip,esDp(act,11))
+            for(i in 0 until pair.second.childCount) {
+                val child=pair.second.getChildAt(i)
+                if(child is TextView) child.setTextColor(if(isOther) white else if(selected) Color.BLACK else white)
+            }
         }
     }
     providerNames.forEach { name ->
-        val v=esText(act,name,12f,white,true).apply { gravity=Gravity.CENTER; setPadding(esDp(act,8),esDp(act,10),esDp(act,8),esDp(act,10)); setOnClickListener {
-            provider=if(name=="سایر") "سایر" else name
-            providerTitle.text=provider
-            updateProviders()
-        } }
+        val v=LinearLayout(act).apply {
+            orientation=LinearLayout.HORIZONTAL
+            gravity=Gravity.CENTER
+            layoutDirection=View.LAYOUT_DIRECTION_RTL
+            setPadding(esDp(act,9),esDp(act,10),esDp(act,9),esDp(act,10))
+            isClickable=true
+            isFocusable=true
+            addView(esText(act,name,12f,white,true).apply { gravity=Gravity.CENTER })
+            if(name=="سایر") {
+                addView(esText(act,"+",17f,white,true).apply { gravity=Gravity.CENTER },LinearLayout.LayoutParams(-2,-2).apply { marginStart=esDp(act,5) })
+            }
+            setOnClickListener {
+                provider=if(name=="سایر") "سایر" else name
+                providerTitle.text=provider
+                updateProviders()
+            }
+        }
         providerViews.add(name to v)
-        providerRow.addView(v,LinearLayout.LayoutParams(0,esDp(act,40),1f).apply { if(name!="اسنپ‌پی") marginStart=esDp(act,6) })
+        providerRow.addView(v,LinearLayout.LayoutParams(-2,esDp(act,40)).apply { if(name!="اسنپ‌پی") marginStart=esDp(act,6) })
     }
     updateProviders()
     body.addView(providerRow)
