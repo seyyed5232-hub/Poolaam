@@ -46,6 +46,17 @@ class ReportCalcTest {
     }
 
     @Test
+    fun monthly_average_uses_actual_jalali_month_length() {
+        assertEquals(29, ReportCalc.averageDivisor(ReportPeriod.MONTH, shamsi(1404, 12, 1)))
+        assertEquals(30, ReportCalc.averageDivisor(ReportPeriod.MONTH, shamsi(1405, 7, 1)))
+        assertEquals(31, ReportCalc.averageDivisor(ReportPeriod.MONTH, shamsi(1405, 1, 1)))
+        assertEquals(7, ReportCalc.averageDivisor(ReportPeriod.WEEK, null))
+        assertEquals(1, ReportCalc.averageDivisor(ReportPeriod.DAY, null))
+        assertEquals(12, ReportCalc.averageDivisor(ReportPeriod.YEAR, null))
+        assertEquals(30, ReportCalc.averageDivisor(ReportPeriod.MONTH, null))
+    }
+
+    @Test
     fun empty_data_when_no_transactions() {
         val now = shamsi(1405, 9, 26) + 3600_000L
         val r = ReportCalc.buildReport(ReportPeriod.MONTH, 0, null, emptyList(), now)
