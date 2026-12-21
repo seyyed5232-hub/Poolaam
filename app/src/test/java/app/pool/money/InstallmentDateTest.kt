@@ -9,6 +9,14 @@ import java.util.TimeZone
 
 class InstallmentDateTest {
     @Test
+    fun signed_calendar_day_offsets_remain_available_for_demo_dates() {
+        val start = Jalali.toMillis(1405, 1, 1, 12, 0)
+        val previous = advanceInstallmentDue(start, -1)
+        assertEquals(1, daysBetweenLocal(previous, start))
+        assertEquals("12:00", Jalali.formatTime(previous))
+    }
+
+    @Test
     fun advancing_due_date_preserves_local_time_across_dst() {
         val originalZone = TimeZone.getDefault()
         val zone = TimeZone.getTimeZone("America/New_York")
