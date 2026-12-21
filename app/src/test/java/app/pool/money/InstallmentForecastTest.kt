@@ -39,7 +39,7 @@ class InstallmentForecastTest {
         assertEquals(6, rows.size)
         assertEquals(100L, rows[0].amount)
         assertEquals(150L, rows[1].amount)
-        assertEquals(0L, rows[2].amount)
+        assertEquals(50L, rows[2].amount)
         assertEquals(0L, rows[5].amount)
     }
 
