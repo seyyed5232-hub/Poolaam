@@ -93,6 +93,11 @@ object ExtraDb {
             put("first_due_ts", firstDueTs)
             put("interval_days", intervalDays)
             put("active", 1)
+            // Explicit values also cover databases whose original column default was 0.
+            put("remind_before", 1)
+            put("remind_due", 1)
+            put("remind_after", 1)
+            put("sms_auto_pay", 1)
         }
         val id = db(c).insert("installments", null, cv)
         if (id > 0L) InstallmentReminderScheduler.scheduleFor(c, id)
