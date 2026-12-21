@@ -17,6 +17,7 @@ import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import android.widget.TextView
 import android.view.Gravity
+import kotlin.math.roundToInt
 
 /**
  * اهرم افزودن قسط/بدهی/طلب.
@@ -373,6 +374,15 @@ class AddLeverView(c: Context) : FrameLayout(c) {
 
     // ===== داخلی: ریل نقطه‌ای =====
     private inner class DotRailView(c: Context) : View(c) {
+        private val railFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = railBg
+            style = Paint.Style.FILL
+        }
+        private val railBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = railStrokeColor
+            style = Paint.Style.STROKE
+            strokeWidth = railStroke
+        }
         private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
             color = dotIdle
@@ -393,6 +403,12 @@ class AddLeverView(c: Context) : FrameLayout(c) {
             val w = width.toFloat()
             val h = height.toFloat()
             if (w <= 0 || h <= 0) return
+            val railRect = RectF(
+                railStroke / 2f, railStroke / 2f,
+                w - railStroke / 2f, h - railStroke / 2f
+            )
+            canvas.drawRoundRect(railRect, railRadius, railRadius, railFillPaint)
+            canvas.drawRoundRect(railRect, railRadius, railRadius, railBorderPaint)
             val inner = w - railStroke * 2f
             val cw = (inner - zoneEndGap - zoneStart) / 3f
             val p = cw / 6f
