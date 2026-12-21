@@ -71,11 +71,17 @@ private fun setMemo(c: Context, txId: Long, memo: String) {
         val update = ContentValues().apply { put("memo", memo) }
         val changed = d.update("tx_meta", update, "tx_id=?", arrayOf(txId.toString()))
         if (changed == 0) {
-            val insert = ContentValues().apply {
-                put("tx_id", txId)
-                put("memo", memo)
+            val metadataExists = d.rawQuery(
+                "SELECT 1 FROM tx_meta WHERE tx_id=?",
+                arrayOf(txId.toString())
+            ).use { it.moveToFirst() }
+            if (!metadataExists) {
+                val insert = ContentValues().apply {
+                    put("tx_id", txId)
+                    put("memo", memo)
+                }
+                d.insertOrThrow("tx_meta", null, insert)
             }
-            d.insertOrThrow("tx_meta", null, insert)
         }
         d.setTransactionSuccessful()
     } finally {
