@@ -96,6 +96,17 @@ class RepoSafetyTest {
     }
 
     @Test
+    fun deleting_malformed_transfer_group_targets_only_selected_transaction() {
+        val out = tx(10, 1, 1_000_000, "out", 103_000, "pending", 10).copy(fee = 3_000)
+        val incoming = tx(11, 2, 1_120_000, "in", 100_000, "pending", 10)
+        val extra = tx(12, 3, 1_130_000, "in", 100_000, "pending", 10)
+        assertEquals("group_id = ?" to "10", txDeleteTarget(10, 10, listOf(out, incoming)))
+        assertEquals("id = ?" to "12", txDeleteTarget(12, 10, listOf(out, incoming, extra)))
+        assertEquals("id = ?" to "10", txDeleteTarget(10, 10, listOf(out)))
+        assertEquals("id = ?" to "10", txDeleteTarget(10, null))
+    }
+
+    @Test
     fun transfer_details_peer_is_hidden_for_malformed_groups() {
         val outgoing = tx(10, 1, 1_000_000, "out", 103_000, "saved", 10).copy(fee = 3_000)
         val incoming = tx(11, 2, 1_120_000, "in", 100_000, "saved", 10)
