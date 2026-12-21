@@ -140,6 +140,20 @@ internal fun isValidTransferGroup(groupId: Long, members: List<Tx>): Boolean {
     return outgoing.fee == outgoing.amount - incoming.amount && incoming.fee == 0L
 }
 
+internal fun pendingTransferDisplayRows(pending: List<Tx>): List<Tx> {
+    val result = ArrayList<Tx>()
+    val grouped = pending.filter { it.groupId != null }.groupBy { it.groupId!! }
+    val handled = HashSet<Long>()
+    for ((groupId, members) in grouped) {
+        if (isValidTransferGroup(groupId, members)) {
+            result.add(members.single { it.type == "out" })
+            members.forEach { handled.add(it.id) }
+        }
+    }
+    pending.filter { it.id !in handled }.forEach { result.add(it) }
+    return result.sortedBy { it.id }
+}
+
 internal fun txDeleteTarget(id: Long, groupId: Long?): Pair<String, String> =
     if (groupId != null) "group_id = ?" to groupId.toString()
     else "id = ?" to id.toString()
