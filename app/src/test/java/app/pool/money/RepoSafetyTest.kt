@@ -68,7 +68,10 @@ class RepoSafetyTest {
     @Test
     fun new_transactions_must_be_inserted_unlinked() {
         val valid = tx(0, 1, 1_000_000, "out", 103_000)
+        val manual = valid.copy(status = "saved", raw = "manual", note = "خرید · خوراکی")
         assertTrue(isInsertableUnlinkedTx(valid))
+        assertTrue(isInsertableUnlinkedTx(manual))
+        assertFalse(isSmsTransferCandidate(manual))
         assertFalse(isInsertableUnlinkedTx(valid.copy(groupId = 77L)))
         assertFalse(isInsertableUnlinkedTx(valid.copy(accountId = 0L)))
         assertFalse(isInsertableUnlinkedTx(valid.copy(amount = 0L)))
