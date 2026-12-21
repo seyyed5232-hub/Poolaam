@@ -236,8 +236,8 @@ class MainActivity : Activity() {
             val title = vals.getOrElse(0) { "" }.trim().ifEmpty { "خرید اقساطی" }
             val amt = vals.getOrElse(1) { "" }.replace(",", "").trim().toLongOrNull() ?: 0L
             val cnt = vals.getOrElse(2) { "" }.trim().toIntOrNull() ?: 0
-            if (amt <= 0L || cnt <= 0) {
-                toast("مبلغ و تعداد اقساط باید بیشتر از صفر باشند")
+            if (amt <= 0L || cnt !in 1..36 || amt > Long.MAX_VALUE / cnt.toLong()) {
+                toast("مبلغ باید مثبت باشد و تعداد اقساط بین ۱ تا ۳۶ باشد")
             } else {
                 ExtraDb.addInst(
                     this,
