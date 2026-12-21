@@ -173,6 +173,24 @@ object Repo {
     }
 
     @Synchronized
+    fun pendingCount(c: Context): Int =
+        w(c).rawQuery("SELECT COUNT(*) FROM tx WHERE status='pending'", null).use {
+            if (it.moveToFirst()) it.getInt(0) else 0
+        }
+
+    @Synchronized
+    fun pendingTxs(c: Context): List<Tx> {
+        val out = ArrayList<Tx>()
+        w(c).rawQuery(
+            "SELECT $TCOLS FROM tx WHERE status='pending' ORDER BY ts DESC,id DESC",
+            null
+        ).use {
+            while (it.moveToNext()) out.add(toTx(it))
+        }
+        return out
+    }
+
+    @Synchronized
     fun txsBetween(c: Context, fromInclusive: Long, toExclusive: Long): List<Tx> {
         val out = ArrayList<Tx>()
         w(c).rawQuery(
