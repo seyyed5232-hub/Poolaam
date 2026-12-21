@@ -70,6 +70,12 @@ class SmsParserTest {
     }
 
     @Test
+    fun rejects_one_time_codes_even_when_sms_contains_a_valid_amount_and_direction() {
+        assertNull(SmsParser.parse("خرید مبلغ: 220,000 ریال کد یکبار مصرف: 123456"))
+        assertNull(SmsParser.parse("انتقال مبلغ 17,030,000 ریال کد پویا: 650005"))
+    }
+
+    @Test
     fun rejects_otp_and_promotional_messages_without_a_balance() {
         assertNull(SmsParser.parse("رمز پویا: ۱۲۳۴۵۶"))
         assertNull(SmsParser.parse("جشنواره تخفیف ویژه، برای خرید کلیک کنید"))
