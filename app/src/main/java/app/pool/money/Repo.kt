@@ -60,7 +60,8 @@ class Db private constructor(c: Context) : SQLiteOpenHelper(c.applicationContext
 }
 
 internal fun isTransferPair(a: Tx, b: Tx): Boolean {
-    if (a.status != "pending" || b.status != "pending") return false
+    if (a.status !in listOf("pending", "saved") || b.status !in listOf("pending", "saved")) return false
+    if (a.status == "saved" && b.status == "saved") return false
     if (a.groupId != null || b.groupId != null || a.accountId == b.accountId) return false
     if (!((a.type == "out" && b.type == "in") || (a.type == "in" && b.type == "out"))) return false
     if (kotlin.math.abs(a.ts - b.ts) > 5 * 60 * 1000L) return false
@@ -216,7 +217,7 @@ object Repo {
         val other = if (t.type == "out") "in" else "out"
         val candidates = ArrayList<Tx>()
         w(c).rawQuery(
-            "SELECT $TCOLS FROM tx WHERE status='pending' AND group_id IS NULL AND account_id != ? " +
+            "SELECT $TCOLS FROM tx WHERE status IN ('pending','saved') AND group_id IS NULL AND account_id != ? " +
                 "AND type = ? AND ts BETWEEN ? AND ? AND id != ? ORDER BY ABS(ts - ?) ASC",
             arrayOf(t.accountId.toString(), other, (t.ts - WINDOW).toString(),
                 (t.ts + WINDOW).toString(), t.id.toString(), t.ts.toString())
@@ -247,13 +248,17 @@ object Repo {
             if (peer != null) {
                 val outgoing = if (inserted.type == "out") inserted else peer
                 val incoming = if (inserted.type == "out") peer else inserted
+                val peerAlreadySaved = peer.status == "saved"
+                if (peerAlreadySaved) {
+                    d.execSQL("UPDATE tx SET status='saved' WHERE id=?", arrayOf(inserted.id))
+                }
                 val group = outgoing.id
                 val fee = outgoing.amount - incoming.amount
                 d.execSQL("UPDATE tx SET group_id=?,fee=? WHERE id=?", arrayOf<Any>(group, fee, outgoing.id))
                 d.execSQL("UPDATE tx SET group_id=?,fee=0 WHERE id=?", arrayOf<Any>(group, incoming.id))
                 linkedCurrent = if (inserted.id == outgoing.id) {
-                    inserted.copy(groupId = group, fee = fee)
-                } else inserted.copy(groupId = group, fee = 0L)
+                    inserted.copy(groupId = group, fee = fee, status = if (peerAlreadySaved) "saved" else inserted.status)
+                } else inserted.copy(groupId = group, fee = 0L, status = if (peerAlreadySaved) "saved" else inserted.status)
                 linkedPeer = if (peer.id == outgoing.id) {
                     peer.copy(groupId = group, fee = fee)
                 } else peer.copy(groupId = group, fee = 0L)
