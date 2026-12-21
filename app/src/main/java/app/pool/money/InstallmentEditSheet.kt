@@ -18,7 +18,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 
 private fun esDp(c: android.content.Context, n: Int) = (n * c.resources.displayMetrics.density + 0.5f).toInt()
-private fun esDp(c: android.content.Context, n: Float) = (n * c.resources.displayMetrics.density + 0.5f).toInt()
+private fun esDp(c: android.content.Context, n: Float) = (n * c.resources.displayMetrics.density + 0.5f).toInt() // fractional dp for vector stroke widths
 private fun esBg(color: Int, radius: Int) = GradientDrawable().apply { setColor(color); cornerRadius = radius.toFloat() }
 private fun esText(c: android.content.Context, value: String, size: Float, color: Int, bold: Boolean = false) =
     TextView(c).apply { text=value; textSize=size; setTextColor(color); typeface=try { c.fontText(if (bold) 600 else 400) } catch (_: Throwable) { Typeface.create("sans-serif", if (bold) Typeface.BOLD else Typeface.NORMAL) }; includeFontPadding=false; gravity=Gravity.CENTER_VERTICAL }
