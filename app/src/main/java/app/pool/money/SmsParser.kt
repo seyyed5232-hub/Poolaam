@@ -26,7 +26,10 @@ object SmsParser {
         return s.replace(",", "").toLongOrNull()
     }
 
-    private val otp = Regex("رمز|کد تایید|کد فعال|otp|cvv2", RegexOption.IGNORE_CASE)
+    private val otp = Regex(
+        "رمز|کد\\s*(?:تایید|تأیید|فعال|پویا|یکبار\\s*مصرف|یک‌بار\\s*مصرف)|otp|cvv2",
+        RegexOption.IGNORE_CASE
+    )
     private val urlRe = Regex("(?i)(https?://|www\\.|\\.com|\\.ir|\\.net|\\.org|t\\.me/|bit\\.ly|splus\\.ir|snapp\\.ir)")
     private val promoRe = Regex(
         "(تبلیغ|تخفیف|قرعه|جایزه|جشنواره|حراج|فروش ویژه|کد تخفیف|کد قرعه|لغو\\s*[0-9]{1,6}|لغو کنید|برای لغو|استخدام|کارگزینی|وام فوری|وام بدون ضامن|سرمایه‌گذاری|سود تضمینی|طرح ویژه|کارت هدیه|کسب درآمد|درآمد دلاری|ثبت نام|ثبت‌نام|مسابقه|برنده|هدیه|رایگان|فرصت محدود|تخفیف ویژه)",
