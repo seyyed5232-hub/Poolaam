@@ -126,7 +126,7 @@ class NavMessagesTest {
         assertEquals("14:25", Jalali.formatTime(next))
 
         val following = Jalali.fromMillis(advanceInstallmentDue(next, 30, 32))
-        assertEquals(Jalali.JDate(1405, 8, 31), following)
+        assertEquals(Jalali.JDate(1405, 8, 30), following)
     }
 
     @Test
