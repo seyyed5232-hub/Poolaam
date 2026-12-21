@@ -63,11 +63,6 @@ internal fun installmentDueDate(ts: Long): Jalali.JDate? {
     return try { Jalali.fromMillis(ts) } catch (_: IllegalArgumentException) { null }
 }
 
-internal fun isInstallmentScheduleValid(inst: ExtraDb.Inst): Boolean =
-    inst.totalCount in 1..36 && inst.paidCount in 0..inst.totalCount &&
-        inst.totalAmount > 0L && inst.instAmount > 0L && inst.firstDueTs > 0L && inst.intervalDays > 0 &&
-        installmentDueDate(inst.firstDueTs) != null
-
 internal fun MainActivity.buildInstallments(c: LinearLayout) {
     try {
         buildInstallmentsInner(c)
