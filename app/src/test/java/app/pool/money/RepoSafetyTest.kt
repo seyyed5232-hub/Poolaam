@@ -305,6 +305,29 @@ class RepoSafetyTest {
     }
 
     @Test
+    fun transfer_matching_requires_unique_match_from_both_sides() {
+        val outgoing = tx(301, 1, 1_000_000, "out", 103_000)
+        val incoming = tx(302, 2, 1_020_000, "in", 100_000)
+        val competingOutgoing = tx(303, 3, 1_030_000, "out", 103_000)
+
+        assertTrue(hasUniqueMutualTransferMatch(outgoing, incoming, listOf(outgoing)))
+        assertFalse(
+            hasUniqueMutualTransferMatch(
+                competingOutgoing,
+                incoming,
+                listOf(outgoing, competingOutgoing)
+            )
+        )
+        assertFalse(
+            hasUniqueMutualTransferMatch(
+                outgoing,
+                incoming,
+                listOf(outgoing, competingOutgoing)
+            )
+        )
+    }
+
+    @Test
     fun transfer_pair_timestamp_comparison_does_not_overflow_at_long_boundary() {
         val outgoing = tx(201, 1, Long.MAX_VALUE - 100L, "out", 50_000)
         val nearbyIncoming = tx(202, 2, Long.MAX_VALUE - 200L, "in", 49_000, "saved")
