@@ -74,6 +74,17 @@ class RepoSafetyTest {
     }
 
     @Test
+    fun account_balance_saturates_when_saved_transactions_exceed_long_range() {
+        val first = tx(1, 10, 100, "in", Long.MAX_VALUE - 5L, status = "saved")
+        val second = tx(2, 10, 200, "in", 10L, status = "saved")
+        assertEquals(Long.MAX_VALUE, accountBalanceFromTransactions(listOf(first, second)))
+
+        val anchor = tx(3, 10, 300, "in", 1L, status = "saved").copy(balance = Long.MIN_VALUE)
+        val largeExpense = tx(4, 10, 400, "out", Long.MAX_VALUE, status = "saved")
+        assertEquals(Long.MIN_VALUE, accountBalanceFromTransactions(listOf(anchor, largeExpense)))
+    }
+
+    @Test
     fun account_balance_uses_only_saved_rows_after_latest_saved_balance_anchor() {
         val savedAnchor = tx(1, 10, 100, "in", 1_000, status = "saved").copy(balance = 1_000)
         val pendingWithNewerBalance = tx(2, 10, 200, "out", 500).copy(balance = 500)
