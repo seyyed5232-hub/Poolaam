@@ -48,29 +48,32 @@ private class InstallmentGlyph(c: android.content.Context, private val kind: Str
     }
 }
 private fun esGlyph(c: android.content.Context, kind: String, color: Int, size: Int = 20): View =
-    IconView(c).apply {
-        this.kind = when(kind) { "bag" -> "basket"; "layers" -> "layers"; "check" -> "check"; "calendar" -> "calendar"; "repeat" -> "repeat"; "bell" -> "bell"; "message" -> "message"; "trash" -> "trash"; else -> kind }
-        this.color = color
-        boxed = false
-        layoutParams = LinearLayout.LayoutParams(esDp(c,size),esDp(c,size))
+    FrameLayout(c).apply {
+        background = esBg(NC.CHIP, esDp(c, 10))
+        addView(IconView(c).apply {
+            this.kind = when(kind) { "bag" -> "basket"; "layers" -> "layers"; "check" -> "check"; "calendar" -> "calendar"; "repeat" -> "repeat"; "bell" -> "bell"; "message" -> "message"; "trash" -> "trash"; else -> kind }
+            this.color = color
+            boxed = false
+        }, FrameLayout.LayoutParams(esDp(c,size),esDp(c,size),Gravity.CENTER))
+        layoutParams = LinearLayout.LayoutParams(esDp(c,40),esDp(c,40))
     }
 
 internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
     val act=this
     val dlg=Dialog(this)
     dlg.requestWindowFeature(Window.FEATURE_NO_TITLE)
-    val white=Color.rgb(237,237,237); val muted=Color.rgb(138,138,138)
-    val dark=Color.rgb(17,17,17); val group=Color.rgb(23,23,23); val chip=Color.rgb(26,26,26)
-    val red=Color.rgb(215,25,33)
+    val white=ReportTokens.text; val muted=ReportTokens.muted
+    val dark=ReportTokens.bg; val group=ReportTokens.card; val chip=NC.CHIP
+    val red=ReportTokens.red
     val sheetBg=GradientDrawable().apply { setColor(dark); cornerRadii=floatArrayOf(esDp(act,28).toFloat(),esDp(act,28).toFloat(),esDp(act,28).toFloat(),esDp(act,28).toFloat(),0f,0f,0f,0f) }
     val root=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; background=sheetBg; setPadding(esDp(act,18),esDp(act,7),esDp(act,18),esDp(act,12)); clipToOutline=true }
     val handleArea=FrameLayout(this)
-    val handle=View(this).apply { background=esBg(Color.rgb(58,58,58),esDp(act,2)) }
+    val handle=View(this).apply { background=esBg(ReportTokens.handle,esDp(act,2)) }
     handleArea.addView(handle,FrameLayout.LayoutParams(esDp(act,38),esDp(act,4),Gravity.CENTER))
     root.addView(handleArea,LinearLayout.LayoutParams(-1,esDp(act,26)))
 
     var provider=inst.provider
-    var interval=inst.intervalDays.coerceIn(1,365)
+    val interval=30 // همه اقساط در این نسخه با دوره ماهانه ذخیره می‌شوند.
     var total=inst.totalCount.coerceIn(1,36)
     var paid=inst.paidCount.coerceIn(0,total)
     var saved=false
@@ -89,10 +92,10 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
     header.addView(headerText,LinearLayout.LayoutParams(-1,-2))
     body.addView(header)
 
-    val amountRow=LinearLayout(act).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_LTR; gravity=Gravity.CENTER_VERTICAL; setPadding(0,esDp(act,18),0,0) }
-    val amount=EditText(this).apply { setText(inst.instAmount.toString()); setTextColor(white); setHintTextColor(muted); textSize=50f; typeface=try { Typeface.create(act.fontSpaceMonoReport(),Typeface.BOLD) } catch (_: Throwable) { Typeface.create("monospace",Typeface.BOLD) }; inputType=InputType.TYPE_CLASS_NUMBER; setSingleLine(true); background=null; gravity=Gravity.RIGHT or Gravity.CENTER_VERTICAL; textDirection=View.TEXT_DIRECTION_LTR; includeFontPadding=true; setPadding(0,esDp(act,3),0,esDp(act,8)) }
-    amountRow.addView(amount,LinearLayout.LayoutParams(0,esDp(act,78),1f))
-    amountRow.addView(esText(act,"تومان",17f,muted).apply { gravity=Gravity.CENTER_VERTICAL; setPadding(esDp(act,10),0,0,esDp(act,2)) })
+    val amountRow=LinearLayout(act).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_LTR; gravity=Gravity.RIGHT or Gravity.CENTER_VERTICAL; setPadding(0,esDp(act,18),0,0) }
+    val amount=EditText(this).apply { setText(inst.instAmount.toString()); setTextColor(white); setHintTextColor(muted); textSize=50f; typeface=try { Typeface.create(act.fontSpaceMonoReport(),Typeface.BOLD) } catch (_: Throwable) { Typeface.create("monospace",Typeface.BOLD) }; inputType=InputType.TYPE_CLASS_NUMBER; setSingleLine(true); background=null; gravity=Gravity.RIGHT or Gravity.CENTER_VERTICAL; textDirection=View.TEXT_DIRECTION_LTR; includeFontPadding=true; minWidth=0; setPadding(0,esDp(act,3),0,esDp(act,8)) }
+    amountRow.addView(esText(act,"تومان",17f,muted).apply { gravity=Gravity.CENTER_VERTICAL; setPadding(0,0,esDp(act,10),esDp(act,2)) },LinearLayout.LayoutParams(-2,esDp(act,78)))
+    amountRow.addView(amount,LinearLayout.LayoutParams(-2,esDp(act,78)))
     body.addView(amountRow)
     val summary=esText(act,"",12f,muted).apply { typeface=Typeface.MONOSPACE; gravity=Gravity.RIGHT; setPadding(0,esDp(act,5),0,esDp(act,9)) }
     body.addView(summary)
@@ -162,25 +165,6 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
     fields.addView(LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; setPadding(0,esDp(act,10),0,esDp(act,10)); addView(label("سررسید بعدی","calendar"),LinearLayout.LayoutParams(0,-2,1f)); due.gravity=Gravity.LEFT or Gravity.CENTER_VERTICAL; due.setPadding(esDp(act,4),0,0,0); addView(due,LinearLayout.LayoutParams(0,esDp(act,42),1f)) })
     divider()
 
-    val intervalWrap=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; setPadding(0,esDp(act,10),0,esDp(act,10)); addView(label("فاصله","repeat"),LinearLayout.LayoutParams(0,-2,1f)) }
-    val intervalRow=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; weightSum=1f }
-    val intervalViews=mutableListOf<Pair<Int,TextView>>()
-    fun updateIntervals() {
-        intervalViews.forEach { p -> val selected=interval==p.first || (p.first==0 && interval !in listOf(7,14,30)); p.second.setTextColor(if(selected) Color.BLACK else white); p.second.background=esBg(if(selected) white else chip,esDp(act,9)) }
-    }
-    listOf("هفتگی" to 7,"ماهانه" to 30).forEach { pair ->
-        val v=esText(act,pair.first,12f,white).apply { gravity=Gravity.CENTER; setPadding(esDp(act,6),esDp(act,9),esDp(act,6),esDp(act,9)); setOnClickListener {
-            if(pair.second==0) {
-                val input=EditText(act).apply { inputType=InputType.TYPE_CLASS_NUMBER; setText(interval.toString()) }
-                AlertDialog.Builder(act).setTitle("فاصله به روز").setView(input).setPositiveButton("تأیید") { _,_ -> interval=input.text.toString().toIntOrNull()?.coerceIn(1,365) ?: interval; updateIntervals() }.setNegativeButton("انصراف",null).show()
-            } else interval=pair.second
-            updateIntervals()
-        } }
-        intervalViews.add(pair.second to v)
-        intervalRow.addView(v,LinearLayout.LayoutParams(0,esDp(act,38),1f).apply { if(pair.second!=7) marginStart=esDp(act,5) })
-    }
-    updateIntervals(); intervalWrap.addView(intervalRow,LinearLayout.LayoutParams(0,-2,1f)); fields.addView(intervalWrap)
-    
     body.addView(fields,LinearLayout.LayoutParams(-1,-2).apply { topMargin=esDp(act,18) })
 
     val reminderTitle=esText(act,"یادآور",12f,muted).apply { setPadding(0,esDp(act,22),0,esDp(act,10)) }
@@ -245,7 +229,7 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
     fun dirty()=provider!=inst.provider || titleEdit.text.toString().trim()!=inst.title ||
         amount.text.toString().replace(",","").trim().toLongOrNull()!=inst.instAmount ||
         total!=inst.totalCount || paid!=inst.paidCount ||
-        due.text.toString().trim()!=Jalali.formatIso(inst.firstDueTs).substringBefore(" ") || interval!=inst.intervalDays ||
+        due.text.toString().trim()!=Jalali.formatIso(inst.firstDueTs).substringBefore(" ") ||
         remindBefore!=inst.remindBefore || remindDue!=inst.remindDue ||
         remindAfter!=inst.remindAfter || smsAutoPay!=inst.smsAutoPay
     fun closeSheet(force:Boolean=false) {
@@ -258,10 +242,10 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
         val name=titleEdit.text.toString().trim()
         val amt=amount.text.toString().replace(",","").trim().toLongOrNull() ?: 0L
         val dueTs=Jalali.parseIso(due.text.toString().trim())
-        if(provider.isBlank() || name.isBlank() || amt<=0L || total !in 1..36 || paid !in 0..total || dueTs==null || interval !in 1..365) {
+        if(provider.isBlank() || name.isBlank() || amt<=0L || total !in 1..36 || paid !in 0..total || dueTs==null) {
             toast("اطلاعات قسط کامل یا معتبر نیست"); return@setOnClickListener
         }
-        if(ExtraDb.updateInst(act,inst.id,provider,name,amt,total,paid,dueTs,interval,
+        if(ExtraDb.updateInst(act,inst.id,provider,name,amt,total,paid,dueTs,30,
             inst.paymentAccount,remindBefore,remindDue,remindAfter,smsAutoPay)) {
             saved=true; dlg.dismiss(); toast("تغییرات قسط ذخیره شد"); refresh(true)
         } else toast("ذخیره تغییرات انجام نشد")
