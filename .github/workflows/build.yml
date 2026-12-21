@@ -5,6 +5,9 @@ on:
   push:
     branches: [ main, master, fix/installments-payment-progress, feat/installment-edit-bottom-sheet, feat/installment-reminder-scheduling ]
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -80,3 +83,12 @@ jobs:
         with:
           name: pool-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Publish direct APK download
+        if: github.ref == 'refs/heads/feat/installment-reminder-scheduling'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: poolaam-debug-${{ github.run_number }}
+          name: Poolaam Debug APK #${{ github.run_number }}
+          prerelease: true
+          files: app/build/outputs/apk/debug/app-debug.apk
