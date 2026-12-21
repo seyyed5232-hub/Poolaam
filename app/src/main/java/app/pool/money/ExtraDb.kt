@@ -70,61 +70,82 @@ object ExtraDb {
 
     private fun db(c: Context) = Db.get(c).writableDatabase
 
+    @Synchronized
     fun ensure(c: Context) {
         val d = db(c)
-        d.execSQL(
-            "CREATE TABLE IF NOT EXISTS installments (" +
-                "id INTEGER PRIMARY KEY AUTOINCREMENT, provider TEXT NOT NULL, title TEXT NOT NULL, " +
-                "total_amount INTEGER NOT NULL, paid_count INTEGER NOT NULL DEFAULT 0, " +
-                "total_count INTEGER NOT NULL, installment_amount INTEGER NOT NULL, " +
-                "first_due_ts INTEGER NOT NULL, interval_days INTEGER NOT NULL DEFAULT 30, " +
-                "anchor_day INTEGER NOT NULL DEFAULT 0, " +
-                "active INTEGER NOT NULL DEFAULT 1, payment_account TEXT NOT NULL DEFAULT 'بانک تجارت', " +
-                "remind_before INTEGER NOT NULL DEFAULT 1, remind_due INTEGER NOT NULL DEFAULT 1, " +
-                "remind_after INTEGER NOT NULL DEFAULT 1)"
-        )
-        fun ensureColumn(name: String, declaration: String) {
-            val exists = d.rawQuery("PRAGMA table_info(installments)", null).use { cur ->
-                var found = false
-                while (cur.moveToNext()) if (cur.getString(1) == name) found = true
-                found
-            }
-            if (!exists) d.execSQL("ALTER TABLE installments ADD COLUMN $name $declaration")
-        }
-        ensureColumn("anchor_day", "INTEGER NOT NULL DEFAULT 0")
-        ensureColumn("payment_account", "TEXT NOT NULL DEFAULT 'بانک تجارت'")
-        ensureColumn("remind_before", "INTEGER NOT NULL DEFAULT 1")
-        ensureColumn("remind_due", "INTEGER NOT NULL DEFAULT 1")
-        ensureColumn("remind_after", "INTEGER NOT NULL DEFAULT 1")
-        val reminderPrefs = c.getSharedPreferences("poolaam_migrations", Context.MODE_PRIVATE)
-        if (!reminderPrefs.getBoolean("enable_installment_after_reminder_v1", false)) {
-            d.execSQL("UPDATE installments SET remind_after = 1")
-            reminderPrefs.edit().putBoolean("enable_installment_after_reminder_v1", true).apply()
-        }
-        val anchorPrefs = c.getSharedPreferences("poolaam_migrations", Context.MODE_PRIVATE)
-        if (!anchorPrefs.getBoolean("monthly_anchor_day_v1", false)) {
-            val anchors = ArrayList<Pair<Long, Int>>()
-            d.rawQuery("SELECT id,first_due_ts FROM installments WHERE anchor_day=0", null).use { cur ->
-                while (cur.moveToNext()) {
-                    val date = Jalali.fromMillis(cur.getLong(1))
-                    val monthEnd = date.jd == Jalali.daysInMonth(date.jy, date.jm)
-                    anchors.add(cur.getLong(0) to if (monthEnd) 32 else date.jd)
-                }
-            }
-            anchors.forEach { (id, anchor) ->
-                d.execSQL("UPDATE installments SET anchor_day=? WHERE id=?", arrayOf(anchor, id))
-            }
-            anchorPrefs.edit().putBoolean("monthly_anchor_day_v1", true).apply()
-        }
         val migrationPrefs = c.getSharedPreferences("poolaam_migrations", Context.MODE_PRIVATE)
-        if (!migrationPrefs.getBoolean("all_installments_monthly_v1", false)) {
-            d.execSQL("UPDATE installments SET interval_days = 30")
-            migrationPrefs.edit().putBoolean("all_installments_monthly_v1", true).apply()
+        var enableAfterReminderMigration = false
+        var anchorMigration = false
+        var monthlyMigration = false
+
+        d.beginTransaction()
+        try {
+            d.execSQL(
+                "CREATE TABLE IF NOT EXISTS installments (" +
+                    "id INTEGER PRIMARY KEY AUTOINCREMENT, provider TEXT NOT NULL, title TEXT NOT NULL, " +
+                    "total_amount INTEGER NOT NULL, paid_count INTEGER NOT NULL DEFAULT 0, " +
+                    "total_count INTEGER NOT NULL, installment_amount INTEGER NOT NULL, " +
+                    "first_due_ts INTEGER NOT NULL, interval_days INTEGER NOT NULL DEFAULT 30, " +
+                    "anchor_day INTEGER NOT NULL DEFAULT 0, " +
+                    "active INTEGER NOT NULL DEFAULT 1, payment_account TEXT NOT NULL DEFAULT 'بانک تجارت', " +
+                    "remind_before INTEGER NOT NULL DEFAULT 1, remind_due INTEGER NOT NULL DEFAULT 1, " +
+                    "remind_after INTEGER NOT NULL DEFAULT 1)"
+            )
+            fun ensureColumn(name: String, declaration: String) {
+                val exists = d.rawQuery("PRAGMA table_info(installments)", null).use { cur ->
+                    var found = false
+                    while (cur.moveToNext()) if (cur.getString(1) == name) found = true
+                    found
+                }
+                if (!exists) d.execSQL("ALTER TABLE installments ADD COLUMN $name $declaration")
+            }
+            ensureColumn("anchor_day", "INTEGER NOT NULL DEFAULT 0")
+            ensureColumn("payment_account", "TEXT NOT NULL DEFAULT 'بانک تجارت'")
+            ensureColumn("remind_before", "INTEGER NOT NULL DEFAULT 1")
+            ensureColumn("remind_due", "INTEGER NOT NULL DEFAULT 1")
+            ensureColumn("remind_after", "INTEGER NOT NULL DEFAULT 1")
+
+            if (!migrationPrefs.getBoolean("enable_installment_after_reminder_v1", false)) {
+                d.execSQL("UPDATE installments SET remind_after = 1")
+                enableAfterReminderMigration = true
+            }
+            if (!migrationPrefs.getBoolean("monthly_anchor_day_v1", false)) {
+                val anchors = ArrayList<Pair<Long, Int>>()
+                d.rawQuery("SELECT id,first_due_ts FROM installments WHERE anchor_day=0", null).use { cur ->
+                    while (cur.moveToNext()) {
+                        val dueTs = cur.getLong(1)
+                        if (dueTs > 0L) {
+                            val date = Jalali.fromMillis(dueTs)
+                            val monthEnd = date.jd == Jalali.daysInMonth(date.jy, date.jm)
+                            anchors.add(cur.getLong(0) to if (monthEnd) 32 else date.jd)
+                        }
+                    }
+                }
+                anchors.forEach { (id, anchor) ->
+                    d.execSQL("UPDATE installments SET anchor_day=? WHERE id=?", arrayOf(anchor, id))
+                }
+                anchorMigration = true
+            }
+            if (!migrationPrefs.getBoolean("all_installments_monthly_v1", false)) {
+                d.execSQL("UPDATE installments SET interval_days = 30")
+                monthlyMigration = true
+            }
+
+            d.execSQL("CREATE TABLE IF NOT EXISTS budgets (ym INTEGER PRIMARY KEY, amount INTEGER NOT NULL)")
+            d.execSQL("CREATE TABLE IF NOT EXISTS people (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, amount INTEGER NOT NULL)")
+            d.execSQL("CREATE TABLE IF NOT EXISTS assets (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, amount INTEGER NOT NULL)")
+            d.execSQL("CREATE TABLE IF NOT EXISTS tx_meta (tx_id INTEGER PRIMARY KEY, category TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '', memo TEXT NOT NULL DEFAULT '')")
+            d.setTransactionSuccessful()
+        } finally {
+            d.endTransaction()
         }
-        d.execSQL("CREATE TABLE IF NOT EXISTS budgets (ym INTEGER PRIMARY KEY, amount INTEGER NOT NULL)")
-        d.execSQL("CREATE TABLE IF NOT EXISTS people (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, amount INTEGER NOT NULL)")
-        d.execSQL("CREATE TABLE IF NOT EXISTS assets (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, amount INTEGER NOT NULL)")
-        d.execSQL("CREATE TABLE IF NOT EXISTS tx_meta (tx_id INTEGER PRIMARY KEY, category TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '', memo TEXT NOT NULL DEFAULT '')")
+
+        // Persist migration markers only after the database transaction commits.
+        val editor = migrationPrefs.edit()
+        if (enableAfterReminderMigration) editor.putBoolean("enable_installment_after_reminder_v1", true)
+        if (anchorMigration) editor.putBoolean("monthly_anchor_day_v1", true)
+        if (monthlyMigration) editor.putBoolean("all_installments_monthly_v1", true)
+        if (enableAfterReminderMigration || anchorMigration || monthlyMigration) editor.apply()
     }
 
     fun insts(c: Context): List<Inst> {
