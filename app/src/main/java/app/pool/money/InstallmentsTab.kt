@@ -710,7 +710,7 @@ private fun buildInstallmentsEmptyState(act: MainActivity): LinearLayout {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER
         layoutDirection = View.LAYOUT_DIRECTION_RTL
-        setPadding(0, iDp(act, 8f), 0, iDp(act, 18f))
+        setPadding(0, iDp(act, 26f), 0, 0)
     }
 
     val artwork = FrameLayout(act)
@@ -754,9 +754,9 @@ private fun buildInstallmentsEmptyState(act: MainActivity): LinearLayout {
             setColor(ReportTokens.red)
         }
     }
-    artwork.addView(redDot, FrameLayout.LayoutParams(iDp(act, 9f), iDp(act, 9f), Gravity.CENTER).apply {
-        leftMargin = iDp(act, 49f)
-        bottomMargin = iDp(act, 55f)
+    artwork.addView(redDot, FrameLayout.LayoutParams(iDp(act, 9f), iDp(act, 9f), Gravity.TOP or Gravity.LEFT).apply {
+        leftMargin = iDp(act, 76f)
+        topMargin = iDp(act, 20f)
     })
     root.addView(artwork, LinearLayout.LayoutParams(iDp(act, 112f), iDp(act, 112f)))
 
