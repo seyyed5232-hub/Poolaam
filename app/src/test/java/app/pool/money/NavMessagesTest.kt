@@ -215,5 +215,13 @@ class NavMessagesTest {
         assertEquals(0, overdueInstallmentCount(0L, 30, 12, today))
         assertEquals(0, overdueInstallmentCount(-1L, 30, 12, today))
         assertEquals(0, overdueInstallmentCount(Jalali.toMillis(1400, 1, 1), 30, 0, today))
+        assertEquals(0, overdueInstallmentCount(Jalali.toMillis(1400, 1, 1), 30, 37, today))
+        assertEquals(
+            0,
+            installmentDueCountInRange(
+                Jalali.toMillis(1400, 1, 1), 30, 37,
+                today, shiftLocalDays(today, 31)
+            )
+        )
     }
 }
