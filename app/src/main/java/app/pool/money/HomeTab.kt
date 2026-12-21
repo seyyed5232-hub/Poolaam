@@ -1028,9 +1028,16 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             background = roundBg(NC.WHITE, 0, 12)
             setPadding(dp(act, 16), dp(act, 7), dp(act, 16), dp(act, 7))
             setOnClickListener {
-                val categoryNote = if (!isTransfer && curPending.note.isBlank()) smsCatState else null
-                if (Repo.setSaved(act, curPending.id, categoryNote)) {
+                val transferPeer = curPending.groupId?.let {
+                    Repo.transferPeer(act, it, curPending.id)
+                }
+                val saved = Repo.setSaved(act, curPending.id, categoryNote)
+                if (saved) {
                     Notifier.cancel(act, curPending.id)
+                    transferPeer?.let {
+                        Notifier.cancel(act, it.id)
+                        pendingOrder.remove(it.id)
+                    }
                 }
                 pendingOrder.remove(curPending.id)
                 if (pendingOrder.isEmpty()) {
@@ -1058,8 +1065,17 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             ) {
                 // Delete through Repo so linked transfer rows and their tx_meta
                 // records are removed atomically in one database transaction.
-                Repo.deleteTx(act, curPending.id)
-                Notifier.cancel(act, curPending.id)
+                val transferPeer = curPending.groupId?.let {
+                    Repo.transferPeer(act, it, curPending.id)
+                }
+                val deleted = Repo.deleteTx(act, curPending.id)
+                if (deleted) {
+                    Notifier.cancel(act, curPending.id)
+                    transferPeer?.let {
+                        Notifier.cancel(act, it.id)
+                        pendingOrder.remove(it.id)
+                    }
+                }
                 pendingOrder.remove(curPending.id)
                 if (pendingOrder.isEmpty()) {
                     allSavedUntil = System.currentTimeMillis() + 1500
