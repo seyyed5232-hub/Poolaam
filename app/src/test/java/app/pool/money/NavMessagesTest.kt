@@ -12,6 +12,7 @@ class NavMessagesTest {
         assertEquals("۹۵ هزار", compactToman(95_000L))
         assertEquals("۵۰۰", compactToman(500L))
         assertEquals("-۶۱٫۱ هزار", compactToman(-61_100L))
+        assertEquals("-۹۲۲۳۳۷۲۰۳۶۸۵۴٫۸ میلیون", compactToman(Long.MIN_VALUE))
     }
 
     @Test
