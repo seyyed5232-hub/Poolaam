@@ -112,7 +112,9 @@ class ReportCalcTest {
         )
         val r = ReportCalc.buildReport(ReportPeriod.MONTH, 0, null, txs, now)
         assertEquals(4, r.categories.size)
-        assertTrue(r.categories.none { it.isOther })
+        assertTrue(r.categories.last().isOther)
+        assertEquals(50_000L, r.categoryTotals.last())
+        assertEquals(70_000L, r.prevCategoryTotals.last())
     }
 
     @Test
@@ -162,3 +164,21 @@ class ReportCalcTest {
         assertEquals(0L, byCat[2].amounts[catIdx])
     }
 }
+    @Test
+    fun previous_only_category_is_not_assigned_to_current_category() {
+        val now = shamsi(1405, 9, 26) + 3600_000L
+        val txs = listOf(
+            tx(1, shamsi(1405, 9, 20), 100_000, "خرید · خوراکی · "),
+            tx(2, shamsi(1405, 8, 20), 70_000, "خرید · پوشاک · ")
+        )
+        val r = ReportCalc.buildReport(ReportPeriod.MONTH, 0, null, txs, now)
+        val food = r.categories.indexOfFirst { it.name == "خوراکی" }
+        val clothing = r.categories.indexOfFirst { it.name == "پوشاک" }
+        assertTrue(food >= 0)
+        assertTrue(clothing >= 0)
+        assertEquals(100_000L, r.categoryTotals[food])
+        assertEquals(0L, r.prevCategoryTotals[food])
+        assertEquals(0L, r.categoryTotals[clothing])
+        assertEquals(70_000L, r.prevCategoryTotals[clothing])
+    }
+
