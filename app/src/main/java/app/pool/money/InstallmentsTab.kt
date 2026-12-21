@@ -429,33 +429,38 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
                 for (i in host.childCount - 1 downTo 0) {
                     if (host.getChildAt(i).tag == "add_lever") host.removeViewAt(i)
                 }
-                val railWrap = LinearLayout(act).apply {
-                    orientation = LinearLayout.VERTICAL
+                // A transparent host prevents the old full-height black slab.
+                // The fade is a 16dp strip aligned exactly with the rail's top edge
+                // (AddLeverView reserves 22dp above its 52dp rail for its caption).
+                val railWrap = FrameLayout(act).apply {
                     layoutDirection = View.LAYOUT_DIRECTION_LTR
-                    setBackgroundColor(Color.BLACK)
+                    setBackgroundColor(Color.TRANSPARENT)
                     tag = "add_lever"
                     clipChildren = false
                     clipToPadding = false
                     setPadding(iDp(act, 18f), 0, iDp(act, 18f), iDp(act, 12f))
                 }
                 val fade = View(act).apply {
+                    isClickable = false
                     background = android.graphics.drawable.GradientDrawable(
                         android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
                         intArrayOf(
                             Color.TRANSPARENT,
-                            Color.parseColor("#44000000"),
-                            Color.parseColor("#AA000000"),
+                            Color.parseColor("#33000000"),
+                            Color.parseColor("#99000000"),
                             Color.BLACK
                         )
                     )
                 }
-                railWrap.addView(fade, LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, iDp(act, 40f)
-                ))
+                railWrap.addView(fade, FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT, iDp(act, 16f),
+                    Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                ).apply { topMargin = iDp(act, 6f) })
                 lever.elevation = iDp(act, 8f).toFloat()
-                railWrap.addView(lever, LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
+                railWrap.addView(lever, FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    Gravity.TOP
                 ))
                 host.addView(railWrap, FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT,
