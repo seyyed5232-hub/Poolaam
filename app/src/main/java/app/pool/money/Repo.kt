@@ -59,6 +59,16 @@ class Db private constructor(c: Context) : SQLiteOpenHelper(c.applicationContext
     }
 }
 
+internal fun isTransferPair(a: Tx, b: Tx): Boolean {
+    if (a.status != "pending" || b.status != "pending") return false
+    if (a.groupId != null || b.groupId != null || a.accountId == b.accountId) return false
+    if (!((a.type == "out" && b.type == "in") || (a.type == "in" && b.type == "out"))) return false
+    if (kotlin.math.abs(a.ts - b.ts) > 5 * 60 * 1000L) return false
+    val outgoing = if (a.type == "out") a else b
+    val incoming = if (a.type == "in") a else b
+    return outgoing.amount - incoming.amount in 0L..3000L
+}
+
 object Repo {
     private const val MAX_FEE = 3000L
     private const val WINDOW = 5 * 60 * 1000L
@@ -189,9 +199,7 @@ object Repo {
         ).use {
             while (it.moveToNext()) {
                 val candidate = toTx(it)
-                val outgoing = if (t.type == "out") t else candidate
-                val incoming = if (t.type == "out") candidate else t
-                if (outgoing.amount - incoming.amount in 0L..MAX_FEE) candidates.add(candidate)
+                if (isTransferPair(t, candidate)) candidates.add(candidate)
             }
         }
         // If more than one candidate fits, do not guess which transfer belongs together.
