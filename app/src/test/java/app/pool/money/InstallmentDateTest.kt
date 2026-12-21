@@ -9,6 +9,14 @@ import java.util.TimeZone
 
 class InstallmentDateTest {
     @Test
+    fun invalid_due_timestamps_are_not_displayed_as_today() {
+        assertEquals(null, installmentDueDate(0L))
+        assertEquals(null, installmentDueDate(-1L))
+        val due = Jalali.toMillis(1405, 1, 1)
+        assertEquals(Jalali.JDate(1405, 1, 1), installmentDueDate(due))
+    }
+
+    @Test
     fun signed_calendar_day_offsets_remain_available_for_demo_dates() {
         val start = Jalali.toMillis(1405, 1, 1, 12, 0)
         val previous = advanceInstallmentDue(start, -1)
