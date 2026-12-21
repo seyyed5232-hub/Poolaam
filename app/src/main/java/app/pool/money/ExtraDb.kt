@@ -3,6 +3,8 @@ package app.pool.money
 import android.content.ContentValues
 import android.content.Context
 
+internal fun txMetaNeedsMemoColumn(columns: Set<String>): Boolean = "memo" !in columns
+
 /**
  * intervalDays=30 is the app's monthly installment cadence.
  * Monthly dates follow the Jalali calendar and stay at month-end when the
@@ -150,6 +152,13 @@ object ExtraDb {
             d.execSQL("CREATE TABLE IF NOT EXISTS people (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, amount INTEGER NOT NULL)")
             d.execSQL("CREATE TABLE IF NOT EXISTS assets (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, amount INTEGER NOT NULL)")
             d.execSQL("CREATE TABLE IF NOT EXISTS tx_meta (tx_id INTEGER PRIMARY KEY, category TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '', memo TEXT NOT NULL DEFAULT '')")
+            val txMetaColumns = HashSet<String>()
+            d.rawQuery("PRAGMA table_info(tx_meta)", null).use { cur ->
+                while (cur.moveToNext()) txMetaColumns.add(cur.getString(1))
+            }
+            if (txMetaNeedsMemoColumn(txMetaColumns)) {
+                d.execSQL("ALTER TABLE tx_meta ADD COLUMN memo TEXT NOT NULL DEFAULT ''")
+            }
             // Older versions deleted transactions without always clearing their
             // metadata. Remove only rows that no longer have a parent transaction.
             d.execSQL("DELETE FROM tx_meta WHERE tx_id NOT IN (SELECT id FROM tx)")
