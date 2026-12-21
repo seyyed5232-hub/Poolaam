@@ -305,6 +305,15 @@ class RepoSafetyTest {
     }
 
     @Test
+    fun manually_entered_transactions_are_never_sms_transfer_candidates() {
+        val sms = tx(401, 1, 1_000_000, "out", 103_000)
+        val manual = sms.copy(id = 402, accountId = 2, type = "in", raw = "manual")
+        assertTrue(isSmsTransferCandidate(sms))
+        assertFalse(isSmsTransferCandidate(manual))
+        assertFalse(hasUniqueMutualTransferMatch(sms, manual, listOf(sms)))
+    }
+
+    @Test
     fun transfer_matching_requires_unique_match_from_both_sides() {
         val outgoing = tx(301, 1, 1_000_000, "out", 103_000)
         val incoming = tx(302, 2, 1_020_000, "in", 100_000)
