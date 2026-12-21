@@ -87,11 +87,10 @@ class NavMessagesTest {
             assertTrue("کوتاه بلندتر از حد: '$res' (${res.length})", res.length <= NavTokens.shortMaxChars)
         }
     }
-}
     @Test
     fun remaining_installment_amount_uses_unpaid_count() {
         assertEquals(3_600_000L, remainingInstallmentAmount(6, 2, 900_000L))
         assertEquals(0L, remainingInstallmentAmount(6, 6, 900_000L))
         assertEquals(0L, remainingInstallmentAmount(3, 5, 900_000L))
     }
-
+}
