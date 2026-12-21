@@ -430,7 +430,7 @@ object NavMessages {
         }
         val inTxs = txs.filter { txCountsAsIncome(it, validReportTransferGroups) }
         val monthOutTxs = outTxs.filter { it.ts in monthRange.first until monthRange.second }
-        val monthInTxs = inTxs.filter { it.groupId == null && it.ts in monthRange.first until monthRange.second }
+        val monthInTxs = inTxs.filter { it.ts in monthRange.first until monthRange.second }
         val prevMonthOutTxs = outTxs.filter { it.ts in prevMonthRange.first until prevMonthRange.second }
         val weekOutTxs = outTxs.filter { it.ts in weekStart until weekEnd }
         val prevWeekOutTxs = outTxs.filter { it.ts in prevWeekStart until weekStart }
