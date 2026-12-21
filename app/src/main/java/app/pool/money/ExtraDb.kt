@@ -308,8 +308,18 @@ object ExtraDb {
                 d.setTransactionSuccessful()
                 false
             } else {
-                // Advance by the Jalali monthly anchor (or a calendar-day interval), preserving local time.
-                val nextDue = advanceInstallmentDue(currentDue.first, currentDue.second, currentDue.third)
+                // Reject legacy dates outside the supported Jalali range instead of crashing payment.
+                // The next due date must also remain representable by the app's calendar.
+                val nextDue = try {
+                    advanceInstallmentDue(currentDue.first, currentDue.second, currentDue.third)
+                        .also { Jalali.fromMillis(it) }
+                } catch (_: IllegalArgumentException) {
+                    null
+                }
+                if (nextDue == null) {
+                    d.setTransactionSuccessful()
+                    false
+                } else {
                 val stmt = d.compileStatement(
                     "UPDATE installments SET " +
                         "paid_count = paid_count + 1, " +
@@ -322,6 +332,7 @@ object ExtraDb {
                 val updated = stmt.executeUpdateDelete() == 1
                 d.setTransactionSuccessful()
                 updated
+                }
             }
         } finally {
             d.endTransaction()
