@@ -615,7 +615,7 @@ internal class ReportScreen(private val act: MainActivity) {
 
     private fun buildLegend(parent: LinearLayout) {
         parent.removeAllViews()
-        val sum = data.categoryTotals.sum().coerceAtLeast(1L)
+        val sum = data.total.coerceAtLeast(1L)
         for ((i, c) in data.categories.withIndex()) {
             val selected = ReportState.selectedCategory == i
             val chip = LinearLayout(act).apply {
