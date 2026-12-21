@@ -384,7 +384,7 @@ object ExtraDb {
                     )
                 )
             }
-            addDemoTransfer(c, base - day + 11 * 3600000L)
+            addDemoTransfer(c, advanceInstallmentDue(base, -1) + 11 * 3600000L)
         }
 
         if (insts(c).isEmpty()) {
