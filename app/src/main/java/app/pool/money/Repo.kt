@@ -149,6 +149,12 @@ internal fun accountBalanceFromTransactions(transactions: List<Tx>): Long {
     return saturatingAdd(latest.balance ?: 0L, delta)
 }
 
+internal fun hasUniqueMutualTransferMatch(current: Tx, candidate: Tx, reverseCandidates: List<Tx>): Boolean {
+    if (!isTransferPair(current, candidate)) return false
+    val matches = reverseCandidates.filter { isTransferPair(candidate, it) }
+    return matches.singleOrNull()?.id == current.id
+}
+
 internal fun transferWindowBounds(ts: Long, window: Long): Pair<Long, Long> {
     require(ts > 0L && window >= 0L)
     val start = (ts - window).coerceAtLeast(1L)
@@ -580,7 +586,29 @@ object Repo {
             }
         }
         // If more than one candidate fits, do not guess which transfer belongs together.
-        return candidates.singleOrNull()
+        val candidate = candidates.singleOrNull() ?: return null
+
+        // Also require the match to be unique from the candidate's side. Without
+        // this reverse check, a newly arrived row could claim an older row that
+        // was equally compatible with another transaction of the same direction.
+        val (reverseStart, reverseEnd) = transferWindowBounds(candidate.ts, WINDOW)
+        val reverseCandidates = ArrayList<Tx>()
+        w(c).rawQuery(
+            "SELECT $TCOLS FROM tx WHERE status IN ('pending','saved') AND group_id IS NULL " +
+                "AND account_id != ? AND type = ? AND ts BETWEEN ? AND ? AND id != ?",
+            arrayOf(
+                candidate.accountId.toString(),
+                t.type,
+                reverseStart.toString(),
+                reverseEnd.toString(),
+                candidate.id.toString()
+            )
+        ).use {
+            while (it.moveToNext()) reverseCandidates.add(toTx(it))
+        }
+        return candidate.takeIf {
+            hasUniqueMutualTransferMatch(t, candidate, reverseCandidates)
+        }
     }
 
     @Synchronized
