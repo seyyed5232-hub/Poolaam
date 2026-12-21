@@ -57,6 +57,15 @@ class RepoSafetyTest {
     }
 
     @Test
+    fun multipart_sms_requires_one_consistent_nonblank_sender() {
+        assertEquals(null, smsMultipartSender(emptyList()))
+        assertEquals(null, smsMultipartSender(listOf(null)))
+        assertEquals(null, smsMultipartSender(listOf("")))
+        assertEquals(null, smsMultipartSender(listOf("BANK", "OTHER")))
+        assertEquals("BANK", smsMultipartSender(listOf("BANK", "BANK", "BANK")))
+    }
+
+    @Test
     fun sms_key_migration_adds_column_deduplicates_keys_and_creates_partial_unique_index() {
         val freshLegacy = smsKeyMigrationStatements(oldVersion = 1, hasSmsKey = false)
         assertEquals(
