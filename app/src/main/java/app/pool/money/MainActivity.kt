@@ -133,6 +133,8 @@ class MainActivity : Activity() {
             else -> buildMore(content)
         }
 
+        applySpaceMonoDigits(content)
+
         // padding پایین برای اینکه محتوا زیر نوار جدید نره (ارتفاع نوار ~100dp)
         content.addView(View(this), LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
