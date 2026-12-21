@@ -12,6 +12,14 @@ import android.graphics.drawable.GradientDrawable
 import android.util.TypedValue
 import android.view.View
 import android.widget.TextView
+import android.text.Spannable
+import android.text.SpannableString
+import android.text.TextPaint
+import android.text.TextWatcher
+import android.text.style.MetricAffectingSpan
+import android.view.ViewGroup
+import android.widget.EditText
+import java.util.WeakHashMap
 
 object NC {
     val BG = Color.parseColor("#000000")
@@ -113,6 +121,51 @@ fun Context.fontText(weight: Int = 400): Typeface {
         else -> "sans-serif"
     }
     return Typeface.create(family, Typeface.NORMAL)
+}
+
+private class SpaceMonoDigitSpan(private val context: Context) : MetricAffectingSpan() {
+    override fun updateMeasureState(textPaint: TextPaint) { textPaint.typeface = context.fontMono() }
+    override fun updateDrawState(textPaint: TextPaint) { textPaint.typeface = context.fontMono() }
+}
+
+private val spaceMonoDigitWatchers = WeakHashMap<TextView, Boolean>()
+
+private fun applySpaceMonoDigitSpans(view: TextView, text: Spannable) {
+    text.getSpans(0, text.length, SpaceMonoDigitSpan::class.java).forEach { text.removeSpan(it) }
+    val pattern = Regex("[0-9][0-9,٬٫.]*")
+    for (match in pattern.findAll(text)) {
+        text.setSpan(SpaceMonoDigitSpan(view.context), match.range.first, match.range.last + 1, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+    }
+}
+
+/** Applies the shared timeline Space Mono to English digits only, preserving all other fonts and sizes. */
+internal fun applySpaceMonoDigits(root: View) {
+    if (root is TextView) {
+        val shouldAttach = synchronized(spaceMonoDigitWatchers) {
+            if (spaceMonoDigitWatchers.containsKey(root)) false
+            else { spaceMonoDigitWatchers[root] = true; true }
+        }
+        val current = root.text
+        val spannable = if (current is Spannable) current else SpannableString(current)
+        applySpaceMonoDigitSpans(root, spannable)
+        if (current !== spannable) {
+            val selection = if (root is EditText) root.selectionStart else -1
+            root.text = spannable
+            if (root is EditText && selection >= 0) root.setSelection(selection.coerceAtMost(root.length()))
+        }
+        if (shouldAttach) {
+            root.addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+                override fun afterTextChanged(s: android.text.Editable?) {
+                    if (s != null) applySpaceMonoDigitSpans(root, s)
+                }
+            })
+        }
+    }
+    if (root is ViewGroup) {
+        for (i in 0 until root.childCount) applySpaceMonoDigits(root.getChildAt(i))
+    }
 }
 
 fun Context.fontMono(bold: Boolean = false): Typeface {
