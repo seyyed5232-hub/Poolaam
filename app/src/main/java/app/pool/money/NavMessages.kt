@@ -34,13 +34,13 @@ internal fun faNumS(n: Number): String = faDigits(n.toString())
 internal fun remainingInstallmentAmount(totalCount: Int, paidCount: Int, installmentAmount: Long): Long =
     (totalCount - paidCount).coerceAtLeast(0).toLong() * installmentAmount
 
-internal fun overdueInstallmentCount(firstDueTs: Long, intervalDays: Int, remainingCount: Int, todayStart: Long): Int {
+internal fun overdueInstallmentCount(firstDueTs: Long, intervalDays: Int, remainingCount: Int, todayStart: Long, anchorDay: Int = 0): Int {
     if (intervalDays <= 0 || remainingCount <= 0) return 0
     var due = firstDueTs
     var count = 0
     while (count < remainingCount && due < todayStart) {
         count++
-        due = advanceInstallmentDue(due, intervalDays)
+        due = advanceInstallmentDue(due, intervalDays, anchorDay)
     }
     return count
 }
@@ -543,7 +543,8 @@ object NavMessages {
                 inst.firstDueTs,
                 inst.intervalDays,
                 (inst.totalCount - inst.paidCount).coerceAtLeast(0),
-                todayStart
+                todayStart,
+                inst.anchorDay
             )
         }
         if (overdueInstallments > 0) {
