@@ -44,9 +44,7 @@ data class ReportData(
     val deltaPct: Int
         get() {
             if (prevTotal <= 0) return 0
-            return Math.round((prevTotal - total).toDouble() / prevTotal * 100)
-                .coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong())
-                .toInt()
+            return safePercentDelta(prevTotal - total, prevTotal)
         }
 
     val deltaSign: Int
@@ -56,4 +54,11 @@ data class ReportData(
             total > prevTotal -> -1
             else -> 0
         }
+}
+
+
+internal fun safePercentDelta(delta: Long, base: Long): Int {
+    if (base <= 0L) return 0
+    val percent = delta.toDouble() / base.toDouble() * 100.0
+    return percent.coerceIn(-Int.MAX_VALUE.toDouble(), Int.MAX_VALUE.toDouble()).toInt()
 }
