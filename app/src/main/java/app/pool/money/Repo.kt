@@ -443,27 +443,24 @@ object Repo {
                 val outgoing = if (inserted.type == "out") inserted else peer
                 val incoming = if (inserted.type == "out") peer else inserted
                 val peerAlreadySaved = peer.status == "saved"
-                if (peerAlreadySaved) {
-                    d.execSQL("UPDATE tx SET status='saved' WHERE id=?", arrayOf(inserted.id))
-                }
                 val group = outgoing.id
                 val fee = outgoing.amount - incoming.amount
                 val groupIdInUse = d.rawQuery(
                     "SELECT 1 FROM tx WHERE group_id=? LIMIT 1", arrayOf(group.toString())
                 ).use { it.moveToFirst() }
                 if (!groupIdInUse) {
+                    if (peerAlreadySaved) {
+                        d.execSQL("UPDATE tx SET status='saved' WHERE id=?", arrayOf(inserted.id))
+                    }
                     d.execSQL("UPDATE tx SET group_id=?,fee=? WHERE id=?", arrayOf<Any>(group, fee, outgoing.id))
                     d.execSQL("UPDATE tx SET group_id=?,fee=0 WHERE id=?", arrayOf<Any>(group, incoming.id))
-                } else {
-                    linkedCurrent = inserted
-                    linkedPeer = null
+                    linkedCurrent = if (inserted.id == outgoing.id) {
+                        inserted.copy(groupId = group, fee = fee, status = if (peerAlreadySaved) "saved" else inserted.status)
+                    } else inserted.copy(groupId = group, fee = 0L, status = if (peerAlreadySaved) "saved" else inserted.status)
+                    linkedPeer = if (peer.id == outgoing.id) {
+                        peer.copy(groupId = group, fee = fee)
+                    } else peer.copy(groupId = group, fee = 0L)
                 }
-                if (!groupIdInUse) linkedCurrent = if (inserted.id == outgoing.id) {
-                    inserted.copy(groupId = group, fee = fee, status = if (peerAlreadySaved) "saved" else inserted.status)
-                } else inserted.copy(groupId = group, fee = 0L, status = if (peerAlreadySaved) "saved" else inserted.status)
-                linkedPeer = if (peer.id == outgoing.id) {
-                    peer.copy(groupId = group, fee = fee)
-                } else peer.copy(groupId = group, fee = 0L)
             }
             d.setTransactionSuccessful()
             return SmsIngestResult(linkedCurrent, linkedPeer)
