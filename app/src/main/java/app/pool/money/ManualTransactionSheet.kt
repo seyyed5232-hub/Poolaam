@@ -153,10 +153,10 @@ internal object ManualTransactionSheet {
                     val date = Jalali.formatIso(now).substringBefore(" ")
                     val time = Jalali.formatTime(now)
                     val edits = listOf(
-                        field("مبلغ به تومان", numeric = true),
-                        field("توضیحات (اختیاری)"),
-                        field("تاریخ شمسی", date),
-                        field("ساعت ۲۴ ساعته", time)
+                        field(act, "مبلغ به تومان", numeric = true),
+                        field(act, "توضیحات (اختیاری)"),
+                        field(act, "تاریخ شمسی", date),
+                        field(act, "ساعت ۲۴ ساعته", time)
                     )
                     edits.forEachIndexed { index, edit ->
                         body.addView(edit, LinearLayout.LayoutParams(-1, dp(act,52)).apply {
