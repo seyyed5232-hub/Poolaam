@@ -129,7 +129,8 @@ class SqliteMigrationIntegrationTest {
                 statement.execute(
                     "INSERT INTO installments VALUES " +
                         "(1,1,6,0,1800000000000,30,250000,1500000)," +
-                        "(2,1,6,0,1800000000000,30,0,1500000)"
+                        "(2,1,6,0,1800000000000,30,0,1500000)," +
+                        "(3,1,6,0,1800000000000,30,250000,1400000)"
                 )
             }
 
@@ -143,6 +144,9 @@ class SqliteMigrationIntegrationTest {
                 it.setLong(1, 2)
                 val invalid = it.executeQuery()
                 invalid.use { result -> assertFalse(result.next()) }
+                it.setLong(1, 3)
+                val inconsistent = it.executeQuery()
+                inconsistent.use { result -> assertFalse(result.next()) }
             }
 
             val update = db.prepareStatement(
@@ -153,12 +157,15 @@ class SqliteMigrationIntegrationTest {
                 assertEquals(1, it.executeUpdate())
                 it.setLong(1, 2)
                 assertEquals(0, it.executeUpdate())
+                it.setLong(1, 3)
+                assertEquals(0, it.executeUpdate())
             }
 
             val counts = db.createStatement().executeQuery("SELECT id,paid_count FROM installments ORDER BY id")
             counts.use {
                 assertTrue(it.next()); assertEquals(1, it.getInt(1)); assertEquals(1, it.getInt(2))
                 assertTrue(it.next()); assertEquals(2, it.getInt(1)); assertEquals(0, it.getInt(2))
+                assertTrue(it.next()); assertEquals(3, it.getInt(1)); assertEquals(0, it.getInt(2))
             }
         }
     }
