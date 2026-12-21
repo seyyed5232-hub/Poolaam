@@ -9,7 +9,7 @@ object ExtraDb {
         val totalAmount: Long, val paidCount: Int, val totalCount: Int,
         val instAmount: Long, val firstDueTs: Long, val intervalDays: Int, val active: Boolean,
         val paymentAccount: String = "بانک تجارت", val remindBefore: Boolean = true,
-        val remindDue: Boolean = true, val remindAfter: Boolean = false, val smsAutoPay: Boolean = true
+        val remindDue: Boolean = true, val remindAfter: Boolean = true, val smsAutoPay: Boolean = true
     )
     data class Person(val id: Long, val name: String, val amount: Long)
     data class Asset(val id: Long, val kind: String, val amount: Long)
@@ -26,7 +26,7 @@ object ExtraDb {
                 "first_due_ts INTEGER NOT NULL, interval_days INTEGER NOT NULL DEFAULT 30, " +
                 "active INTEGER NOT NULL DEFAULT 1, payment_account TEXT NOT NULL DEFAULT 'بانک تجارت', " +
                 "remind_before INTEGER NOT NULL DEFAULT 1, remind_due INTEGER NOT NULL DEFAULT 1, " +
-                "remind_after INTEGER NOT NULL DEFAULT 0, sms_auto_pay INTEGER NOT NULL DEFAULT 1)"
+                "remind_after INTEGER NOT NULL DEFAULT 1, sms_auto_pay INTEGER NOT NULL DEFAULT 1)"
         )
         fun ensureColumn(name: String, declaration: String) {
             val exists = d.rawQuery("PRAGMA table_info(installments)", null).use { cur ->
@@ -39,8 +39,13 @@ object ExtraDb {
         ensureColumn("payment_account", "TEXT NOT NULL DEFAULT 'بانک تجارت'")
         ensureColumn("remind_before", "INTEGER NOT NULL DEFAULT 1")
         ensureColumn("remind_due", "INTEGER NOT NULL DEFAULT 1")
-        ensureColumn("remind_after", "INTEGER NOT NULL DEFAULT 0")
+        ensureColumn("remind_after", "INTEGER NOT NULL DEFAULT 1")
         ensureColumn("sms_auto_pay", "INTEGER NOT NULL DEFAULT 1")
+        val reminderPrefs = c.getSharedPreferences("poolaam_migrations", Context.MODE_PRIVATE)
+        if (!reminderPrefs.getBoolean("enable_installment_after_reminder_v1", false)) {
+            d.execSQL("UPDATE installments SET remind_after = 1")
+            reminderPrefs.edit().putBoolean("enable_installment_after_reminder_v1", true).apply()
+        }
         val migrationPrefs = c.getSharedPreferences("poolaam_migrations", Context.MODE_PRIVATE)
         if (!migrationPrefs.getBoolean("all_installments_monthly_v1", false)) {
             d.execSQL("UPDATE installments SET interval_days = 30")
@@ -89,7 +94,9 @@ object ExtraDb {
             put("interval_days", intervalDays)
             put("active", 1)
         }
-        return db(c).insert("installments", null, cv)
+        val id = db(c).insert("installments", null, cv)
+        if (id > 0L) InstallmentReminderScheduler.scheduleFor(c, id)
+        return id
     }
 
     fun updateInst(
@@ -125,19 +132,23 @@ object ExtraDb {
             put("remind_after", if (remindAfter) 1 else 0)
             put("sms_auto_pay", if (smsAutoPay) 1 else 0)
         }
-        return db(c).update("installments", values, "id = ?", arrayOf(id.toString())) == 1
+        val changed = db(c).update("installments", values, "id = ?", arrayOf(id.toString())) == 1
+        if (changed) InstallmentReminderScheduler.scheduleFor(c, id)
+        return changed
     }
 
     fun deleteInst(c: Context, id: Long): Boolean {
         ensure(c)
-        return db(c).delete("installments", "id = ?", arrayOf(id.toString())) == 1
+        val deleted = db(c).delete("installments", "id = ?", arrayOf(id.toString())) == 1
+        if (deleted) InstallmentReminderScheduler.cancelFor(c, id)
+        return deleted
     }
 
     fun payInst(c: Context, id: Long): Boolean {
         ensure(c)
         val d = db(c)
         d.beginTransaction()
-        return try {
+        val changed = try {
             // افزایش شمارنده در خود SQLite و به‌صورت یک UPDATE اتمیک انجام می‌شود.
             // این روش از خواندن مقدار قدیمی و بازنویسی ناخواسته آن جلوگیری می‌کند.
             val stmt = d.compileStatement(
@@ -148,12 +159,14 @@ object ExtraDb {
                     "WHERE id = ? AND active = 1 AND paid_count < total_count"
             )
             stmt.bindLong(1, id)
-            val changed = stmt.executeUpdateDelete() == 1
+            val updated = stmt.executeUpdateDelete() == 1
             d.setTransactionSuccessful()
-            changed
+            updated
         } finally {
             d.endTransaction()
         }
+        if (changed) InstallmentReminderScheduler.scheduleFor(c, id)
+        return changed
     }
     fun markPaid(c: Context, id: Long): Boolean = payInst(c, id)
 
