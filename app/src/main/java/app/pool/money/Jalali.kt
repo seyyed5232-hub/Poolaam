@@ -1,6 +1,8 @@
 package app.pool.money
 
 import java.util.Calendar
+import java.util.Date
+import java.util.GregorianCalendar
 
 object Jalali {
     data class JDate(val jy: Int, val jm: Int, val jd: Int)
@@ -110,8 +112,15 @@ object Jalali {
     fun toGregorian(jy: Int, jm: Int, jd: Int): Triple<Int, Int, Int> =
         dayNumberToGregorian(jalaliDayNumber(jy, jm, jd))
 
+    private fun prolepticGregorianCalendar(): GregorianCalendar {
+        return GregorianCalendar().apply {
+            // Match Borkowski's proleptic-Gregorian day-number arithmetic even before 1582.
+            gregorianChange = Date(Long.MIN_VALUE)
+        }
+    }
+
     fun fromMillis(ts: Long): JDate {
-        val cal = Calendar.getInstance()
+        val cal = prolepticGregorianCalendar()
         cal.timeInMillis = ts
         val era = cal.get(Calendar.ERA)
         val gregorianYear = cal.get(Calendar.YEAR)
@@ -125,7 +134,7 @@ object Jalali {
 
     fun toMillis(jy: Int, jm: Int, jd: Int, hour: Int = 0, min: Int = 0): Long {
         val (gy, gm, gd) = toGregorian(jy, jm, jd)
-        val cal = Calendar.getInstance()
+        val cal = prolepticGregorianCalendar()
         cal.set(gy, gm - 1, gd, hour, min, 0)
         cal.set(Calendar.MILLISECOND, 0)
         return cal.timeInMillis
