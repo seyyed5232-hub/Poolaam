@@ -83,6 +83,13 @@ class RepoSafetyTest {
     }
 
     @Test
+    fun pending_transfer_display_preserves_newest_first_order() {
+        val older = tx(30, 1, 1_000_000, "out", 100_000)
+        val newer = tx(20, 1, 2_000_000, "out", 100_000)
+        assertEquals(listOf(newer, older), pendingTransferDisplayRows(listOf(older, newer)))
+    }
+
+    @Test
     fun transfer_details_peer_is_hidden_for_malformed_groups() {
         val outgoing = tx(10, 1, 1_000_000, "out", 103_000, "saved", 10).copy(fee = 3_000)
         val incoming = tx(11, 2, 1_120_000, "in", 100_000, "saved", 10)
