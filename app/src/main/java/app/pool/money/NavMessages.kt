@@ -52,6 +52,32 @@ internal fun overdueInstallmentCount(firstDueTs: Long, intervalDays: Int, remain
     return count
 }
 
+internal fun installmentDueCountInRange(
+    firstDueTs: Long,
+    intervalDays: Int,
+    remainingCount: Int,
+    rangeStart: Long,
+    rangeEnd: Long,
+    anchorDay: Int = 0
+): Int {
+    if (firstDueTs <= 0L || intervalDays <= 0 || remainingCount <= 0 || rangeStart >= rangeEnd) return 0
+    val effectiveAnchor = if (anchorDay in 1..32) anchorDay else {
+        val firstDate = Jalali.fromMillis(firstDueTs)
+        if (firstDate.jd == Jalali.daysInMonth(firstDate.jy, firstDate.jm)) 32 else firstDate.jd
+    }
+    var due = firstDueTs
+    var remaining = remainingCount
+    var count = 0
+    while (remaining > 0 && due < rangeEnd) {
+        if (due >= rangeStart) count++
+        val next = advanceInstallmentDue(due, intervalDays, effectiveAnchor)
+        if (next <= due) break
+        due = next
+        remaining--
+    }
+    return count
+}
+
 fun compactToman(amount: Long): String {
     val abs = safeMagnitude(amount)
     return when {
@@ -621,14 +647,33 @@ object NavMessages {
         }
 
         val monthRange = shamsiMonthRange(todayStart)
-        val thisMonthInsts = sorted.filter { it.firstDueTs in monthRange.first until monthRange.second }
-        if (thisMonthInsts.isEmpty() && overdue.isEmpty()) {
+        val thisMonthDueCount = insts.fold(0L) { total, inst ->
+            saturatingAdd(total, installmentDueCountInRange(
+                inst.firstDueTs,
+                inst.intervalDays,
+                (inst.totalCount.toLong() - inst.paidCount.toLong()).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(),
+                monthRange.first,
+                monthRange.second,
+                inst.anchorDay
+            ).toLong())
+        }
+        if (thisMonthDueCount == 0L && overdue.isEmpty()) {
             val v = pickVariant("loan_no_this_month", dayOfYear, listOf("این ماه قسط نداری", "این ماه بدون قسط"))
             defs.add(MsgDef("loan_no_this_month", "inst", 8, false, v, "این ماه آزاد", "آزاد", false))
         }
 
-        if (thisMonthInsts.isNotEmpty()) {
-            val totalMonth = thisMonthInsts.fold(0L) { total, inst -> saturatingAdd(total, inst.instAmount) }
+        if (thisMonthDueCount > 0L) {
+            val totalMonth = insts.fold(0L) { total, inst ->
+                val dueCount = installmentDueCountInRange(
+                    inst.firstDueTs,
+                    inst.intervalDays,
+                    (inst.totalCount.toLong() - inst.paidCount.toLong()).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(),
+                    monthRange.first,
+                    monthRange.second,
+                    inst.anchorDay
+                )
+                saturatingAdd(total, saturatingMultiplyNonNegative(inst.instAmount.coerceAtLeast(0L), dueCount.toLong()))
+            }
             val amt = compactToman(totalMonth)
             val v = pickVariant("loan_month_total", dayOfYear, listOf("قسط این ماه $amt", "مجموع اقساط ماه $amt"))
             defs.add(MsgDef("loan_month_total", "amount", 9, false, v, "قسط این ماه", "این ماه", false))
