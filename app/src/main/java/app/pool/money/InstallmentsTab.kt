@@ -220,6 +220,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         layoutDirection = View.LAYOUT_DIRECTION_RTL
     }
     val providerCards = ArrayList<Pair<String, LinearLayout>>()
+    var selectedCategoryId: Long? = null
 
     for ((providerName, items) in providerMap) {
         val card = LinearLayout(act).apply {
@@ -355,10 +356,71 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             providerCards.forEach { (name, view) ->
                 val match = q.isBlank() || name.contains(q, true) ||
                     all.filter { it.provider == name }.any { it.title.contains(q, true) }
-                view.visibility = if (match) View.VISIBLE else View.GONE
+                val categoryMatch = selectedCategoryId == null ||
+                    all.filter { it.provider == name }.any { it.categoryId == selectedCategoryId }
+                view.visibility = if (match && categoryMatch) View.VISIBLE else View.GONE
             }
         }
         override fun afterTextChanged(s: android.text.Editable?) = Unit
+    })
+
+    // Persistent category filters; selecting one never changes installment data.
+    c.addView(TextView(act).apply {
+        text = "دسته‌ها"
+        setTextColor(Color.parseColor("#777777"))
+        textSize = 11f
+        typeface = act.fontText(400)
+        setPadding(0, iDp(act, 2f), 0, iDp(act, 8f))
+    })
+    val categoryScroll = android.widget.HorizontalScrollView(act).apply {
+        isHorizontalScrollBarEnabled = false
+        layoutDirection = View.LAYOUT_DIRECTION_RTL
+    }
+    val categoryRow = LinearLayout(act).apply {
+        orientation = LinearLayout.HORIZONTAL
+        layoutDirection = View.LAYOUT_DIRECTION_RTL
+    }
+    val categoryViews = ArrayList<Pair<Long?, TextView>>()
+    fun addCategoryChip(id: Long?, name: String) {
+        val chip = TextView(act).apply {
+            text = name
+            textSize = 12f
+            typeface = act.fontText(400)
+            gravity = Gravity.CENTER
+            setPadding(iDp(act, 14f), iDp(act, 9f), iDp(act, 14f), iDp(act, 9f))
+            background = roundBg(if (id == null) Color.WHITE else Color.TRANSPARENT,
+                if (id == null) Color.WHITE else Color.rgb(55,55,55), 20)
+            setTextColor(if (id == null) Color.BLACK else ReportTokens.text)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                selectedCategoryId = id
+                categoryViews.forEach { (chipId, view) ->
+                    val selected = chipId == id
+                    view.background = roundBg(if (selected) Color.WHITE else Color.TRANSPARENT,
+                        if (selected) Color.WHITE else Color.rgb(55,55,55), 20)
+                    view.setTextColor(if (selected) Color.BLACK else ReportTokens.text)
+                }
+                providerCards.forEach { (nameKey, view) ->
+                    val categoryMatch = id == null ||
+                        all.filter { it.provider == nameKey }.any { it.categoryId == id }
+                    val q = searchInput.text?.toString()?.trim().orEmpty()
+                    val searchMatch = q.isBlank() || nameKey.contains(q, true) ||
+                        all.filter { it.provider == nameKey }.any { it.title.contains(q, true) }
+                    view.visibility = if (categoryMatch && searchMatch) View.VISIBLE else View.GONE
+                }
+            }
+        }
+        categoryViews.add(id to chip)
+        categoryRow.addView(chip, LinearLayout.LayoutParams(-2, iDp(act, 38f)).apply {
+            marginEnd = iDp(act, 7f)
+        })
+    }
+    addCategoryChip(null, "همه")
+    ExtraDb.installmentCategories(act).forEach { addCategoryChip(it.id, it.name) }
+    categoryScroll.addView(categoryRow)
+    c.addView(categoryScroll, LinearLayout.LayoutParams(-1, -2).apply {
+        bottomMargin = iDp(act, 14f)
     })
     if (all.isEmpty()) {
         c.addView(buildInstallmentsEmptyState(act), LinearLayout.LayoutParams(
