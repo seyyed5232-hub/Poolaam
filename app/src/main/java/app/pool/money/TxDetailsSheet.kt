@@ -690,9 +690,13 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
             }
         }
     }
-    actionsRow.addView(editBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-        leftMargin = dp(act, 5)
-    })
+    // Transfers are represented by a linked pair and do not have an editable
+    // expense/income category. Keep this action off their details sheet.
+    if (t.groupId == null) {
+        actionsRow.addView(editBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+            leftMargin = dp(act, 5)
+        })
+    }
 
     val delBtn = txt("حذف تراکنش", 13f, NC.RED, 500).apply {
         isSingleLine = true
@@ -712,8 +716,12 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
             }
         }
     }
-    actionsRow.addView(delBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-        rightMargin = dp(act, 5)
+    actionsRow.addView(delBtn, LinearLayout.LayoutParams(
+        if (t.groupId == null) 0 else LinearLayout.LayoutParams.MATCH_PARENT,
+        LinearLayout.LayoutParams.WRAP_CONTENT,
+        if (t.groupId == null) 1f else 0f
+    ).apply {
+        if (t.groupId == null) rightMargin = dp(act, 5)
     })
 
     root.addView(actionsRow, LinearLayout.LayoutParams(
