@@ -3,6 +3,12 @@ package app.pool.money
 import android.content.ContentValues
 import android.content.Context
 
+internal fun advanceInstallmentDue(ts: Long, intervalDays: Int): Long =
+    java.util.Calendar.getInstance().apply {
+        timeInMillis = ts
+        add(java.util.Calendar.DAY_OF_YEAR, intervalDays)
+    }.timeInMillis
+
 object ExtraDb {
     data class Inst(
         val id: Long, val provider: String, val title: String,
@@ -177,10 +183,7 @@ object ExtraDb {
             } else {
                 // Add calendar days rather than a fixed millisecond duration so DST
                 // changes cannot move the installment to the previous/next local date.
-                val nextDue = java.util.Calendar.getInstance().apply {
-                    timeInMillis = currentDue.first
-                    add(java.util.Calendar.DAY_OF_YEAR, currentDue.second)
-                }.timeInMillis
+                val nextDue = advanceInstallmentDue(currentDue.first, currentDue.second)
                 val stmt = d.compileStatement(
                     "UPDATE installments SET " +
                         "paid_count = paid_count + 1, " +
