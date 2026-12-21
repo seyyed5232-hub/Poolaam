@@ -92,6 +92,8 @@ class NavMessagesTest {
         assertEquals(3_600_000L, remainingInstallmentAmount(6, 2, 900_000L))
         assertEquals(0L, remainingInstallmentAmount(6, 6, 900_000L))
         assertEquals(0L, remainingInstallmentAmount(3, 5, 900_000L))
+        assertEquals(Long.MAX_VALUE, remainingInstallmentAmount(Int.MAX_VALUE, 0, Long.MAX_VALUE))
+        assertEquals(0L, remainingInstallmentAmount(Int.MIN_VALUE, Int.MAX_VALUE, 900_000L))
     }
 
     @Test
