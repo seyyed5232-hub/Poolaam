@@ -387,7 +387,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
 
     if (t.groupId != null) {
         addDivider()
-        val peer = Repo.txs(act, 500).firstOrNull { it.groupId == t.groupId && it.id != t.id }
+        val peer = Repo.transferPeer(act, t.groupId, t.id)
         val outTx = if (t.type == "out") t else peer
         val inTx = if (t.type == "in") t else peer
         val fromName = outTx?.let { o -> Repo.accounts(act).firstOrNull { it.id == o.accountId }?.name } ?: accNameFull
