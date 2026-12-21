@@ -603,7 +603,8 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
         } else {
             expandMemo(false)
             val currentText = memoEdit.text.toString().trim()
-            if (memoDirty && currentText.isNotBlank()) {
+            if (memoDirty) {
+                // A user must be able to confirm an empty value to clear a memo.
                 showConfirm(true)
             } else {
                 showConfirm(false)
@@ -638,7 +639,8 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
         override fun afterTextChanged(s: Editable?) {
             val current = s?.toString()?.trim() ?: ""
             memoDirty = current != savedMemo
-            if (current.isNotBlank() && (memoEdit.hasFocus() || memoDirty)) {
+            if (memoDirty && memoEdit.hasFocus()) {
+                // Keep the save action visible even when the edited memo is blank.
                 showConfirm(true)
             } else {
                 if (current.isBlank()) editHint.visibility = View.GONE
