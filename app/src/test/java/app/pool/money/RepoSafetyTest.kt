@@ -17,6 +17,14 @@ class RepoSafetyTest {
     ) = Tx(id, account, time, type, amount, null, 0L, group, status, "", "")
 
     @Test
+    fun saturating_add_prevents_signed_long_overflow() {
+        assertEquals(Long.MAX_VALUE, saturatingAdd(Long.MAX_VALUE - 2L, 10L))
+        assertEquals(Long.MIN_VALUE, saturatingAdd(Long.MIN_VALUE + 2L, -10L))
+        assertEquals(5L, saturatingAdd(8L, -3L))
+        assertEquals(-5L, saturatingAdd(-8L, 3L))
+    }
+
+    @Test
     fun person_settlement_handles_long_min_value_without_overflow() {
         assertEquals(-1L, settledPersonAmount(Long.MIN_VALUE, Long.MAX_VALUE))
         assertEquals(0L, settledPersonAmount(-500L, 500L))
