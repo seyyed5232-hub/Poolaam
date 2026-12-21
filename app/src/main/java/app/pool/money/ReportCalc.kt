@@ -191,15 +191,16 @@ object ReportCalc {
         offset: Int,
         accountId: Long?,
         allTxs: List<Tx>,
-        now: Long
+        now: Long,
+        validTransferGroups: Set<Long> = validTransferGroupIds(allTxs)
     ): ReportData {
         val safeOffset = offset.coerceIn(0, maxOffset(period))
         val filtered = allTxs.filter {
             it.status == "saved" && it.type == "out" &&
-                    (it.groupId == null || it.fee > 0L) &&
+                    (it.groupId == null || it.groupId !in validTransferGroups || it.fee > 0L) &&
                     (accountId == null || it.accountId == accountId)
         }.map {
-            if (it.groupId != null) it.copy(
+            if (it.groupId != null && it.groupId in validTransferGroups) it.copy(
                 amount = it.fee,
                 note = "انتقال · کارمزد انتقال · "
             ) else it
