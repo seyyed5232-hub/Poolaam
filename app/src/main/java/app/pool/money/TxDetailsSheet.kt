@@ -45,19 +45,42 @@ private fun ensureMemoCol(c: Context) {
 
 private fun getMemo(c: Context, txId: Long): String {
     ensureMemoCol(c)
-    Db.get(c).writableDatabase.rawQuery("SELECT memo FROM tx_meta WHERE tx_id=$txId", null).use {
+    Db.get(c).writableDatabase.rawQuery(
+        "SELECT memo FROM tx_meta WHERE tx_id=?",
+        arrayOf(txId.toString())
+    ).use {
         if (it.moveToFirst()) return it.getString(0) ?: ""
     }
     return ""
 }
 
+@Synchronized
 private fun setMemo(c: Context, txId: Long, memo: String) {
     ensureMemoCol(c)
-    val cv = ContentValues().apply {
-        put("tx_id", txId)
-        put("memo", memo)
+    val d = Db.get(c).writableDatabase
+    d.beginTransaction()
+    try {
+        val transactionExists = d.rawQuery(
+            "SELECT 1 FROM tx WHERE id=?",
+            arrayOf(txId.toString())
+        ).use { it.moveToFirst() }
+        if (!transactionExists) return
+
+        // Update only memo so category/title metadata already stored for this
+        // transaction is never reset by an INSERT OR REPLACE operation.
+        val update = ContentValues().apply { put("memo", memo) }
+        val changed = d.update("tx_meta", update, "tx_id=?", arrayOf(txId.toString()))
+        if (changed == 0) {
+            val insert = ContentValues().apply {
+                put("tx_id", txId)
+                put("memo", memo)
+            }
+            d.insertOrThrow("tx_meta", null, insert)
+        }
+        d.setTransactionSuccessful()
+    } finally {
+        d.endTransaction()
     }
-    Db.get(c).writableDatabase.insertWithOnConflict("tx_meta", null, cv, android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE)
 }
 
 private fun catIconKind(cat: String): String {
