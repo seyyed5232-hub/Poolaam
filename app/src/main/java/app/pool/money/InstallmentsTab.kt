@@ -86,8 +86,8 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     val title = TextView(act).apply {
         text = "اقساط"
         setTextColor(ReportTokens.text)
-        textSize = 16f
-        typeface = act.fontText(400)
+        textSize = ReportTokens.titleSize
+        setTypeface(act.fontText(400), Typeface.BOLD)
         layoutDirection = View.LAYOUT_DIRECTION_RTL
     }
     header.addView(title)
@@ -461,6 +461,24 @@ private fun buildInstallmentCard(
         layoutDirection = View.LAYOUT_DIRECTION_LTR
         gravity = Gravity.LEFT
     })
+    val editButton = FrameLayout(act).apply {
+        background = roundBg(NC.CHIP, 0, 10)
+        isClickable = true
+        isFocusable = true
+        contentDescription = "ویرایش قسط"
+        addView(IconView(act).apply {
+            kind = "pencil"
+            color = ReportTokens.muted
+            boxed = false
+        }, FrameLayout.LayoutParams(iDp(act,17f), iDp(act,17f), Gravity.CENTER))
+        setOnClickListener {
+            performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            act.showInstallmentEditSheet(inst)
+        }
+    }
+    row1.addView(editButton, LinearLayout.LayoutParams(iDp(act,36f), iDp(act,36f)).apply {
+        marginStart = iDp(act,8f)
+    })
     card.addView(row1)
 
     // نوار قطعه‌ای
@@ -560,12 +578,7 @@ private fun buildInstallmentCard(
     }
     card.addView(row2)
 
-    card.isLongClickable = true
-    card.setOnLongClickListener {
-        card.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-        act.showInstallmentEditSheet(inst)
-        true
-    }
+    card.isLongClickable = false
 
     return card
 }
