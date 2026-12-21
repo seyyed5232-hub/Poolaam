@@ -440,12 +440,25 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     })
 
     // Persistent category filters; selecting one never changes installment data.
-    val categoryTitle = TextView(act).apply {
-        text = "دسته‌ها"
-        setTextColor(Color.parseColor("#777777"))
-        textSize = 11f
-        typeface = act.fontText(400)
+    val categoryTitle = LinearLayout(act).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        layoutDirection = View.LAYOUT_DIRECTION_RTL
         setPadding(0, iDp(act, 2f), 0, iDp(act, 8f))
+        addView(TextView(act).apply {
+            text = "دسته‌ها"
+            setTextColor(Color.parseColor("#777777"))
+            textSize = 11f
+            typeface = act.fontText(400)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        addView(TextView(act).apply {
+            text = "مدیریت دسته‌ها  ›"
+            setTextColor(ReportTokens.text)
+            textSize = 11f
+            typeface = act.fontText(400)
+            isClickable = true
+            setOnClickListener { act.manageInstallmentCategories() }
+        })
     }
     c.addView(categoryTitle)
     val categoryScroll = android.widget.HorizontalScrollView(act).apply {
