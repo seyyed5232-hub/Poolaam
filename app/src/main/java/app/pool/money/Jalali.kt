@@ -79,10 +79,18 @@ object Jalali {
         return gregorianToDayNumber(cal.gy, 3, cal.march) + monthOffset + jd - 1
     }
 
+    private val firstSupportedDayNumber by lazy { jalaliDayNumber(breakYears.first(), 1, 1) }
+    private val lastSupportedDayNumber by lazy {
+        jalaliDayNumber(breakYears.last() - 1, 12, daysInMonth(breakYears.last() - 1, 12))
+    }
+
     fun toJalali(gy: Int, gm: Int, gd: Int): JDate {
         val dayNumber = gregorianToDayNumber(gy, gm, gd)
+        require(dayNumber in firstSupportedDayNumber..lastSupportedDayNumber) {
+            "Gregorian date is outside the supported Jalali range"
+        }
         val gregorianYear = dayNumberToGregorian(dayNumber).first
-        var jy = gregorianYear - 621
+        var jy = minOf(gregorianYear - 621, breakYears.last() - 1)
         val cal = jalCal(jy)
         val firstDay = gregorianToDayNumber(cal.gy, 3, cal.march)
         var k = dayNumber - firstDay
