@@ -131,6 +131,7 @@ object Jalali {
         val jy = p[0].toIntOrNull() ?: return null
         val jm = p[1].toIntOrNull() ?: return null
         val jd = p[2].toIntOrNull() ?: return null
+        if (jm !in 1..12 || jd !in 1..daysInMonth(jy, jm)) return null
         return toMillis(jy, jm, jd)
     }
 
