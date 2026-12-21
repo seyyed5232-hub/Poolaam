@@ -242,6 +242,20 @@ class RepoSafetyTest {
     }
 
     @Test
+    fun last_installment_due_date_uses_remaining_schedule_not_latest_first_due() {
+        val longPlanLastDue = lastInstallmentDueTs(
+            Jalali.toMillis(1405, 1, 1), 30, 36, 1
+        )
+        val shortPlanLastDue = lastInstallmentDueTs(
+            Jalali.toMillis(1405, 6, 1), 30, 2, 1
+        )
+        assertTrue(longPlanLastDue > shortPlanLastDue)
+        assertEquals(0L, lastInstallmentDueTs(0L, 30, 12, 1))
+        assertEquals(0L, lastInstallmentDueTs(1L, 0, 12, 1))
+        assertEquals(0L, lastInstallmentDueTs(1L, 30, 0, 1))
+    }
+
+    @Test
     fun reports_exclude_only_valid_transfer_groups_from_income_and_expense() {
         val validOut = tx(10, 1, 1_000_000, "out", 103_000, "saved", 10).copy(fee = 3_000)
         val validIn = tx(11, 2, 1_020_000, "in", 100_000, "saved", 10)
