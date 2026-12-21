@@ -214,6 +214,13 @@ object Repo {
     }
 
     @Synchronized
+    fun latestSavedTx(c: Context): Tx? =
+        w(c).rawQuery(
+            "SELECT $TCOLS FROM tx WHERE status='saved' ORDER BY ts DESC,id DESC LIMIT 1",
+            null
+        ).use { if (it.moveToFirst()) toTx(it) else null }
+
+    @Synchronized
     fun pendingCount(c: Context): Int =
         w(c).rawQuery("SELECT COUNT(*) FROM tx WHERE status='pending'", null).use {
             if (it.moveToFirst()) it.getInt(0) else 0
