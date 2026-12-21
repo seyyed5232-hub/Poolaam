@@ -344,42 +344,25 @@ class MainActivity : Activity() {
                             DialogField("ساعت ۲۴ ساعته (مثلاً 14:35)", initial = time)
                         )
                     ) { values ->
-                        val amountText = values.getOrElse(0) { "" }
-                            .replace(",", "").replace("٬", "").trim()
-                        val amount = amountText.toLongOrNull()
-                        val description = values.getOrElse(1) { "" }.trim()
-                        val dateText = values.getOrElse(2) { "" }.trim()
-                        val timeText = values.getOrElse(3) { "" }.trim()
-                        val dateParts = dateText.map { ch ->
+                        val amountText = values.getOrElse(0) { "" }.map { ch ->
                             when (ch) {
                                 in '\u06F0'..'\u06F9' -> '0' + (ch - '\u06F0')
                                 in '\u0660'..'\u0669' -> '0' + (ch - '\u0660')
                                 else -> ch
                             }
-                        }.joinToString("").split("/")
-                        val timeMatch = Regex("^([0-9]{1,2}):([0-9]{2})$").matchEntire(timeText)
-                        val jy = dateParts.getOrNull(0)?.toIntOrNull()
-                        val jm = dateParts.getOrNull(1)?.toIntOrNull()
-                        val jd = dateParts.getOrNull(2)?.toIntOrNull()
-                        val hour = timeMatch?.groupValues?.get(1)?.toIntOrNull()
-                        val minute = timeMatch?.groupValues?.get(2)?.toIntOrNull()
+                        }.joinToString("").replace(",", "").replace("٬", "").trim()
+                        val amount = amountText.toLongOrNull()
+                        val description = values.getOrElse(1) { "" }.trim()
+                        val timestamp = Jalali.parseManualDateTime(
+                            values.getOrElse(2) { "" },
+                            values.getOrElse(3) { "" }
+                        )
                         if (amount == null || amount <= 0L) {
                             toast("مبلغ باید بیشتر از صفر باشد")
                             return@showNothingMultiInput
                         }
-                        if (jy == null || jm == null || jd == null ||
-                            hour == null || minute == null || hour !in 0..23 || minute !in 0..59
-                        ) {
+                        if (timestamp == null) {
                             toast("تاریخ یا ساعت معتبر نیست")
-                            return@showNothingMultiInput
-                        }
-                        val timestamp = try {
-                            Jalali.toMillis(jy, jm, jd, hour, minute)
-                        } catch (_: IllegalArgumentException) {
-                            0L
-                        }
-                        if (timestamp <= 0L) {
-                            toast("تاریخ خارج از محدودهٔ قابل پشتیبانی است")
                             return@showNothingMultiInput
                         }
                         val note = if (description.isBlank()) {
