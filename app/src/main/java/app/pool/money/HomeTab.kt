@@ -697,24 +697,25 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
 
         val todayStart = Jalali.todayStart()
         val earliestTs = saved.minOfOrNull { it.ts }
-        var startDay = todayStart - 6 * 86400000L
+        var startDay = shiftLocalDays(todayStart, -6)
         if (earliestTs != null) {
             val d = Jalali.fromMillis(earliestTs)
             val eStart = Jalali.toMillis(d.jy, d.jm, d.jd)
             if (eStart < startDay) startDay = eStart
         }
-        startDay = Math.max(startDay, todayStart - 30 * 86400000L)
+        startDay = maxOf(startDay, shiftLocalDays(todayStart, -30))
 
         val days = ArrayList<Long>()
         var dd = todayStart
         while (dd >= startDay) {
             days.add(dd)
-            dd -= 86400000L
+            dd = shiftLocalDays(dd, -1)
         }
 
         val rows = ArrayList<Pair<Long, Tx?>>()
         for (day in days) {
-            val dayTxs = saved.filter { it.ts in day until (day + 86400000L) }.sortedByDescending { it.ts }
+            val nextDay = shiftLocalDays(day, 1)
+            val dayTxs = saved.filter { it.ts in day until nextDay }.sortedByDescending { it.ts }
             if (dayTxs.isEmpty()) rows.add(day to null)
             else for (t in dayTxs) rows.add(day to t)
         }
@@ -726,7 +727,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
                 lastDay = day
                 val dayTitle = when (day) {
                     todayStart -> "امروز"
-                    todayStart - 86400000L -> "دیروز"
+                    shiftLocalDays(todayStart, -1) -> "دیروز"
                     else -> {
                         val d = Jalali.fromMillis(day)
                         "${Jalali.weekdayFa(day)} ${d.jd} ${Jalali.monthName(d.jm)}"
@@ -866,7 +867,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         LinearLayout.LayoutParams.WRAP_CONTENT
     ).apply { topMargin = dp(act, 10) })
 
-    val rawPending = allTxs.filter { it.status == "pending" }
+    val rawPending = Repo.pendingTxs(this)
     val groupedPending = LinkedHashMap<Long, Tx>()
     for (t in rawPending.sortedBy { it.id }) {
         if (t.groupId != null) {
