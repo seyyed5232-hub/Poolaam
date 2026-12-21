@@ -208,4 +208,12 @@ class NavMessagesTest {
         assertEquals(0, installmentDueCountInRange(firstDue, 30, 4, monthEnd, monthEnd + 1L))
     }
 
+
+    @Test
+    fun overdue_installments_ignore_invalid_due_timestamps_and_completed_counts() {
+        val today = Jalali.todayStart()
+        assertEquals(0, overdueInstallmentCount(0L, 30, 12, today))
+        assertEquals(0, overdueInstallmentCount(-1L, 30, 12, today))
+        assertEquals(0, overdueInstallmentCount(Jalali.toMillis(1400, 1, 1), 30, 0, today))
+    }
 }
