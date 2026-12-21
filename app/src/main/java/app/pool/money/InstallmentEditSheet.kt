@@ -6,6 +6,10 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.text.InputType
+import android.text.Spannable
+import android.text.SpannableString
+import android.text.TextPaint
+import android.text.style.MetricAffectingSpan
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -22,6 +26,19 @@ private fun esDp(c: android.content.Context, n: Float) = (n * c.resources.displa
 private fun esBg(color: Int, radius: Int) = GradientDrawable().apply { setColor(color); cornerRadius = radius.toFloat() }
 private fun esText(c: android.content.Context, value: String, size: Float, color: Int, bold: Boolean = false) =
     TextView(c).apply { text=value; textSize=size; setTextColor(color); typeface=try { c.fontText(400) } catch (_: Throwable) { Typeface.create("sans-serif", Typeface.NORMAL) }; includeFontPadding=false; gravity=Gravity.CENTER_VERTICAL }
+
+private fun esNumericText(c: android.content.Context, value: String): CharSequence {
+    val result = SpannableString(value)
+    val pattern = Regex("[0-9۰-۹٠-٩][0-9۰-۹٠-٩,٬٫]*")
+    for (match in pattern.findAll(value)) {
+        val span = object : MetricAffectingSpan() {
+            override fun updateMeasureState(textPaint: TextPaint) { textPaint.typeface = c.fontMono() }
+            override fun updateDrawState(textPaint: TextPaint) { textPaint.typeface = c.fontMono() }
+        }
+        result.setSpan(span, match.range.first, match.range.last + 1, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+    }
+    return result
+}
 
 private class InstallmentGlyph(c: android.content.Context, private val kind: String, private val tint: Int) : View(c) {
     private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
@@ -92,7 +109,7 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
     body.addView(header)
 
     val amountRow=LinearLayout(act).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_LTR; gravity=Gravity.RIGHT or Gravity.CENTER_VERTICAL; setPadding(0,esDp(act,18),0,0) }
-    val amount=EditText(this).apply { setText(inst.instAmount.toString()); setTextColor(white); setHintTextColor(muted); textSize=50f; typeface=try { Typeface.create(act.fontMono(),Typeface.BOLD) } catch (_: Throwable) { Typeface.create("monospace",Typeface.BOLD) }; inputType=InputType.TYPE_CLASS_NUMBER; setSingleLine(true); background=null; gravity=Gravity.RIGHT or Gravity.CENTER_VERTICAL; textDirection=View.TEXT_DIRECTION_LTR; includeFontPadding=true; minWidth=0; setPadding(0,esDp(act,3),0,esDp(act,8)) }
+    val amount=EditText(this).apply { setText(inst.instAmount.toString()); setTextColor(white); setHintTextColor(muted); textSize=50f; typeface=act.fontMono(); inputType=InputType.TYPE_CLASS_NUMBER; setSingleLine(true); background=null; gravity=Gravity.RIGHT or Gravity.CENTER_VERTICAL; textDirection=View.TEXT_DIRECTION_LTR; includeFontPadding=true; minWidth=0; setPadding(0,esDp(act,3),0,esDp(act,8)) }
     amountRow.addView(esText(act,"تومان",17f,muted).apply {
         gravity=Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
         translationY=esDp(act,3).toFloat()
@@ -109,7 +126,7 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
         val remaining=(total-paid).coerceAtLeast(0)
         val totalValue=(amount.text.toString().replace(",","").toLongOrNull() ?: inst.instAmount) * total
         val paidValue=(amount.text.toString().replace(",","").toLongOrNull() ?: inst.instAmount) * paid
-        summary.text=total.toString()+" قسط  ·  باقی‌مانده "+String.format("%,d", (totalValue-paidValue).coerceAtLeast(0))+" از "+String.format("%,d", totalValue)
+        summary.text=esNumericText(act,total.toString()+" قسط  ·  باقی‌مانده "+String.format("%,d", (totalValue-paidValue).coerceAtLeast(0))+" از "+String.format("%,d", totalValue))
         progress.removeAllViews()
         for(i in 0 until total) progress.addView(View(act).apply { background=esBg(if(i<paid) white else Color.rgb(38,38,38),esDp(act,2)) },LinearLayout.LayoutParams(0,-1,1f).apply { if(i>0) leftMargin=esDp(act,3) })
     }
