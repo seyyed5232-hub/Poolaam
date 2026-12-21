@@ -16,7 +16,6 @@ import java.util.Calendar
 object InstallmentReminderScheduler {
     const val CHANNEL_ID = "installment_reminders"
     private const val ACTION_PREFIX = "app.pool.money.INSTALLMENT_REMINDER."
-    private const val DAY_MS = 86_400_000L
 
     fun ensureChannel(c: Context) {
         if (Build.VERSION.SDK_INT >= 26) {
