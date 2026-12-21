@@ -7,7 +7,9 @@ object ExtraDb {
     data class Inst(
         val id: Long, val provider: String, val title: String,
         val totalAmount: Long, val paidCount: Int, val totalCount: Int,
-        val instAmount: Long, val firstDueTs: Long, val intervalDays: Int, val active: Boolean
+        val instAmount: Long, val firstDueTs: Long, val intervalDays: Int, val active: Boolean,
+        val paymentAccount: String = "بانک تجارت", val remindBefore: Boolean = true,
+        val remindDue: Boolean = true, val remindAfter: Boolean = false, val smsAutoPay: Boolean = true
     )
     data class Person(val id: Long, val name: String, val amount: Long)
     data class Asset(val id: Long, val kind: String, val amount: Long)
@@ -22,8 +24,23 @@ object ExtraDb {
                 "total_amount INTEGER NOT NULL, paid_count INTEGER NOT NULL DEFAULT 0, " +
                 "total_count INTEGER NOT NULL, installment_amount INTEGER NOT NULL, " +
                 "first_due_ts INTEGER NOT NULL, interval_days INTEGER NOT NULL DEFAULT 30, " +
-                "active INTEGER NOT NULL DEFAULT 1)"
+                "active INTEGER NOT NULL DEFAULT 1, payment_account TEXT NOT NULL DEFAULT 'بانک تجارت', " +
+                "remind_before INTEGER NOT NULL DEFAULT 1, remind_due INTEGER NOT NULL DEFAULT 1, " +
+                "remind_after INTEGER NOT NULL DEFAULT 0, sms_auto_pay INTEGER NOT NULL DEFAULT 1)"
         )
+        fun ensureColumn(name: String, declaration: String) {
+            val exists = d.rawQuery("PRAGMA table_info(installments)", null).use { cur ->
+                var found = false
+                while (cur.moveToNext()) if (cur.getString(1) == name) found = true
+                found
+            }
+            if (!exists) d.execSQL("ALTER TABLE installments ADD COLUMN $name $declaration")
+        }
+        ensureColumn("payment_account", "TEXT NOT NULL DEFAULT 'بانک تجارت'")
+        ensureColumn("remind_before", "INTEGER NOT NULL DEFAULT 1")
+        ensureColumn("remind_due", "INTEGER NOT NULL DEFAULT 1")
+        ensureColumn("remind_after", "INTEGER NOT NULL DEFAULT 0")
+        ensureColumn("sms_auto_pay", "INTEGER NOT NULL DEFAULT 1")
         d.execSQL("CREATE TABLE IF NOT EXISTS budgets (ym INTEGER PRIMARY KEY, amount INTEGER NOT NULL)")
         d.execSQL("CREATE TABLE IF NOT EXISTS people (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, amount INTEGER NOT NULL)")
         d.execSQL("CREATE TABLE IF NOT EXISTS assets (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, amount INTEGER NOT NULL)")
@@ -34,14 +51,16 @@ object ExtraDb {
         ensure(c)
         val out = ArrayList<Inst>()
         db(c).rawQuery(
-            "SELECT id,provider,title,total_amount,paid_count,total_count,installment_amount,first_due_ts,interval_days,active " +
+            "SELECT id,provider,title,total_amount,paid_count,total_count,installment_amount,first_due_ts,interval_days,active,payment_account,remind_before,remind_due,remind_after,sms_auto_pay " +
                 "FROM installments WHERE active = 1 ORDER BY id ASC", null
         ).use {
             while (it.moveToNext()) {
                 out.add(
                     Inst(
                         it.getLong(0), it.getString(1), it.getString(2), it.getLong(3),
-                        it.getInt(4), it.getInt(5), it.getLong(6), it.getLong(7), it.getInt(8), it.getInt(9) == 1
+                        it.getInt(4), it.getInt(5), it.getLong(6), it.getLong(7), it.getInt(8), it.getInt(9) == 1,
+                        it.getString(10) ?: "بانک تجارت", it.getInt(11) == 1, it.getInt(12) == 1,
+                        it.getInt(13) == 1, it.getInt(14) == 1
                     )
                 )
             }
@@ -77,7 +96,9 @@ object ExtraDb {
         totalCount: Int,
         paidCount: Int,
         firstDueTs: Long,
-        intervalDays: Int
+        intervalDays: Int,
+        paymentAccount: String = "بانک تجارت", remindBefore: Boolean = true,
+        remindDue: Boolean = true, remindAfter: Boolean = false, smsAutoPay: Boolean = true
     ): Boolean {
         require(provider.isNotBlank() && title.isNotBlank())
         require(instAmount > 0L && totalCount > 0 && paidCount in 0..totalCount)
@@ -93,6 +114,11 @@ object ExtraDb {
             put("first_due_ts", firstDueTs)
             put("interval_days", intervalDays)
             put("active", if (paidCount < totalCount) 1 else 0)
+            put("payment_account", paymentAccount.trim())
+            put("remind_before", if (remindBefore) 1 else 0)
+            put("remind_due", if (remindDue) 1 else 0)
+            put("remind_after", if (remindAfter) 1 else 0)
+            put("sms_auto_pay", if (smsAutoPay) 1 else 0)
         }
         return db(c).update("installments", values, "id = ?", arrayOf(id.toString())) == 1
     }
