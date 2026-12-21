@@ -149,6 +149,18 @@ object ExtraDb {
                         "SELECT DISTINCT TRIM(provider),? FROM installments WHERE TRIM(provider)<>''",
                     arrayOf(System.currentTimeMillis())
                 )
+                val categoryCount = d.rawQuery("SELECT COUNT(*) FROM installment_categories", null).use {
+                    if (it.moveToFirst()) it.getInt(0) else 0
+                }
+                if (categoryCount == 0) {
+                    val createdAt = System.currentTimeMillis()
+                    listOf("اسنپ‌پی", "دیجی‌پی", "تارا", "سایر").forEach { name ->
+                        d.execSQL(
+                            "INSERT OR IGNORE INTO installment_categories(name,created_at) VALUES(?,?)",
+                            arrayOf(name, createdAt)
+                        )
+                    }
+                }
                 d.execSQL(
                     "UPDATE installments SET category_id=(SELECT id FROM installment_categories " +
                         "WHERE name=TRIM(installments.provider) COLLATE NOCASE) WHERE category_id IS NULL"
