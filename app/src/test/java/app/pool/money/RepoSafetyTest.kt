@@ -66,11 +66,15 @@ class RepoSafetyTest {
     }
 
     @Test
-    fun deleting_a_transfer_targets_both_rows_by_group_id() {
-        assertEquals("group_id = ?", txDeleteTarget(10L, 77L).first)
-        assertEquals("77", txDeleteTarget(10L, 77L).second)
-        assertEquals("id = ?", txDeleteTarget(10L, null).first)
-        assertEquals("10", txDeleteTarget(10L, null).second)
+    fun deleting_a_valid_transfer_targets_both_rows_by_group_id() {
+        val outgoing = tx(77, 1, 1_000_000, "out", 103_000, "saved", 77)
+            .copy(fee = 3_000)
+        val incoming = tx(78, 2, 1_120_000, "in", 100_000, "saved", 77)
+        assertEquals(
+            "group_id = ?" to "77",
+            txDeleteTarget(77L, 77L, listOf(outgoing, incoming))
+        )
+        assertEquals("id = ?" to "10", txDeleteTarget(10L, null))
     }
 
     @Test
