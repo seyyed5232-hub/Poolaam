@@ -315,6 +315,23 @@ class RepoSafetyTest {
     }
 
     @Test
+    fun account_balances_keep_gross_transfer_amounts_and_ignore_pre_anchor_rows() {
+        val outAnchor = tx(1, 1, 900_000, "in", 500_000, "saved").copy(balance = 500_000)
+        val outgoing = tx(2, 1, 1_000_000, "out", 103_000, "saved", 2)
+            .copy(fee = 3_000)
+        val incomingAnchor = tx(3, 2, 900_000, "in", 200_000, "saved").copy(balance = 200_000)
+        val incoming = tx(4, 2, 1_020_000, "in", 100_000, "saved", 2)
+        val oldExpense = tx(5, 1, 800_000, "out", 90_000, "saved")
+
+        assertEquals(397_000L, accountBalanceFromTransactions(listOf(
+            outAnchor, outgoing, oldExpense
+        )))
+        assertEquals(300_000L, accountBalanceFromTransactions(listOf(
+            incomingAnchor, incoming
+        )))
+    }
+
+    @Test
     fun saved_timeline_collapses_only_valid_transfer_pairs() {
         val validOut = tx(10, 1, 1_000_000, "out", 103_000, "saved", 10).copy(fee = 3_000)
         val validIn = tx(11, 2, 1_020_000, "in", 100_000, "saved", 10)
