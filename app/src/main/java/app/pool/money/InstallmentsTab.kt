@@ -66,9 +66,11 @@ internal fun MainActivity.buildInstallments(c: LinearLayout) {
         buildInstallmentsInner(c)
     } catch (t: Throwable) {
         android.util.Log.e("INST_BUILD", "Failed to build installments tab", t)
-        val frame = t.stackTrace.firstOrNull()?.let { "${it.className.substringAfterLast('.')}:${it.lineNumber}" }.orEmpty()
+        val frames = t.stackTrace.take(5).joinToString("\n") {
+            "\${it.className.substringAfterLast('.') }:\${it.lineNumber}"
+        }
         val tv = TextView(this).apply {
-            text = "خطا در تب اقساط:\n${t.javaClass.simpleName}: ${t.message}\n$frame"
+            text = "خطا در تب اقساط:\n${t.javaClass.simpleName}: ${t.message}\n$frames"
             setTextColor(Color.RED)
             textSize = 12f
             typeface = fontText(400)
