@@ -1,0 +1,51 @@
+package app.pool.money
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class JalaliCalendarTest {
+
+    @Test
+    fun matches_known_borkowski_conversion_vector() {
+        assertEquals(Triple(2016, 4, 11), Jalali.toGregorian(1395, 1, 23))
+        assertEquals(Jalali.JDate(1395, 1, 23), Jalali.toJalali(2016, 4, 11))
+    }
+
+    @Test
+    fun round_trips_dates_around_every_borkowski_break_year() {
+        val years = listOf(
+            -60, 8, 9, 37, 38, 198, 199, 425, 426, 685, 686, 755, 756,
+            817, 818, 1110, 1111, 1180, 1181, 1209, 1210, 1634, 1635,
+            2059, 2060, 2096, 2097, 2191, 2192, 2261, 2262, 2323, 2324,
+            2393, 2394, 2455, 2456, 3177
+        )
+        for (year in years) {
+            val first = Jalali.toGregorian(year, 1, 1)
+            assertEquals(
+                "Farvardin 1 round-trip for Jalali year $year",
+                Jalali.JDate(year, 1, 1),
+                Jalali.toJalali(first.first, first.second, first.third)
+            )
+
+            val esfandLength = Jalali.daysInMonth(year, 12)
+            assertTrue(esfandLength == 29 || esfandLength == 30)
+            val last = Jalali.toGregorian(year, 12, esfandLength)
+            assertEquals(
+                "Last day round-trip for Jalali year $year",
+                Jalali.JDate(year, 12, esfandLength),
+                Jalali.toJalali(last.first, last.second, last.third)
+            )
+        }
+    }
+
+    @Test
+    fun rejects_years_outside_documented_borkowski_range() {
+        var lowerRejected = false
+        var upperRejected = false
+        try { Jalali.toGregorian(-62, 1, 1) } catch (_: IllegalArgumentException) { lowerRejected = true }
+        try { Jalali.toGregorian(3178, 1, 1) } catch (_: IllegalArgumentException) { upperRejected = true }
+        assertTrue(lowerRejected)
+        assertTrue(upperRejected)
+    }
+}
