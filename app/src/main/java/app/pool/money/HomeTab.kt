@@ -848,6 +848,16 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     })
     header.addView(dateCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
+    val addTile = FrameLayout(this).apply {
+        background = tileBg()
+        setOnClickListener { act.addManualTransactionDialog() }
+    }
+    val addIc = IconView(this).apply { kind = "plus"; color = NC.WHITE }
+    addTile.addView(addIc, FrameLayout.LayoutParams(dp(act, 22), dp(act, 22), Gravity.CENTER))
+    header.addView(addTile, LinearLayout.LayoutParams(dp(act, 44), dp(act, 44)).apply {
+        leftMargin = dp(act, 8)
+    })
+
     val searchTile = FrameLayout(this).apply {
         background = tileBg()
         setOnClickListener {
