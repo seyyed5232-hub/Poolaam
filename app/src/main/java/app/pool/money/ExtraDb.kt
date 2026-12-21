@@ -237,7 +237,7 @@ object ExtraDb {
                 d.setTransactionSuccessful()
                 false
             } else {
-                // Advance by local calendar days, preserving the intended wall-clock date and time.
+                // Advance by the Jalali monthly anchor (or a calendar-day interval), preserving local time.
                 val nextDue = advanceInstallmentDue(currentDue.first, currentDue.second, currentDue.third)
                 val stmt = d.compileStatement(
                     "UPDATE installments SET " +
