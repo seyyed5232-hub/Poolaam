@@ -37,6 +37,26 @@ internal fun remainingInstallmentAmount(totalCount: Int, paidCount: Int, install
     return if (installmentAmount > Long.MAX_VALUE / remaining) Long.MAX_VALUE else remaining * installmentAmount
 }
 
+internal fun lastInstallmentDueTs(
+    firstDueTs: Long,
+    intervalDays: Int,
+    remainingCount: Int,
+    anchorDay: Int = 0
+): Long {
+    if (firstDueTs <= 0L || intervalDays <= 0 || remainingCount <= 0) return 0L
+    val effectiveAnchor = if (anchorDay in 1..32) anchorDay else {
+        val firstDate = Jalali.fromMillis(firstDueTs)
+        if (firstDate.jd == Jalali.daysInMonth(firstDate.jy, firstDate.jm)) 32 else firstDate.jd
+    }
+    var due = firstDueTs
+    repeat(remainingCount - 1) {
+        val next = advanceInstallmentDue(due, intervalDays, effectiveAnchor)
+        if (next <= due) return due
+        due = next
+    }
+    return due
+}
+
 internal fun overdueInstallmentCount(firstDueTs: Long, intervalDays: Int, remainingCount: Int, todayStart: Long, anchorDay: Int = 0): Int {
     if (firstDueTs <= 0L || todayStart <= 0L || intervalDays <= 0 || remainingCount <= 0) return 0
     val effectiveAnchor = if (anchorDay in 1..32) anchorDay else {
@@ -251,6 +271,7 @@ object NavMessages {
         }
 
         val insts = ExtraDb.insts(ctx)
+        val todayValidTransferGroups = Repo.validTransferGroupIdsForTransactions(ctx, todayTxs)
         val overdueCount = insts.fold(0L) { total, inst ->
             saturatingAdd(total, overdueInstallmentCount(
                 inst.firstDueTs, inst.intervalDays,
@@ -293,7 +314,7 @@ object NavMessages {
             }
         }
 
-        val incomeToday = todayTxs.firstOrNull { it.type == "in" && it.groupId == null }
+        val incomeToday = todayTxs.firstOrNull { txCountsAsIncome(it, todayValidTransferGroups) }
         if (incomeToday != null) {
             val title = incomeToday.note.split("·").firstOrNull()?.trim().orEmpty()
             val cat = incomeToday.note.split("·").getOrNull(1)?.trim().orEmpty()
@@ -324,8 +345,8 @@ object NavMessages {
             }
 
             val outToday = todayTxs
-                .filter { it.type == "out" && (it.groupId == null || it.fee > 0L) }
-                .fold(0L) { total, tx -> saturatingAdd(total, if (tx.groupId == null) tx.amount else tx.fee) }
+                .mapNotNull { txExpenseAmount(it, todayValidTransferGroups) }
+                .fold(0L, ::saturatingAdd)
             if (outToday > 0) {
                 val amt = compactToman(outToday)
                 val v = pickVariant("home_tx_out", dayOfYear, listOf("خرج امروز $amt", "$amt خرج امروزت بود"))
@@ -333,11 +354,12 @@ object NavMessages {
             }
 
             val lookbackStart = shiftLocalDays(todayStart, -29)
-            val lookback = Repo.txsBetween(ctx, lookbackStart, todayEnd).filter {
-                it.status == "saved" && it.type == "out" &&
-                    (it.groupId == null || it.fee > 0L)
-            }.map {
-                if (it.groupId != null) it.copy(amount = it.fee) else it
+            val lookbackRows = Repo.txsBetween(ctx, lookbackStart, todayEnd).filter {
+                it.status == "saved"
+            }
+            val lookbackValidGroups = Repo.validTransferGroupIdsForTransactions(ctx, lookbackRows)
+            val lookback = lookbackRows.mapNotNull { tx ->
+                txExpenseAmount(tx, lookbackValidGroups)?.let { amount -> tx.copy(amount = amount) }
             }
             val daysWithData = lookback.map {
                 Jalali.fromMillis(it.ts).let { date -> Triple(date.jy, date.jm, date.jd) }
@@ -692,7 +714,15 @@ object NavMessages {
             defs.add(MsgDef("loan_total_remain", "amount", 12, false, v, "مانده کل", "این ماه", false))
         }
 
-        val lastInst = sorted.lastOrNull()
+        val lastInst = sorted.maxByOrNull { inst ->
+            lastInstallmentDueTs(
+                inst.firstDueTs,
+                inst.intervalDays,
+                (inst.totalCount.toLong() - inst.paidCount.toLong())
+                    .coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(),
+                inst.anchorDay
+            )
+        }
         if (lastInst != null) {
             val prov = shortName(lastInst.provider)
             val v = pickVariant("loan_last_remain", dayOfYear, listOf("آخرین سررسید: $prov", "سررسید دورتر: $prov"))
@@ -729,9 +759,12 @@ object NavMessages {
 
         val budget = ExtraDb.budget(ctx, jd.jy * 100 + jd.jm)
         val monthRange = shamsiMonthRange(todayStart)
-        val monthOut = Repo.txsBetween(ctx, monthRange.first, monthRange.second)
-            .filter { it.status == "saved" && it.type == "out" && (it.groupId == null || it.fee > 0L) }
-            .fold(0L) { total, tx -> saturatingAdd(total, if (tx.groupId == null) tx.amount else tx.fee) }
+        val monthRows = Repo.txsBetween(ctx, monthRange.first, monthRange.second)
+            .filter { it.status == "saved" }
+        val monthValidGroups = Repo.validTransferGroupIdsForTransactions(ctx, monthRows)
+        val monthOut = monthRows
+            .mapNotNull { txExpenseAmount(it, monthValidGroups) }
+            .fold(0L, ::saturatingAdd)
 
         if (budget > 0) {
             val pct = ((monthOut * 100.0) / budget).toInt()
