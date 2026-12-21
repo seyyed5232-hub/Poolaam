@@ -109,8 +109,17 @@ class NavMessagesTest {
         assertEquals(Jalali.JDate(1405, 7, 30), nextDate)
         assertEquals("14:25", Jalali.formatTime(next))
 
-        val following = Jalali.fromMillis(advanceInstallmentDue(next, 30))
-        assertEquals(Jalali.JDate(1405, 8, 30), following)
+        val following = Jalali.fromMillis(advanceInstallmentDue(next, 30, 32))
+        assertEquals(Jalali.JDate(1405, 8, 31), following)
+    }
+
+    @Test
+    fun monthly_installment_due_date_keeps_day_30_when_it_is_not_an_end_month_anchor() {
+        val due = Jalali.toMillis(1405, 6, 30, 9, 10)
+        val next = advanceInstallmentDue(due, 30)
+        assertEquals(Jalali.JDate(1405, 7, 30), Jalali.fromMillis(next))
+        val following = advanceInstallmentDue(next, 30, 30)
+        assertEquals(Jalali.JDate(1405, 8, 30), Jalali.fromMillis(following))
     }
 
     @Test
