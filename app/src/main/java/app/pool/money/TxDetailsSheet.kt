@@ -38,11 +38,9 @@ private fun bottomSheetBg(bg: Int, radiusDp: Int = 22): GradientDrawable {
 }
 
 private fun ensureMemoCol(c: Context) {
-    try {
-        val d = Db.get(c).writableDatabase
-        d.execSQL("CREATE TABLE IF NOT EXISTS tx_meta (tx_id INTEGER PRIMARY KEY, category TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '')")
-        try { d.execSQL("ALTER TABLE tx_meta ADD COLUMN memo TEXT NOT NULL DEFAULT ''") } catch (_: Exception) {}
-    } catch (_: Exception) {}
+    // tx_meta schema and its migrations are owned by ExtraDb; do not hide
+    // migration failures behind broad exception catches in the details sheet.
+    ExtraDb.ensure(c)
 }
 
 private fun getMemo(c: Context, txId: Long): String {
