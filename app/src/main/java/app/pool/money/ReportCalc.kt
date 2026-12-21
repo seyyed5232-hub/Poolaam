@@ -282,7 +282,7 @@ object ReportCalc {
         val heroLabel = when (period) {
             ReportPeriod.DAY -> "خرج امروز"
             ReportPeriod.WEEK -> "خرج ۷ روز اخیر"
-            ReportPeriod.MONTH -> "خرج ۳۰ روز اخیر"
+            ReportPeriod.MONTH -> "خرج این ماه"
             ReportPeriod.YEAR -> "خرج ۱۲ ماه اخیر"
         }
         val periodWord = when (period) {
