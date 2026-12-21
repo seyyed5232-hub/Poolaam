@@ -19,12 +19,14 @@ object ReportRepo {
         val from = minOf(current.first, previous.first)
         val to = maxOf(current.second, previous.second)
         val all = Repo.txsBetween(ctx, from, to)
+        val validTransferGroups = Repo.validTransferGroupIdsForTransactions(ctx, all)
         return ReportCalc.buildReport(
             period = period,
             offset = safeOffset,
             accountId = accountId,
             allTxs = all,
-            now = now
+            now = now,
+            validTransferGroups = validTransferGroups
         )
     }
 }
