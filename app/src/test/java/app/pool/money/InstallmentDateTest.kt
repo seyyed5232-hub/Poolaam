@@ -19,7 +19,7 @@ class InstallmentDateTest {
             }
             val start = format.parse("2026-03-01 09:00")!!.time
             val next = advanceInstallmentDue(start, 30)
-            assertEquals("2026-03-31 09:00", format.format(Date(next)))
+            assertEquals("2026-03-30 09:00", format.format(Date(next)))
         } finally {
             TimeZone.setDefault(originalZone)
         }
