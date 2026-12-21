@@ -188,7 +188,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             setPadding(0, iDp(act, 10f), 0, 0)
         }
         // تعداد واقعی اقساط پرداخت‌نشده، نه تعداد قراردادهای فعال
-        val remainingCount = items.sumOf {
+        val remainingCount = items.filter(::isInstallmentScheduleValid).sumOf {
             (it.totalCount - it.paidCount).coerceAtLeast(0).toLong()
         }
         row2.addView(TextView(act).apply {
