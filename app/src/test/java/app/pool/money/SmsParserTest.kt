@@ -121,6 +121,8 @@ class SmsParserTest {
     fun rejects_overflowing_or_malformed_transaction_amounts() {
         assertNull(SmsParser.parse("برداشت 999999999999999999999999 ریال"))
         assertNull(SmsParser.parse("برداشت 1,,000 ریال"))
+        assertNull(SmsParser.parse("-1405/09/27"))
+        assertNull(SmsParser.parse("+1405/09/27"))
     }
 
     @Test
