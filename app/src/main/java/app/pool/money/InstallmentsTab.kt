@@ -347,9 +347,13 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
                                     act.toast("مبلغ از محدوده قابل ثبت بیشتر است؛ تسویه کامل ممکن نیست")
                                 } else if (amountAbs > 0L) {
                                     val remaining = ExtraDb.settlePerson(act, p.id, amountAbs)
-                                    if (remaining == 0L) act.toast("تسویه کامل ثبت شد")
-                                    else act.toast("تسویه کامل انجام نشد")
-                                    act.refresh(true)
+                                    if (remaining == null) {
+                                        act.toast("ثبت تسویه انجام نشد؛ دوباره تلاش کن")
+                                    } else {
+                                        if (remaining == 0L) act.toast("تسویه کامل ثبت شد")
+                                        else act.toast("تسویه کامل انجام نشد")
+                                        act.refresh(true)
+                                    }
                                 }
                             }
                             1 -> act.showNothingInput(
@@ -363,7 +367,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
                                     act.toast("مبلغ معتبر وارد کن")
                                 } else {
                                     val remaining = ExtraDb.settlePerson(act, p.id, amount)
-                                    if (remaining == null) act.toast("این مورد پیدا نشد")
+                                    if (remaining == null) act.toast("ثبت تسویه انجام نشد؛ دوباره تلاش کن")
                                     else {
                                         act.toast(if (remaining == 0L) "تسویه کامل شد" else "تسویه جزئی ثبت شد · مانده ${iFmt(safeMagnitude(remaining))}")
                                         act.refresh(true)
