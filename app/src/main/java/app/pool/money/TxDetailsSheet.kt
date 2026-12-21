@@ -306,8 +306,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
                 styleChip(this, currentCat == cat)
                 setOnClickListener {
                     val newNote = replaceCategory(currentNote, title, cat)
-                    val cv = ContentValues().apply { put("note", newNote) }
-                    Db.get(act).writableDatabase.update("tx", cv, "id=?", arrayOf(t.id.toString()))
+                    if (!Repo.updateNote(act, t.id, newNote)) return@setOnClickListener
                     currentNote = newNote
                     currentParts = splitParts(newNote)
                     for ((cName, v) in chipMap) {
@@ -690,8 +689,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
                 initial = currentNote,
                 hint = "عنوان · دسته · زیرمجموعه‌ها"
             ) { newNote ->
-                val cv = ContentValues().apply { put("note", newNote) }
-                Db.get(act).writableDatabase.update("tx", cv, "id=?", arrayOf(t.id.toString()))
+                if (!Repo.updateNote(act, t.id, newNote)) return@showNothingInput
                 dlg.dismiss()
                 act.showTxDetailsSheet(t.copy(note = newNote), accName)
                 act.refresh(false)
