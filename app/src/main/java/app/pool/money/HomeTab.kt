@@ -1033,7 +1033,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
                 val saved = Repo.setSaved(act, curPending.id, categoryNote)
                 if (saved) {
                     Notifier.cancel(act, curPending.id)
-                    transferPeer?.let {
+                    Repo.transferPeerForTransaction(act, curPending.id)?.let {
                         Notifier.cancel(act, it.id)
                         pendingOrder.remove(it.id)
                     }
