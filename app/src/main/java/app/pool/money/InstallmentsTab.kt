@@ -67,7 +67,7 @@ internal fun MainActivity.buildInstallments(c: LinearLayout) {
     } catch (t: Throwable) {
         android.util.Log.e("INST_BUILD", "Failed to build installments tab", t)
         val frames = t.stackTrace.take(5).joinToString("\n") {
-            "\${it.className.substringAfterLast('.') }:\${it.lineNumber}"
+            "${it.className.substringAfterLast('.') }:${it.lineNumber}"
         }
         val tv = TextView(this).apply {
             text = "خطا در تب اقساط:\n${t.javaClass.simpleName}: ${t.message}\n$frames"
