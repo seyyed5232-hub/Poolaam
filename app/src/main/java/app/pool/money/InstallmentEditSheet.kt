@@ -162,8 +162,8 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
             }
         }
     }
-    providerNames.forEach { name ->
-        val category=availableCategories.first { it.name==name }
+    fun addCategoryChip(category: ExtraDb.InstallmentCategory) {
+        if(providerViews.any { it.first.id==category.id }) return
         val v=LinearLayout(act).apply {
             orientation=LinearLayout.HORIZONTAL
             gravity=Gravity.CENTER
@@ -171,7 +171,7 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
             setPadding(esDp(act,9),esDp(act,10),esDp(act,9),esDp(act,10))
             isClickable=true
             isFocusable=true
-            addView(esText(act,name,12f,white,true).apply { gravity=Gravity.CENTER })
+            addView(esText(act,category.name,12f,white,true).apply { gravity=Gravity.CENTER })
             setOnClickListener {
                 categoryId=category.id
                 provider=category.name
@@ -180,22 +180,30 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
             }
         }
         providerViews.add(category to v)
-        providerRow.addView(v,LinearLayout.LayoutParams(-2,esDp(act,40)).apply { if(providerViews.size>1) marginStart=esDp(act,6) })
+        providerRow.addView(v,LinearLayout.LayoutParams(-2,esDp(act,40)).apply {
+            if(providerViews.size>1) marginStart=esDp(act,6)
+        })
     }
+    availableCategories.forEach { addCategoryChip(it) }
     val addCategory=esText(act,"＋ دسته جدید",11f,muted).apply {
         gravity=Gravity.CENTER
         setPadding(esDp(act,10),esDp(act,8),esDp(act,10),esDp(act,8))
         isClickable=true
         setOnClickListener {
             act.showNothingInput("دسته‌بندی جدید",hint="نام دسته‌بندی") { raw ->
-                val newId=ExtraDb.addInstallmentCategory(act,raw)
+                val name=raw.trim()
+                val newId=ExtraDb.addInstallmentCategory(act,name)
                 if(newId>0L) {
-                    categoryId=newId
-                    provider=raw.trim()
-                    providerTitle.text=provider
+                    val category=ExtraDb.installmentCategories(act).firstOrNull { it.id==newId }
+                    if(category!=null) {
+                        addCategoryChip(category)
+                        categoryId=newId
+                        provider=category.name
+                        providerTitle.text=provider
+                        updateProviders()
+                    }
                     act.toast("دسته‌بندی اضافه شد")
-                    act.refresh(true)
-                } else act.toast("ساخت دسته‌بندی انجام نشد")
+                } else act.toast("نام دسته‌بندی معتبر نیست یا قبلاً وجود دارد")
             }
         }
     }
