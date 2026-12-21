@@ -18,6 +18,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 
 private fun esDp(c: android.content.Context, n: Int) = (n * c.resources.displayMetrics.density + 0.5f).toInt()
+private fun esDp(c: android.content.Context, n: Float) = (n * c.resources.displayMetrics.density + 0.5f).toInt()
 private fun esBg(color: Int, radius: Int) = GradientDrawable().apply { setColor(color); cornerRadius = radius.toFloat() }
 private fun esText(c: android.content.Context, value: String, size: Float, color: Int, bold: Boolean = false) =
     TextView(c).apply { text=value; textSize=size; setTextColor(color); typeface=try { c.fontText(if (bold) 600 else 400) } catch (_: Throwable) { Typeface.create("sans-serif", if (bold) Typeface.BOLD else Typeface.NORMAL) }; includeFontPadding=false; gravity=Gravity.CENTER_VERTICAL }
@@ -198,27 +199,16 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
         val row=LinearLayout(act).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; setPadding(0,esDp(act,10),0,esDp(act,10)) }
         row.addView(esGlyph(act,glyph,muted,38))
         row.addView(esText(act,text,13f,white),LinearLayout.LayoutParams(0,-2,1f).apply { marginStart=esDp(act,12); marginEnd=esDp(act,8) })
-        val toggle=View(act)
-        fun paintToggle() {
-            toggle.background=esBg(if(checked) white else Color.rgb(48,48,48),esDp(act,9))
-            toggle.invalidate()
+        val switch=FrameLayout(act)
+        fun renderSwitch() {
+            switch.removeAllViews()
+            switch.addView(View(act).apply { background=esBg(if(checked) white else Color.rgb(48,48,48),esDp(act,9)) },FrameLayout.LayoutParams(esDp(act,44),esDp(act,26)))
+            switch.addView(View(act).apply { background=esBg(if(checked) Color.BLACK else Color.rgb(130,130,130),esDp(act,6)) },
+                FrameLayout.LayoutParams(esDp(act,18),esDp(act,18),if(checked) Gravity.LEFT or Gravity.CENTER_VERTICAL else Gravity.RIGHT or Gravity.CENTER_VERTICAL).apply { leftMargin=esDp(act,4); rightMargin=esDp(act,4) })
         }
-        val switch=FrameLayout(act).apply {
-            addView(toggle,FrameLayout.LayoutParams(esDp(act,44),esDp(act,26)))
-            setOnClickListener { checked=!checked; paintToggle(); changed(checked) }
-            setOnTouchListener { v,e ->
-                if(e.action==MotionEvent.ACTION_UP) {
-                    checked=!checked; paintToggle(); changed(checked); v.performClick(); true
-                } else true
-            }
-        }
-        // Thumb rendered as a compact square; position indicates state.
-        toggle.background=esBg(if(checked) Color.BLACK else Color.rgb(130,130,130),esDp(act,6))
-        val thumb=View(act).apply { background=esBg(if(checked) Color.BLACK else Color.rgb(130,130,130),esDp(act,6)) }
-        switch.removeAllViews()
-        switch.addView(View(act).apply { background=esBg(if(checked) white else Color.rgb(48,48,48),esDp(act,9)) },FrameLayout.LayoutParams(esDp(act,44),esDp(act,26)))
-        switch.addView(thumb,FrameLayout.LayoutParams(esDp(act,18),esDp(act,18),if(checked) Gravity.LEFT or Gravity.CENTER_VERTICAL else Gravity.RIGHT or Gravity.CENTER_VERTICAL).apply { leftMargin=esDp(act,4); rightMargin=esDp(act,4) })
-        switch.setOnClickListener { checked=!checked; switch.removeAllViews(); switch.addView(View(act).apply { background=esBg(if(checked) white else Color.rgb(48,48,48),esDp(act,9)) },FrameLayout.LayoutParams(esDp(act,44),esDp(act,26))); switch.addView(View(act).apply { background=esBg(if(checked) Color.BLACK else Color.rgb(130,130,130),esDp(act,6)) },FrameLayout.LayoutParams(esDp(act,18),esDp(act,18),if(checked) Gravity.LEFT or Gravity.CENTER_VERTICAL else Gravity.RIGHT or Gravity.CENTER_VERTICAL).apply { leftMargin=esDp(act,4); rightMargin=esDp(act,4) }); changed(checked) }
+        renderSwitch()
+        switch.isClickable=true
+        switch.setOnClickListener { checked=!checked; renderSwitch(); changed(checked) }
         row.addView(switch,LinearLayout.LayoutParams(esDp(act,44),esDp(act,26)))
         reminders.addView(row)
         if(text!="با پیامک پرداخت، خودکار «پرداخت شد»") reminders.addView(View(act).apply { setBackgroundColor(Color.rgb(42,42,42)) },LinearLayout.LayoutParams(-1,esDp(act,1)))
@@ -233,7 +223,11 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
 
     val footer=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; gravity=Gravity.CENTER_VERTICAL; setPadding(0,esDp(act,10),0,esDp(act,4)) }
     val save=esText(act,"ذخیره تغییرات",14f,Color.BLACK,true).apply { gravity=Gravity.CENTER; background=esBg(white,esDp(act,15)) }
-    val delete=esText(act,"حذف قسط   ♧",14f,red,true).apply { gravity=Gravity.CENTER; background=esBg(chip,esDp(act,15)) }
+    val delete=LinearLayout(act).apply {
+        orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER; background=esBg(chip,esDp(act,15))
+        addView(InstallmentGlyph(act,"trash",red),LinearLayout.LayoutParams(esDp(act,22),esDp(act,22)))
+        addView(esText(act,"حذف قسط",14f,red,true).apply { gravity=Gravity.CENTER },LinearLayout.LayoutParams(-2,-2).apply { marginStart=esDp(act,8) })
+    }
     footer.addView(save,LinearLayout.LayoutParams(0,esDp(act,50),1f).apply { marginEnd=esDp(act,6) })
     footer.addView(delete,LinearLayout.LayoutParams(0,esDp(act,50),1f).apply { marginStart=esDp(act,6) })
     root.addView(footer)
