@@ -6,6 +6,14 @@ import org.junit.Test
 
 class NavMessagesTest {
 
+
+    @Test
+    fun safe_percent_delta_clamps_large_negative_changes_without_int_overflow() {
+        assertEquals(Int.MIN_VALUE + 1, safePercentDelta(Long.MIN_VALUE + 1L, 1L))
+        assertEquals(Int.MAX_VALUE, safePercentDelta(Long.MAX_VALUE, 1L))
+        assertEquals(0, safePercentDelta(100L, 0L))
+    }
+
     @Test
     fun compactToman_formatsMillionsAndThousands() {
         assertEquals("۱۲٫۷ میلیون", compactToman(12_700_000L))
