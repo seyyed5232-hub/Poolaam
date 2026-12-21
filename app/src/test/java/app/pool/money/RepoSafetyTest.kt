@@ -68,6 +68,21 @@ class RepoSafetyTest {
     }
 
     @Test
+    fun persisted_transfer_group_requires_exactly_two_consistent_members() {
+        val outgoing = tx(10, 1, 1_000_000, "out", 103_000, "saved", 10)
+            .copy(fee = 3_000)
+        val incoming = tx(11, 2, 1_120_000, "in", 100_000, "saved", 10)
+        assertTrue(isValidTransferGroup(10, listOf(outgoing, incoming)))
+        assertFalse(isValidTransferGroup(10, listOf(outgoing)))
+        assertFalse(isValidTransferGroup(10, listOf(outgoing, incoming, incoming.copy(id = 12))))
+        assertFalse(isValidTransferGroup(10, listOf(outgoing, incoming.copy(status = "pending"))))
+        assertFalse(isValidTransferGroup(10, listOf(outgoing, incoming.copy(fee = 1))))
+        assertFalse(isValidTransferGroup(10, listOf(outgoing.copy(id = 99), incoming)))
+        assertFalse(isValidTransferGroup(10, listOf(outgoing, incoming.copy(accountId = 1))))
+        assertFalse(isValidTransferGroup(10, listOf(outgoing, incoming.copy(ts = 1_400_001))))
+    }
+
+    @Test
     fun transfer_pair_accepts_opposite_pending_accounts_with_valid_fee() {
         val out = tx(1, 10, 1_000_000, "out", 1_003_000)
         val incoming = tx(2, 20, 1_120_000, "in", 1_000_000)
