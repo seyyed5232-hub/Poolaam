@@ -61,11 +61,6 @@ private fun ExtraDb.Inst.remainingAmount(): Long =
 private fun safeFirstDue(ts: Long): Long =
     if (ts > 0L) ts else System.currentTimeMillis()
 
-internal fun MainActivity.fontSpaceMonoReport(): Typeface {
-    return try { Typeface.createFromAsset(assets, "space_mono_regular.ttf") }
-    catch (_: Throwable) { Typeface.MONOSPACE }
-}
-
 internal fun MainActivity.buildInstallments(c: LinearLayout) {
     try {
         buildInstallmentsInner(c)
@@ -115,7 +110,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
 
     val todayTv = TextView(act).apply {
         val jd = Jalali.fromMillis(System.currentTimeMillis())
-        text = iNumericText("امروز ${iFa(jd.jd)} ${Jalali.monthName(jd.jm)}", act.fontSpaceMonoReport())
+        text = iNumericText("امروز ${iFa(jd.jd)} ${Jalali.monthName(jd.jm)}", act.fontMono())
         setTextColor(Color.parseColor("#777777"))
         textSize = 12f
         typeface = act.fontText(400)
@@ -185,7 +180,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             text = iFmt(totalRemain)
             setTextColor(Color.parseColor("#AAAAAA"))
             textSize = 12f
-            typeface = act.fontSpaceMonoReport()
+            typeface = act.fontMono()
             layoutDirection = View.LAYOUT_DIRECTION_LTR
             gravity = Gravity.LEFT
         })
@@ -203,7 +198,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             (it.totalCount - it.paidCount).coerceAtLeast(0).toLong()
         }
         row2.addView(TextView(act).apply {
-            text = iNumericText(if (remainingCount == 0L) "تسویه شد" else "باقی‌مانده · ${iFa(remainingCount)} قسط", act.fontSpaceMonoReport())
+            text = iNumericText(if (remainingCount == 0L) "تسویه شد" else "باقی‌مانده · ${iFa(remainingCount)} قسط", act.fontMono())
             setTextColor(Color.parseColor("#777777"))
             textSize = 12f
             typeface = act.fontText(400)
@@ -214,7 +209,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         row2.addView(TextView(act).apply {
             text = if (nextDue != null) {
                 val jd = Jalali.fromMillis(safeFirstDue(nextDue.firstDueTs))
-                iNumericText("بعدی ${iFa(jd.jd)} ${Jalali.monthName(jd.jm)}", act.fontSpaceMonoReport())
+                iNumericText("بعدی ${iFa(jd.jd)} ${Jalali.monthName(jd.jm)}", act.fontMono())
             } else "تسویه شد"
             setTextColor(Color.parseColor("#777777"))
             textSize = 12f
@@ -297,7 +292,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         }
         // سمت راست: بدهی
         numsRow.addView(TextView(act).apply {
-            text = iNumericText("بدهی ${iFmt(debtSum)}", act.fontSpaceMonoReport())
+            text = iNumericText("بدهی ${iFmt(debtSum)}", act.fontMono())
             setTextColor(Color.parseColor("#777777"))
             textSize = 12f
             typeface = act.fontText(400)
@@ -310,14 +305,14 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             text = (if (net >= 0) "+" else "−") + iFmt(Math.abs(net))
             setTextColor(Color.parseColor("#777777"))
             textSize = 12f
-            typeface = act.fontSpaceMonoReport()
+            typeface = act.fontMono()
             layoutDirection = View.LAYOUT_DIRECTION_LTR
             gravity = Gravity.CENTER
         })
 
         // سمت چپ: طلب کاملاً چسبیده به لبه چپ
         numsRow.addView(TextView(act).apply {
-            text = iNumericText("طلب ${iFmt(claimSum)}", act.fontSpaceMonoReport())
+            text = iNumericText("طلب ${iFmt(claimSum)}", act.fontMono())
             setTextColor(Color.parseColor("#777777"))
             textSize = 12f
             typeface = act.fontText(400)
@@ -389,7 +384,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
                 text = iFmt(amountAbs)
                 setTextColor(ReportTokens.text)
                 textSize = 15f
-                typeface = act.fontSpaceMonoReport()
+                typeface = act.fontMono()
                 layoutDirection = View.LAYOUT_DIRECTION_LTR
                 gravity = Gravity.LEFT
             })
@@ -539,7 +534,7 @@ private fun buildInstallmentCard(
         text = iFmt(inst.instAmount)
         setTextColor(ReportTokens.text)
         textSize = 15f
-        typeface = act.fontSpaceMonoReport()
+        typeface = act.fontMono()
         layoutDirection = View.LAYOUT_DIRECTION_LTR
         gravity = Gravity.LEFT
     })
@@ -571,7 +566,7 @@ private fun buildInstallmentCard(
         progress.append(" · بعدی ${iFa(jd.jd)} ${Jalali.monthName(jd.jm)}")
     }
     row2.addView(TextView(act).apply {
-        text = iNumericText(progress.toString(), act.fontSpaceMonoReport())
+        text = iNumericText(progress.toString(), act.fontMono())
         setTextColor(Color.parseColor("#777777"))
         textSize = 12f
         typeface = act.fontText(400)
