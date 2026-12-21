@@ -91,6 +91,9 @@ object SmsParser {
             ?.filter { it.isDigit() }
             ?.takeIf { it.isNotEmpty() }
 
-        return Result(type, conv(amount), balance, hint)
+        val convertedAmount = conv(amount)
+        if (convertedAmount <= 0L) return null
+
+        return Result(type, convertedAmount, balance, hint)
     }
 }
