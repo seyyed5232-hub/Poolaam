@@ -58,6 +58,9 @@ internal fun settledPersonAmount(current: Long, payment: Long): Long {
     }
 }
 
+internal fun txMetaMemoMigrationSql(columns: Set<String>): String? =
+    if (txMetaNeedsMemoColumn(columns)) "ALTER TABLE tx_meta ADD COLUMN memo TEXT NOT NULL DEFAULT ''" else null
+
 object ExtraDb {
     data class Inst(
         val id: Long, val provider: String, val title: String,
@@ -156,9 +159,7 @@ object ExtraDb {
             d.rawQuery("PRAGMA table_info(tx_meta)", null).use { cur ->
                 while (cur.moveToNext()) txMetaColumns.add(cur.getString(1))
             }
-            if (txMetaNeedsMemoColumn(txMetaColumns)) {
-                d.execSQL("ALTER TABLE tx_meta ADD COLUMN memo TEXT NOT NULL DEFAULT ''")
-            }
+            txMetaMemoMigrationSql(txMetaColumns)?.let(d::execSQL)
             // Older versions deleted transactions without always clearing their
             // metadata. Remove only rows that no longer have a parent transaction.
             d.execSQL("DELETE FROM tx_meta WHERE tx_id NOT IN (SELECT id FROM tx)")
