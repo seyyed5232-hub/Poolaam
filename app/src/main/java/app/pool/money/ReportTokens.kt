@@ -95,7 +95,7 @@ object ReportTokens {
     const val heroSubSize = 12f
     const val stripHintSize = 12f
     const val legendSize = 12f
-    const val legendPctSize = 13.5f
+    const val legendPctSize = 12f
     const val chipSize = 12f
     const val rowLabelSize = 12.5f
     const val rowAmountSize = 12f
