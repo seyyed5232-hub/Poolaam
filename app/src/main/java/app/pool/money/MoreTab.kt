@@ -107,7 +107,7 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
         }
 
         val people = ExtraDb.people(this).filter { p ->
-            norm("${p.name} ${Math.abs(p.amount)} ${Money.fmt(Math.abs(p.amount))}").contains(q)
+            norm("${p.name} ${safeMagnitude(p.amount)} ${Money.fmt(safeMagnitude(p.amount))}").contains(q)
         }
         if (people.isNotEmpty()) {
             resBox.addView(txt("اشخاص (${people.size})", 11f, NC.MUTED, 400).apply {
@@ -115,7 +115,7 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
             })
             for (p in people) {
                 val sign = if (p.amount >= 0) "+" else "-"
-                val row = txt("${p.name} · $sign${Money.fmt(Math.abs(p.amount))}", 12f, NC.WHITE, 500)
+                val row = txt("${p.name} · $sign${Money.fmt(safeMagnitude(p.amount))}", 12f, NC.WHITE, 500)
                 row.setPadding(0, dp(act, 7), 0, dp(act, 7))
                 row.setOnClickListener {
                     tab = 2
