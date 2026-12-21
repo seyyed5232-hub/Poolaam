@@ -152,8 +152,10 @@ internal fun accountBalanceFromTransactions(transactions: List<Tx>): Long {
 internal fun isSmsTransferCandidate(tx: Tx): Boolean = tx.raw != "manual"
 
 internal fun hasUniqueMutualTransferMatch(current: Tx, candidate: Tx, reverseCandidates: List<Tx>): Boolean {
-    if (!isTransferPair(current, candidate)) return false
-    val matches = reverseCandidates.filter { isTransferPair(candidate, it) }
+    if (!isSmsTransferCandidate(candidate) || !isTransferPair(current, candidate)) return false
+    val matches = reverseCandidates.filter {
+        isSmsTransferCandidate(it) && isTransferPair(candidate, it)
+    }
     return matches.singleOrNull()?.id == current.id
 }
 
