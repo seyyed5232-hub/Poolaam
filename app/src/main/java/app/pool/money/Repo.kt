@@ -278,11 +278,21 @@ object Repo {
 
     @Synchronized
     fun deleteAllTx(c: Context) {
-        w(c).execSQL("DELETE FROM tx")
+        ExtraDb.ensure(c)
+        val d = w(c)
+        d.beginTransaction()
+        try {
+            d.execSQL("DELETE FROM tx_meta")
+            d.execSQL("DELETE FROM tx")
+            d.setTransactionSuccessful()
+        } finally {
+            d.endTransaction()
+        }
     }
 
     @Synchronized
     fun deleteTx(c: Context, id: Long): Boolean {
+        ExtraDb.ensure(c)
         val d = w(c)
         d.beginTransaction()
         return try {
@@ -293,6 +303,10 @@ object Repo {
                 if (cur.moveToFirst() && !cur.isNull(0)) cur.getLong(0) else null
             }
             val (where, arg) = txDeleteTarget(id, groupId)
+            d.execSQL(
+                "DELETE FROM tx_meta WHERE tx_id IN (SELECT id FROM tx WHERE $where)",
+                arrayOf(arg)
+            )
             val deleted = d.delete("tx", where, arrayOf(arg)) > 0
             if (deleted) d.setTransactionSuccessful()
             deleted
