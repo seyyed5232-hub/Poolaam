@@ -21,7 +21,10 @@ object SmsParser {
         return sb.toString()
     }
 
-    private fun toL(s: String): Long? = s.replace(",", "").toLongOrNull()
+    private fun toL(s: String): Long? {
+        if (s.contains(",") && !Regex("^[0-9]{1,3}(,[0-9]{3})+$").matches(s)) return null
+        return s.replace(",", "").toLongOrNull()
+    }
 
     private val otp = Regex("رمز|کد تایید|کد فعال|otp|cvv2", RegexOption.IGNORE_CASE)
     private val urlRe = Regex("(?i)(https?://|www\\.|\\.com|\\.ir|\\.net|\\.org|t\\.me/|bit\\.ly|splus\\.ir|digikala|snapp\\.ir)")
