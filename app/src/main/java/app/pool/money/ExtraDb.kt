@@ -46,7 +46,8 @@ object ExtraDb {
         val totalAmount: Long, val paidCount: Int, val totalCount: Int,
         val instAmount: Long, val firstDueTs: Long, val intervalDays: Int, val active: Boolean,
         val paymentAccount: String = "بانک تجارت", val remindBefore: Boolean = true,
-        val remindDue: Boolean = true, val remindAfter: Boolean = true
+        val remindDue: Boolean = true, val remindAfter: Boolean = true,
+        val anchorDay: Int = 0
     )
     data class Person(val id: Long, val name: String, val amount: Long)
     data class Asset(val id: Long, val kind: String, val amount: Long)
