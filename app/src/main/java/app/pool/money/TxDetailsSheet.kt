@@ -724,6 +724,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
     }
 
     root.onDismissRequest = { dlg.dismiss() }
+    applySpaceMonoDigits(root)
 
     dlg.setContentView(root)
     dlg.window?.apply {
