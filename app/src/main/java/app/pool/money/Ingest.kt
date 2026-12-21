@@ -18,8 +18,6 @@ object Ingest {
         receivedAt: Long = System.currentTimeMillis()
     ) {
         val parsed = SmsParser.parse(body) ?: return
-        if (SmsParser.isPromo(body)) return
-
         val account = Repo.accountFor(c, sender, parsed.hint)
         if (account == null) {
             if (parsed.balance != null) Notifier.unknown(c, sender, parsed)
