@@ -60,7 +60,7 @@ private fun makeField(
     et.setHintTextColor(NC.MUTED)
     et.hint = hint
     et.textSize = 14f
-    et.typeface = ctx.fontText(400)
+    et.typeface = if (numeric) ctx.fontMono() else ctx.fontText(400)
     et.setPadding(dp(ctx, 12), dp(ctx, 10), dp(ctx, 12), dp(ctx, 10))
     et.gravity = if (multiline) (Gravity.TOP or Gravity.RIGHT) else (Gravity.CENTER_VERTICAL or Gravity.RIGHT)
     et.inputType = when {
@@ -142,6 +142,7 @@ private fun Context.buildNothingDialog(title: String): Triple<Dialog, LinearLayo
         LinearLayout.LayoutParams.WRAP_CONTENT
     ).apply { topMargin = dp(ctx, 16) })
 
+    applySpaceMonoDigits(root)
     dlg.setContentView(root)
     dlg.window?.apply {
         setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
