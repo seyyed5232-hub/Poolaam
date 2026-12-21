@@ -99,6 +99,37 @@ class SqliteMigrationIntegrationTest {
     }
 
     @Test
+    fun installment_payment_eligibility_sql_rejects_invalid_legacy_rows() {
+        DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->
+            db.createStatement().use { statement ->
+                statement.execute(
+                    "CREATE TABLE installments (" +
+                        "id INTEGER PRIMARY KEY, active INTEGER, total_count INTEGER, paid_count INTEGER, " +
+                        "first_due_ts INTEGER, interval_days INTEGER, installment_amount INTEGER, total_amount INTEGER)"
+                )
+                statement.execute(
+                    "INSERT INTO installments VALUES " +
+                        "(1,1,2,0,1000,30,50,100)," +
+                        "(2,1,37,0,1000,30,50,1850)," +
+                        "(3,1,2,-1,1000,30,50,100)," +
+                        "(4,1,2,0,0,30,50,100)," +
+                        "(5,1,2,0,1000,0,50,100)," +
+                        "(6,1,2,0,1000,30,0,0)," +
+                        "(7,1,2,0,1000,30,50,99)," +
+                        "(8,0,2,0,1000,30,50,100)," +
+                        "(9,1,2,2,1000,30,50,100)"
+                )
+            }
+            val eligible = db.createStatement().executeQuery(
+                "SELECT id FROM installments WHERE $INSTALLMENT_PAYMENT_ELIGIBILITY"
+            )
+            val ids = ArrayList<Long>()
+            eligible.use { while (it.next()) ids.add(it.getLong(1)) }
+            assertEquals(listOf(1L), ids)
+        }
+    }
+
+    @Test
     fun legacy_database_gets_transfer_group_index_idempotently() {
         DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->
             db.createStatement().use {
