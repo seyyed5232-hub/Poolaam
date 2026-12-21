@@ -44,7 +44,9 @@ data class ReportData(
     val deltaPct: Int
         get() {
             if (prevTotal <= 0) return 0
-            return Math.round((prevTotal - total).toDouble() / prevTotal * 100).toInt()
+            return Math.round((prevTotal - total).toDouble() / prevTotal * 100)
+                .coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong())
+                .toInt()
         }
 
     val deltaSign: Int
