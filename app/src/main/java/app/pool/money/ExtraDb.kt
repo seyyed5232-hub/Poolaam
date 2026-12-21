@@ -79,18 +79,21 @@ object ExtraDb {
             d.execSQL(
                 "CREATE TABLE IF NOT EXISTS app_migrations (migration_key TEXT PRIMARY KEY, applied_at INTEGER NOT NULL DEFAULT 0)"
             )
-            fun migrationApplied(key: String, legacyPreference: String): Boolean {
-                val recordedInDb = d.rawQuery(
-                    "SELECT 1 FROM app_migrations WHERE migration_key=?",
-                    arrayOf(key)
-                ).use { it.moveToFirst() }
-                return recordedInDb || migrationPrefs.getBoolean(legacyPreference, false)
-            }
             fun markMigration(key: String) {
                 d.execSQL(
                     "INSERT OR IGNORE INTO app_migrations(migration_key,applied_at) VALUES(?,?)",
                     arrayOf(key, System.currentTimeMillis())
                 )
+            }
+            fun migrationApplied(key: String, legacyPreference: String): Boolean {
+                val recordedInDb = d.rawQuery(
+                    "SELECT 1 FROM app_migrations WHERE migration_key=?",
+                    arrayOf(key)
+                ).use { it.moveToFirst() }
+                if (recordedInDb) return true
+                val recordedInLegacyPrefs = migrationPrefs.getBoolean(legacyPreference, false)
+                if (recordedInLegacyPrefs) markMigration(key)
+                return recordedInLegacyPrefs
             }
             d.execSQL(
                 "CREATE TABLE IF NOT EXISTS installments (" +
