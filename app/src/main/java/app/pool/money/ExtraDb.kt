@@ -344,7 +344,6 @@ object ExtraDb {
 
     fun seedDemo(c: Context) {
         ensure(c)
-        val day = 86400000L
         val base = Jalali.todayStart()
 
         val (acc1, _) = ensureTwoAccounts(c)
@@ -367,7 +366,7 @@ object ExtraDb {
             )
             val offsets = listOf(0, 0, 0, 1, 2, 4, 6, 10, 18, 35, 48, 85, 140)
             for ((idx, item) in samples.withIndex()) {
-                val ts = base - offsets[idx] * day + (8 + (idx % 10)) * 3600000L + (idx * 7 % 60) * 60000L
+                val ts = advanceInstallmentDue(base, -offsets[idx]) + (8 + (idx % 10)) * 3600000L + (idx * 7 % 60) * 60000L
                 Repo.insertTx(
                     c,
                     Tx(
@@ -389,9 +388,9 @@ object ExtraDb {
         }
 
         if (insts(c).isEmpty()) {
-            addInst(c, "اسنپ پی", "لپ‌تاپ", 1_200_000, 6, base + 3 * day)
-            addInst(c, "دیجی‌پی", "هدفون", 650_000, 6, base + 6 * day)
-            addInst(c, "تارا", "لباس", 400_000, 4, base + 11 * day)
+            addInst(c, "اسنپ پی", "لپ‌تاپ", 1_200_000, 6, advanceInstallmentDue(base, 3))
+            addInst(c, "دیجی‌پی", "هدفون", 650_000, 6, advanceInstallmentDue(base, 6))
+            addInst(c, "تارا", "لباس", 400_000, 4, advanceInstallmentDue(base, 11))
         }
         if (people(c).isEmpty()) {
             addPerson(c, "علی", 500_000)
