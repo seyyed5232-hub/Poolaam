@@ -64,7 +64,7 @@ object InstallmentReminderScheduler {
         val inst = ExtraDb.insts(c).firstOrNull { it.id == id } ?: return
         if (!inst.active || inst.paidCount >= inst.totalCount || inst.firstDueTs <= 0L) return
         val due = atNineLocal(inst.firstDueTs)
-        val times = listOf(due - 3L * DAY_MS, due, due + DAY_MS)
+        val times = listOf(shiftLocalDays(due, -3), due, shiftLocalDays(due, 1))
         val enabled = listOf(inst.remindBefore, inst.remindDue, inst.remindAfter)
         val now = System.currentTimeMillis()
         val alarm = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
@@ -83,6 +83,12 @@ object InstallmentReminderScheduler {
             set(Calendar.MINUTE, 0)
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+
+    private fun shiftLocalDays(ts: Long, days: Int): Long =
+        Calendar.getInstance().apply {
+            timeInMillis = ts
+            add(Calendar.DAY_OF_YEAR, days)
         }.timeInMillis
 
     internal fun notificationId(id: Long, kind: Int): Int =
