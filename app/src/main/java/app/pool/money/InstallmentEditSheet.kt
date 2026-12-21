@@ -112,7 +112,7 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
     val amount=EditText(this).apply { setText(inst.instAmount.toString()); setTextColor(white); setHintTextColor(muted); textSize=50f; typeface=act.fontMono(); inputType=InputType.TYPE_CLASS_NUMBER; setSingleLine(true); background=null; gravity=Gravity.RIGHT or Gravity.CENTER_VERTICAL; textDirection=View.TEXT_DIRECTION_LTR; includeFontPadding=true; minWidth=0; setPadding(0,esDp(act,3),0,esDp(act,8)) }
     amountRow.addView(esText(act,"تومان",17f,muted).apply {
         gravity=Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-        translationY=esDp(act,3).toFloat()
+        translationY=esDp(act,-3).toFloat()
         setPadding(0,0,esDp(act,10),esDp(act,12))
     },LinearLayout.LayoutParams(-2,esDp(act,78)))
     amountRow.addView(amount,LinearLayout.LayoutParams(-2,esDp(act,78)))
