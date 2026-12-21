@@ -23,6 +23,7 @@ import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import kotlin.math.roundToInt
 
 private var selectedAccId: Long? = null
 private var smsCatState = "خوراکی"
