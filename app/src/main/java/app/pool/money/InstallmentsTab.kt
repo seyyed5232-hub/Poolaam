@@ -88,8 +88,107 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     c.setBackgroundColor(Color.BLACK)
     val all = ExtraDb.insts(act)
     val people = ExtraDb.people(act)
+    val forecast = forecastInstallments(all, System.currentTimeMillis())
+    val totalRemaining = all.filter(::isInstallmentScheduleValid).fold(0L) { total, inst ->
+        saturatingAdd(total, inst.remainingAmount())
+    }
+    val remainingInstallmentCount = all.filter(::isInstallmentScheduleValid).sumOf {
+        (it.totalCount - it.paidCount).coerceAtLeast(0).toLong()
+    }
 
-    // ===== Header: date only, title removed =====
+    // ===== Main header and quick actions =====
+    val top = LinearLayout(act).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        layoutDirection = View.LAYOUT_DIRECTION_RTL
+        setPadding(0, 0, 0, iDp(act, 16f))
+    }
+    top.addView(TextView(act).apply {
+        text = "■ اقساط"
+        setTextColor(ReportTokens.text)
+        textSize = 25f
+        typeface = act.fontText(700)
+        layoutDirection = View.LAYOUT_DIRECTION_RTL
+    }, LinearLayout.LayoutParams(0, -2, 1f))
+    val search = TextView(act).apply {
+        text = "⌕"
+        textSize = 24f
+        gravity = Gravity.CENTER
+        setTextColor(ReportTokens.text)
+        background = roundBg(ReportTokens.card, 0, 12)
+        isClickable = true
+        isFocusable = true
+    }
+    val add = TextView(act).apply {
+        text = "+"
+        textSize = 25f
+        gravity = Gravity.CENTER
+        setTextColor(ReportTokens.text)
+        background = roundBg(ReportTokens.card, 0, 12)
+        isClickable = true
+        isFocusable = true
+    }
+    top.addView(search, LinearLayout.LayoutParams(iDp(act, 46f), iDp(act, 46f)).apply { marginStart = iDp(act, 8f) })
+    top.addView(add, LinearLayout.LayoutParams(iDp(act, 46f), iDp(act, 46f)))
+    add.setOnClickListener { act.addInstDialog() }
+    c.addView(top)
+
+    val searchInput = android.widget.EditText(act).apply {
+        hint = "جست‌وجوی عنوان یا دسته‌بندی"
+        setHintTextColor(Color.parseColor("#777777"))
+        setTextColor(ReportTokens.text)
+        textSize = 13f
+        singleLine = true
+        background = roundBg(ReportTokens.card, 0, 12)
+        setPadding(iDp(act, 14f), iDp(act, 10f), iDp(act, 14f), iDp(act, 10f))
+        visibility = View.GONE
+    }
+    c.addView(searchInput, LinearLayout.LayoutParams(-1, iDp(act, 44f)).apply { bottomMargin = iDp(act, 12f) })
+    search.setOnClickListener {
+        searchInput.visibility = if (searchInput.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        if (searchInput.visibility == View.VISIBLE) searchInput.requestFocus()
+    }
+
+    // ===== Upcoming six-month summary and forecast =====
+    val summaryCard = LinearLayout(act).apply {
+        orientation = LinearLayout.VERTICAL
+        layoutDirection = View.LAYOUT_DIRECTION_RTL
+        background = roundBg(ReportTokens.card, 0, 16)
+        setPadding(iDp(act, 16f), iDp(act, 16f), iDp(act, 16f), iDp(act, 12f))
+    }
+    summaryCard.addView(TextView(act).apply {
+        text = "مانده‌ی کل اقساط"
+        setTextColor(Color.parseColor("#888888"))
+        textSize = 12f
+        typeface = act.fontText(400)
+    })
+    summaryCard.addView(TextView(act).apply {
+        text = iFmt(totalRemaining)
+        setTextColor(ReportTokens.text)
+        textSize = 34f
+        typeface = act.fontMono()
+        layoutDirection = View.LAYOUT_DIRECTION_LTR
+        gravity = Gravity.RIGHT
+        setPadding(0, iDp(act, 5f), 0, 0)
+    })
+    summaryCard.addView(TextView(act).apply {
+        text = "${iFa(remainingInstallmentCount)} قسط باقی‌مانده"
+        setTextColor(Color.parseColor("#888888"))
+        textSize = 11f
+        typeface = act.fontText(400)
+        setPadding(0, iDp(act, 3f), 0, iDp(act, 8f))
+    })
+    summaryCard.addView(TextView(act).apply {
+        text = "بار ماه‌های آینده"
+        setTextColor(Color.parseColor("#888888"))
+        textSize = 11f
+        typeface = act.fontText(400)
+        setPadding(0, iDp(act, 8f), 0, 0)
+    })
+    summaryCard.addView(InstallmentForecastView(act, forecast), LinearLayout.LayoutParams(-1, iDp(act, 112f)))
+    c.addView(summaryCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = iDp(act, 18f) })
+
+    // ===== Header: date =====
     val header = LinearLayout(act).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
@@ -120,6 +219,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         orientation = LinearLayout.VERTICAL
         layoutDirection = View.LAYOUT_DIRECTION_RTL
     }
+    val providerCards = ArrayList<Pair<String, LinearLayout>>()
 
     for ((providerName, items) in providerMap) {
         val card = LinearLayout(act).apply {
@@ -246,7 +346,20 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply { bottomMargin = iDp(act, 10f) })
+        providerCards.add(providerName to card)
     }
+    searchInput.addTextChangedListener(object : android.text.TextWatcher {
+        override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+            val q = s?.toString()?.trim().orEmpty()
+            providerCards.forEach { (name, view) ->
+                val match = q.isBlank() || name.contains(q, true) ||
+                    all.filter { it.provider == name }.any { it.title.contains(q, true) }
+                view.visibility = if (match) View.VISIBLE else View.GONE
+            }
+        }
+        override fun afterTextChanged(s: android.text.Editable?) = Unit
+    })
     if (all.isEmpty()) {
         c.addView(buildInstallmentsEmptyState(act), LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
@@ -671,6 +784,54 @@ private fun buildInstallmentCard(
     card.isLongClickable = false
 
     return card
+}
+
+private class InstallmentForecastView(
+    context: android.content.Context,
+    private val months: List<InstallmentForecastMonth>
+) : View(context) {
+    private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = iDpf(context, 1.5f) }
+    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = iDpf(context, 10f)
+        typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+    }
+    private val valuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = iDpf(context, 9f)
+        typeface = Typeface.create("monospace", Typeface.NORMAL)
+    }
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        if (months.isEmpty()) return
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val bottom = h - iDpf(context, 28f)
+        val top = iDpf(context, 12f)
+        val maxAmount = months.maxOfOrNull { it.amount }?.coerceAtLeast(1L) ?: 1L
+        val slot = w / months.size
+        months.forEachIndexed { index, month ->
+            val x = slot * (index + 0.5f)
+            val ratio = (month.amount.toDouble() / maxAmount.toDouble()).toFloat().coerceIn(0f, 1f)
+            val y = bottom - (bottom - top) * ratio
+            val active = index == 0
+            linePaint.color = if (active) ReportTokens.red else Color.rgb(115, 115, 115)
+            canvas.drawLine(x, bottom, x, y, linePaint)
+            linePaint.style = Paint.Style.FILL
+            canvas.drawCircle(x, y, iDpf(context, 3.5f), linePaint)
+            linePaint.style = Paint.Style.STROKE
+            textPaint.color = Color.rgb(125, 125, 125)
+            textPaint.textAlign = Paint.Align.CENTER
+            canvas.drawText(Jalali.monthName(month.month), x, h - iDpf(context, 14f), textPaint)
+            valuePaint.color = Color.rgb(145, 145, 145)
+            valuePaint.textAlign = Paint.Align.CENTER
+            val compact = if (month.amount >= 1_000_000L) String.format(Locale.US, "%.1fM", month.amount / 1_000_000.0)
+                else if (month.amount >= 1_000L) String.format(Locale.US, "%.0fK", month.amount / 1_000.0)
+                else month.amount.toString()
+            canvas.drawText(compact, x, h - iDpf(context, 1f), valuePaint)
+        }
+        linePaint.style = Paint.Style.STROKE
+        linePaint.color = Color.rgb(45, 45, 45)
+        canvas.drawLine(0f, bottom, w, bottom, linePaint)
+    }
 }
 
 private class SegmentBarView(private val c: android.content.Context) : View(c) {
