@@ -221,6 +221,15 @@ object Repo {
         ).use { if (it.moveToFirst()) toTx(it) else null }
 
     @Synchronized
+    fun transferPeer(c: Context, groupId: Long, excludingId: Long): Tx? {
+        if (groupId <= 0L || excludingId <= 0L) return null
+        return w(c).rawQuery(
+            "SELECT $TCOLS FROM tx WHERE group_id=? AND id<>? ORDER BY ts DESC,id DESC LIMIT 1",
+            arrayOf(groupId.toString(), excludingId.toString())
+        ).use { if (it.moveToFirst()) toTx(it) else null }
+    }
+
+    @Synchronized
     fun pendingCount(c: Context): Int =
         w(c).rawQuery("SELECT COUNT(*) FROM tx WHERE status='pending'", null).use {
             if (it.moveToFirst()) it.getInt(0) else 0
