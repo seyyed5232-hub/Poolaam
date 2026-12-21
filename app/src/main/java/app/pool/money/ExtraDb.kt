@@ -110,7 +110,7 @@ object ExtraDb {
         firstDueTs: Long,
         intervalDays: Int,
         paymentAccount: String = "بانک تجارت", remindBefore: Boolean = true,
-        remindDue: Boolean = true, remindAfter: Boolean = false, smsAutoPay: Boolean = true
+        remindDue: Boolean = true, remindAfter: Boolean = true, smsAutoPay: Boolean = true
     ): Boolean {
         require(provider.isNotBlank() && title.isNotBlank())
         require(instAmount > 0L && totalCount > 0 && paidCount in 0..totalCount)
