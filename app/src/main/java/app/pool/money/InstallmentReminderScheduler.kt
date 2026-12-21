@@ -61,7 +61,7 @@ object InstallmentReminderScheduler {
     fun scheduleFor(c: Context, id: Long) {
         cancelFor(c, id)
         val inst = ExtraDb.insts(c).firstOrNull { it.id == id } ?: return
-        if (!inst.active || inst.paidCount >= inst.totalCount || inst.firstDueTs <= 0L) return
+        if (!isInstallmentScheduleValid(inst) || !inst.active || inst.paidCount >= inst.totalCount) return
         val due = atNineLocal(inst.firstDueTs)
         val times = listOf(shiftLocalDays(due, -3), due, shiftLocalDays(due, 1))
         val enabled = listOf(inst.remindBefore, inst.remindDue, inst.remindAfter)
@@ -126,7 +126,7 @@ class InstallmentReminderReceiver : BroadcastReceiver() {
         if (id < 0L || dueTs <= 0L || kind !in 0..2) return
         val inst = ExtraDb.insts(c).firstOrNull { it.id == id } ?: return
         // Editing or paying advances the due date, invalidating all older alarms.
-        if (inst.firstDueTs != dueTs || inst.paidCount >= inst.totalCount) return
+        if (!isInstallmentScheduleValid(inst) || inst.firstDueTs != dueTs || inst.paidCount >= inst.totalCount) return
         val enabled = when (kind) {
             0 -> inst.remindBefore
             1 -> inst.remindDue
