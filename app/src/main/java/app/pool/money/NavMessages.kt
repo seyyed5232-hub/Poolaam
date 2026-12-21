@@ -133,7 +133,7 @@ internal fun localDayOrdinal(ts: Long): Long {
     return utc.timeInMillis / 86400000L
 }
 
-private fun daysBetweenLocal(fromTs: Long, toTs: Long): Int =
+internal fun daysBetweenLocal(fromTs: Long, toTs: Long): Int =
     (localDayOrdinal(toTs) - localDayOrdinal(fromTs)).toInt()
 
 private fun formatShamsiDate(ts: Long): String {
