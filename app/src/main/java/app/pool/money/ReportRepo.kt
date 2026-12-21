@@ -10,14 +10,21 @@ object ReportRepo {
         offset: Int,
         accountId: Long?
     ): ReportData {
-        val all = Repo.txs(ctx, Int.MAX_VALUE)
+        val now = System.currentTimeMillis()
+        val safeOffset = offset.coerceIn(0, ReportCalc.maxOffset(period))
+        val current = ReportCalc.periodRange(period, safeOffset, now)
+        val previous = if (safeOffset < ReportCalc.maxOffset(period)) {
+            ReportCalc.periodRange(period, safeOffset + 1, now)
+        } else current
+        val from = minOf(current.first, previous.first)
+        val to = maxOf(current.second, previous.second)
+        val all = Repo.txsBetween(ctx, from, to)
         return ReportCalc.buildReport(
             period = period,
-            offset = offset,
+            offset = safeOffset,
             accountId = accountId,
             allTxs = all,
-            now = System.currentTimeMillis()
+            now = now
         )
     }
 }
- 
