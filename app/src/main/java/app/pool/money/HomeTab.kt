@@ -620,7 +620,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     fun buildHeroFor(accId: Long?): LinearLayout {
         val selAcc = if (accId == null) null else railAccounts.firstOrNull { it.id == accId }
         val heroName = if (selAcc == null) "کیفت" else selAcc.name.removePrefix("بانک ").trim().ifEmpty { selAcc.name }
-        val heroBal = if (selAcc == null) accBal.values.sum() else (accBal[selAcc.id] ?: 0L)
+        val heroBal = if (selAcc == null) accBal.values.fold(0L, ::saturatingAdd) else (accBal[selAcc.id] ?: 0L)
 
         val heroWrap = LinearLayout(act)
         heroWrap.orientation = LinearLayout.VERTICAL
