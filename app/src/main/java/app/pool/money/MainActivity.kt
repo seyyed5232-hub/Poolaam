@@ -214,8 +214,8 @@ class MainActivity : Activity() {
                 }
             }
         }
-        fun manageCategories() {
-            val categories = ExtraDb.installmentCategories(this)
+        fun manageCategories() { manageInstallmentCategories() }
+        val categories = ExtraDb.installmentCategories(this)
             val labels = categories.map { it.name } + "＋ دسته جدید"
             if (labels.isEmpty()) return
             showNothingList("مدیریت دسته‌بندی‌ها", labels) { index ->
@@ -254,6 +254,45 @@ class MainActivity : Activity() {
                 }
                 categories.size -> openCreateCategory()
                 categories.size + 1 -> manageCategories()
+            }
+        }
+    }
+
+    internal fun manageInstallmentCategories() {
+        val categories = ExtraDb.installmentCategories(this)
+        val labels = categories.map { it.name } + "＋ دسته جدید"
+        showNothingList("مدیریت دسته‌بندی‌ها", labels) { index ->
+            val selected = categories.getOrNull(index)
+            if (selected == null) {
+                showNothingInput("دسته‌بندی جدید", hint = "نام دسته‌بندی") { raw ->
+                    val name = raw.trim()
+                    if (name.isBlank()) toast("نام دسته‌بندی را وارد کن")
+                    else if (ExtraDb.addInstallmentCategory(this, name) > 0L) {
+                        toast("دسته‌بندی اضافه شد")
+                        refresh(true)
+                    } else toast("ساخت دسته‌بندی انجام نشد")
+                }
+            } else {
+                showNothingList("دسته‌بندی · ${selected.name}", listOf("تغییر نام", "حذف دسته‌بندی", "بازگشت")) { action ->
+                    when (action) {
+                        0 -> showNothingInput("تغییر نام دسته‌بندی", initial = selected.name, hint = "نام جدید") { raw ->
+                            val name = raw.trim()
+                            if (name.isBlank()) toast("نام دسته‌بندی نمی‌تواند خالی باشد")
+                            else if (ExtraDb.renameInstallmentCategory(this, selected.id, name)) {
+                                toast("نام دسته‌بندی تغییر کرد")
+                                refresh(true)
+                            } else toast("تغییر نام انجام نشد؛ شاید این نام قبلاً وجود دارد")
+                        }
+                        1 -> showNothingList("حذف دسته‌بندی", listOf("حذف دسته‌بندی و نگه‌داشتن اقساط بدون دسته", "انصراف")) { confirm ->
+                            if (confirm == 0) {
+                                if (ExtraDb.deleteInstallmentCategory(this, selected.id)) {
+                                    toast("دسته‌بندی حذف شد؛ اقساط باقی مانده‌اند")
+                                    refresh(true)
+                                } else toast("حذف دسته‌بندی انجام نشد")
+                            }
+                        }
+                    }
+                }
             }
         }
     }
