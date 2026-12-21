@@ -169,9 +169,9 @@ internal object ManualTransactionSheet {
                         setPadding(0, dp(act,13), 0, dp(act,13))
                         setOnClickListener {
                             val amountText = edits[0].text.toString().map { ch ->
-                                when (ch) {
-                                    in '\\u06F0'..'\\u06F9' -> '0' + (ch - '\\u06F0')
-                                    in '\\u0660'..'\\u0669' -> '0' + (ch - '\\u0660')
+                                when (ch.code) {
+                                    in 0x06F0..0x06F9 -> ('0'.code + ch.code - 0x06F0).toChar()
+                                    in 0x0660..0x0669 -> ('0'.code + ch.code - 0x0660).toChar()
                                     else -> ch
                                 }
                             }.joinToString("").replace(",", "").replace("٬", "").trim()
