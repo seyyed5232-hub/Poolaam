@@ -25,7 +25,7 @@ private fun esText(c: android.content.Context, value: String, size: Float, color
 
 private class InstallmentGlyph(c: android.content.Context, private val kind: String, private val tint: Int) : View(c) {
     private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        color = tint; style = android.graphics.Paint.Style.STROKE; strokeWidth = esDp(c, 1.8f); strokeCap = android.graphics.Paint.Cap.ROUND; strokeJoin = android.graphics.Paint.Join.ROUND
+        color = tint; style = android.graphics.Paint.Style.STROKE; strokeWidth = esDp(c, 1.8f).toFloat(); strokeCap = android.graphics.Paint.Cap.ROUND; strokeJoin = android.graphics.Paint.Join.ROUND
     }
     override fun onDraw(canvas: android.graphics.Canvas) {
         super.onDraw(canvas)
