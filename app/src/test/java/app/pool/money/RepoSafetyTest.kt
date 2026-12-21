@@ -231,4 +231,13 @@ class RepoSafetyTest {
         assertFalse(isTransferPair(outgoing, incoming))
         assertFalse(isTransferPair(outgoing.copy(fee = 0), incoming.copy(fee = 1)))
     }
+
+    @Test
+    fun transfer_balance_moves_gross_outgoing_and_net_incoming_between_accounts() {
+        val outgoing = tx(10, 1, 1_000_000, "out", 103_000, "saved", 10)
+            .copy(fee = 3_000)
+        val incoming = tx(11, 2, 1_020_000, "in", 100_000, "saved", 10)
+        assertEquals(-103_000L, accountBalanceFromTransactions(listOf(outgoing)))
+        assertEquals(100_000L, accountBalanceFromTransactions(listOf(incoming)))
+    }
 }
