@@ -7,7 +7,6 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
-import android.os.Build
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
