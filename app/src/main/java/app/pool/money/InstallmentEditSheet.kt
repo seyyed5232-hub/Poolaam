@@ -298,11 +298,27 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
             start()
         }
     }
+    fun restoreSheet() {
+        root.animate().translationY(0f).alpha(1f).setDuration(180L)
+            .setInterpolator(PathInterpolator(0.2f,0f,0f,1f)).start()
+        ValueAnimator.ofFloat(dlg.window?.attributes?.dimAmount ?: 0f,0.60f).apply {
+            duration=180L
+            addUpdateListener { a ->
+                dlg.window?.let { w ->
+                    val lp=w.attributes
+                    lp.dimAmount=a.animatedValue as Float
+                    w.attributes=lp
+                }
+            }
+            start()
+        }
+    }
     fun closeSheet(force:Boolean=false) {
         if(isDismissing) return
         if(!force && dirty() && !saved) AlertDialog.Builder(act).setTitle("تغییرات ذخیره نشده")
             .setMessage("اگر خارج شوی، تغییرات انجام‌شده از بین می‌روند.")
-            .setNegativeButton("ادامه ویرایش",null).setPositiveButton("دور ریختن") { _,_ -> animateDismiss() }.show()
+            .setNegativeButton("ادامه ویرایش") { _,_ -> restoreSheet() }
+            .setPositiveButton("دور ریختن") { _,_ -> animateDismiss() }.show()
         else animateDismiss()
     }
     save.setOnClickListener {
