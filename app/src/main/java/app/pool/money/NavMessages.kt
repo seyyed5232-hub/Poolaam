@@ -31,6 +31,9 @@ internal fun faDigits(s: String): String {
 
 internal fun faNumS(n: Number): String = faDigits(n.toString())
 
+internal fun remainingInstallmentAmount(totalCount: Int, paidCount: Int, installmentAmount: Long): Long =
+    (totalCount - paidCount).coerceAtLeast(0).toLong() * installmentAmount
+
 fun compactToman(amount: Long): String {
     val abs = kotlin.math.abs(amount)
     return when {
@@ -281,7 +284,9 @@ object NavMessages {
     }
 
     fun report(ctx: Context): NavTab {
-        val selectedAccountId = ReportState.accountId
+        val savedAccountId = ctx.getSharedPreferences("report_prefs", Context.MODE_PRIVATE)
+            .getLong("account_id", -1L)
+        val selectedAccountId = if (savedAccountId >= 0L) savedAccountId else null
         val txs = Repo.txs(ctx, Int.MAX_VALUE).filter {
             it.status == "saved" && (selectedAccountId == null || it.accountId == selectedAccountId)
         }
@@ -552,7 +557,7 @@ object NavMessages {
         }
 
         val totalRemain = insts.sumOf {
-            (it.totalCount - it.paidCount).coerceAtLeast(0).toLong() * it.instAmount
+            remainingInstallmentAmount(it.totalCount, it.paidCount, it.instAmount)
         }
         if (totalRemain > 0) {
             val amt = compactToman(totalRemain)
