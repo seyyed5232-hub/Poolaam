@@ -24,6 +24,18 @@ data class Tx(
     val smsKey: String? = null
 )
 
+internal fun smsKeyMigrationStatements(oldVersion: Int, hasSmsKey: Boolean): List<String> {
+    if (oldVersion >= 2) return emptyList()
+    val statements = ArrayList<String>()
+    if (!hasSmsKey) statements.add("ALTER TABLE tx ADD COLUMN sms_key TEXT")
+    statements.add(
+        "UPDATE tx SET sms_key=NULL WHERE sms_key IS NOT NULL " +
+            "AND id NOT IN (SELECT MIN(id) FROM tx WHERE sms_key IS NOT NULL GROUP BY sms_key)"
+    )
+    statements.add("CREATE UNIQUE INDEX IF NOT EXISTS tx_sms_key_unique ON tx(sms_key) WHERE sms_key IS NOT NULL")
+    return statements
+}
+
 class Db private constructor(c: Context) : SQLiteOpenHelper(c.applicationContext, "pool.db", null, 3) {
     override fun onCreate(d: SQLiteDatabase) {
         d.execSQL(
@@ -42,22 +54,14 @@ class Db private constructor(c: Context) : SQLiteOpenHelper(c.applicationContext
     }
 
     override fun onUpgrade(d: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        if (oldVersion < 2) {
-            val hasSmsKey = d.rawQuery("PRAGMA table_info(tx)", null).use { cur ->
-                var found = false
-                while (cur.moveToNext()) if (cur.getString(1) == "sms_key") found = true
-                found
-            }
-            if (!hasSmsKey) d.execSQL("ALTER TABLE tx ADD COLUMN sms_key TEXT")
-            // Older installations may contain duplicate keys from repeated SMS
-            // delivery before the unique index existed. Keep one canonical row
-            // per key and clear only the duplicate key values; never delete transactions.
-            d.execSQL(
-                "UPDATE tx SET sms_key=NULL WHERE sms_key IS NOT NULL " +
-                    "AND id NOT IN (SELECT MIN(id) FROM tx WHERE sms_key IS NOT NULL GROUP BY sms_key)"
-            )
-            d.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS tx_sms_key_unique ON tx(sms_key) WHERE sms_key IS NOT NULL")
+        val hasSmsKey = d.rawQuery("PRAGMA table_info(tx)", null).use { cur ->
+            var found = false
+            while (cur.moveToNext()) if (cur.getString(1) == "sms_key") found = true
+            found
         }
+        // Keep the migration SQL in one testable source of truth. Duplicate
+        // deliveries retain their transactions; only duplicate keys are cleared.
+        smsKeyMigrationStatements(oldVersion, hasSmsKey).forEach(d::execSQL)
         if (oldVersion < 3) {
             d.execSQL("CREATE INDEX IF NOT EXISTS tx_account_ts ON tx(account_id,ts,id)")
         }
