@@ -222,7 +222,7 @@ object ExtraDb {
 
     fun addInstallmentCategory(c: Context, name: String): Long {
         val clean = name.trim()
-        require(clean.isNotBlank() && clean.length <= 40)
+        if (clean.isBlank() || clean.length > 40) return -1L
         ensure(c)
         val values = ContentValues().apply {
             put("name", clean)
@@ -237,7 +237,7 @@ object ExtraDb {
 
     fun renameInstallmentCategory(c: Context, id: Long, name: String): Boolean {
         val clean = name.trim()
-        require(clean.isNotBlank() && clean.length <= 40)
+        if (clean.isBlank() || clean.length > 40) return false
         ensure(c)
         return try {
             db(c).update("installment_categories", ContentValues().apply { put("name", clean) },
