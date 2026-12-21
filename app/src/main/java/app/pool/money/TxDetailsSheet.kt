@@ -744,8 +744,9 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
             background = roundBg(NC.WHITE, 0, 12)
             setPadding(0, dp(act, 12), 0, dp(act, 12))
             setOnClickListener {
-                Repo.setSaved(act, t.id)
-                Notifier.cancel(act, t.id)
+                if (Repo.setSaved(act, t.id)) {
+                    Notifier.cancel(act, t.id)
+                }
                 dlg.dismiss()
                 act.refresh(true)
             }
