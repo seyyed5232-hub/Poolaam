@@ -67,11 +67,18 @@ internal fun isTransferPair(a: Tx, b: Tx): Boolean {
     if (a.status !in listOf("pending", "saved") || b.status !in listOf("pending", "saved")) return false
     if (a.status == "saved" && b.status == "saved") return false
     if (a.groupId != null || b.groupId != null || a.accountId == b.accountId) return false
+    if (a.ts <= 0L || b.ts <= 0L || a.amount <= 0L || b.amount <= 0L) return false
     if (!((a.type == "out" && b.type == "in") || (a.type == "in" && b.type == "out"))) return false
-    if (kotlin.math.abs(a.ts - b.ts) > 5 * 60 * 1000L) return false
+
+    // Both timestamps are positive, so subtracting the smaller from the larger is safe.
+    val timeDifference = if (a.ts >= b.ts) a.ts - b.ts else b.ts - a.ts
+    if (timeDifference > 5 * 60 * 1000L) return false
+
     val outgoing = if (a.type == "out") a else b
     val incoming = if (a.type == "in") a else b
-    return outgoing.amount - incoming.amount in 0L..3000L
+    // Compare before subtracting so malformed/extreme values cannot wrap around.
+    return outgoing.amount >= incoming.amount &&
+        outgoing.amount - incoming.amount <= 3000L
 }
 
 internal fun saturatingAdd(a: Long, b: Long): Long = when {
@@ -279,11 +286,13 @@ object Repo {
         if (t.status != "pending" || t.groupId != null || t.type !in listOf("in", "out")) return null
         val other = if (t.type == "out") "in" else "out"
         val candidates = ArrayList<Tx>()
+        val windowStart = (t.ts - WINDOW).coerceAtLeast(1L)
+        val windowEnd = if (t.ts > Long.MAX_VALUE - WINDOW) Long.MAX_VALUE else t.ts + WINDOW
         w(c).rawQuery(
             "SELECT $TCOLS FROM tx WHERE status IN ('pending','saved') AND group_id IS NULL AND account_id != ? " +
-                "AND type = ? AND ts BETWEEN ? AND ? AND id != ? ORDER BY ABS(ts - ?) ASC",
-            arrayOf(t.accountId.toString(), other, (t.ts - WINDOW).toString(),
-                (t.ts + WINDOW).toString(), t.id.toString(), t.ts.toString())
+                "AND type = ? AND ts BETWEEN ? AND ? AND id != ?",
+            arrayOf(t.accountId.toString(), other, windowStart.toString(),
+                windowEnd.toString(), t.id.toString())
         ).use {
             while (it.moveToNext()) {
                 val candidate = toTx(it)
