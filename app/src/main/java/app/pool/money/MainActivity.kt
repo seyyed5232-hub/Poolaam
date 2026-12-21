@@ -244,7 +244,7 @@ class MainActivity : Activity() {
                     title,
                     amt,
                     cnt,
-                    Jalali.todayStart() + 86400000L * 5
+                    advanceInstallmentDue(Jalali.todayStart(), 5)
                 )
                 refresh(true)
             }
