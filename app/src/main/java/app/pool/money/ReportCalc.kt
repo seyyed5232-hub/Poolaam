@@ -206,8 +206,14 @@ object ReportCalc {
     ): ReportData {
         val safeOffset = offset.coerceIn(0, maxOffset(period))
         val filtered = allTxs.filter {
-            it.status == "saved" && it.type == "out" && it.groupId == null &&
+            it.status == "saved" && it.type == "out" &&
+                    (it.groupId == null || it.fee > 0L) &&
                     (accountId == null || it.accountId == accountId)
+        }.map {
+            if (it.groupId != null) it.copy(
+                amount = it.fee,
+                note = "انتقال · کارمزد انتقال · "
+            ) else it
         }
         val curRange = periodRange(period, safeOffset, now)
         val curStart = curRange.first
