@@ -82,10 +82,14 @@ object ExtraDb {
         c: Context, provider: String, title: String, instAmount: Long,
         totalCount: Int, firstDueTs: Long, intervalDays: Int = 30
     ): Long {
+        require(provider.isNotBlank() && title.isNotBlank())
+        require(instAmount > 0L && totalCount in 1..36)
+        require(firstDueTs > 0L && intervalDays > 0)
+        require(instAmount <= Long.MAX_VALUE / totalCount.toLong())
         ensure(c)
         val cv = ContentValues().apply {
-            put("provider", provider)
-            put("title", title)
+            put("provider", provider.trim())
+            put("title", title.trim())
             put("total_amount", instAmount * totalCount)
             put("paid_count", 0)
             put("total_count", totalCount)
@@ -118,7 +122,8 @@ object ExtraDb {
         remindDue: Boolean = true, remindAfter: Boolean = true, smsAutoPay: Boolean = true
     ): Boolean {
         require(provider.isNotBlank() && title.isNotBlank())
-        require(instAmount > 0L && totalCount > 0 && paidCount in 0..totalCount)
+        require(instAmount > 0L && totalCount in 1..36 && paidCount in 0..totalCount)
+        require(instAmount <= Long.MAX_VALUE / totalCount.toLong())
         require(firstDueTs > 0L && intervalDays > 0)
         ensure(c)
         val values = ContentValues().apply {
@@ -154,19 +159,36 @@ object ExtraDb {
         val d = db(c)
         d.beginTransaction()
         val changed = try {
-            // افزایش شمارنده در خود SQLite و به‌صورت یک UPDATE اتمیک انجام می‌شود.
-            // این روش از خواندن مقدار قدیمی و بازنویسی ناخواسته آن جلوگیری می‌کند.
-            val stmt = d.compileStatement(
-                "UPDATE installments SET " +
-                    "paid_count = paid_count + 1, " +
-                    "first_due_ts = first_due_ts + (interval_days * 86400000), " +
-                    "active = CASE WHEN paid_count + 1 >= total_count THEN 0 ELSE 1 END " +
-                    "WHERE id = ? AND active = 1 AND paid_count < total_count"
-            )
-            stmt.bindLong(1, id)
-            val updated = stmt.executeUpdateDelete() == 1
-            d.setTransactionSuccessful()
-            updated
+            val currentDue = d.rawQuery(
+                "SELECT first_due_ts,interval_days FROM installments " +
+                    "WHERE id=? AND active=1 AND paid_count<total_count",
+                arrayOf(id.toString())
+            ).use { cur ->
+                if (cur.moveToFirst()) Pair(cur.getLong(0), cur.getInt(1)) else null
+            }
+            if (currentDue == null) {
+                d.setTransactionSuccessful()
+                false
+            } else {
+                // Add calendar days rather than a fixed millisecond duration so DST
+                // changes cannot move the installment to the previous/next local date.
+                val nextDue = java.util.Calendar.getInstance().apply {
+                    timeInMillis = currentDue.first
+                    add(java.util.Calendar.DAY_OF_YEAR, currentDue.second)
+                }.timeInMillis
+                val stmt = d.compileStatement(
+                    "UPDATE installments SET " +
+                        "paid_count = paid_count + 1, " +
+                        "first_due_ts = ?, " +
+                        "active = CASE WHEN paid_count + 1 >= total_count THEN 0 ELSE 1 END " +
+                        "WHERE id = ? AND active = 1 AND paid_count < total_count"
+                )
+                stmt.bindLong(1, nextDue)
+                stmt.bindLong(2, id)
+                val updated = stmt.executeUpdateDelete() == 1
+                d.setTransactionSuccessful()
+                updated
+            }
         } finally {
             d.endTransaction()
         }
