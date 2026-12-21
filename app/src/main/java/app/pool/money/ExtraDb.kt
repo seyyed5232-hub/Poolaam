@@ -41,6 +41,11 @@ object ExtraDb {
         ensureColumn("remind_due", "INTEGER NOT NULL DEFAULT 1")
         ensureColumn("remind_after", "INTEGER NOT NULL DEFAULT 0")
         ensureColumn("sms_auto_pay", "INTEGER NOT NULL DEFAULT 1")
+        val migrationPrefs = c.getSharedPreferences("poolaam_migrations", Context.MODE_PRIVATE)
+        if (!migrationPrefs.getBoolean("all_installments_monthly_v1", false)) {
+            d.execSQL("UPDATE installments SET interval_days = 30")
+            migrationPrefs.edit().putBoolean("all_installments_monthly_v1", true).apply()
+        }
         d.execSQL("CREATE TABLE IF NOT EXISTS budgets (ym INTEGER PRIMARY KEY, amount INTEGER NOT NULL)")
         d.execSQL("CREATE TABLE IF NOT EXISTS people (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, amount INTEGER NOT NULL)")
         d.execSQL("CREATE TABLE IF NOT EXISTS assets (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, amount INTEGER NOT NULL)")
