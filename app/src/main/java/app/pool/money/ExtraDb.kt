@@ -322,7 +322,9 @@ object ExtraDb {
             put("interval_days", intervalDays)
             val dueDate = Jalali.fromMillis(firstDueTs)
             put("anchor_day", if (dueDate.jd == Jalali.daysInMonth(dueDate.jy, dueDate.jm)) 32 else dueDate.jd)
-            val resolvedCategoryId = categoryId ?: db(c).rawQuery(
+            val resolvedCategoryId = categoryId?.takeIf { id ->
+                db(c).rawQuery("SELECT 1 FROM installment_categories WHERE id=?", arrayOf(id.toString())).use { it.moveToFirst() }
+            } ?: db(c).rawQuery(
                 "SELECT id FROM installment_categories WHERE name=? COLLATE NOCASE",
                 arrayOf(provider.trim())
             ).use { cur -> if (cur.moveToFirst()) cur.getLong(0) else null }
