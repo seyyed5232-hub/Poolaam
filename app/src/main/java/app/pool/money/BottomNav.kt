@@ -684,6 +684,10 @@ class BottomNavBar(c: Context) : LinearLayout(c) {
         }
     }
 
+    fun updateTabs(tabData: Array<NavTab>) {
+        for (i in 0..3) tabs[i]?.bind(tabData[i], active = i == activeIndex)
+    }
+
     fun selectTab(newIdx: Int) {
         if (newIdx == activeIndex) return
         val old = activeIndex; activeIndex = newIdx
