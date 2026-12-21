@@ -99,6 +99,24 @@ class SqliteMigrationIntegrationTest {
     }
 
     @Test
+    fun legacy_database_gets_transfer_group_index_idempotently() {
+        DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->
+            db.createStatement().use {
+                it.execute("CREATE TABLE tx (id INTEGER PRIMARY KEY, group_id INTEGER)")
+            }
+            val migration = transferGroupIndexMigrationSql(oldVersion = 3)
+                ?: throw AssertionError("Version 3 database requires transfer group index")
+            db.createStatement().use { it.execute(migration); it.execute(migration) }
+
+            val indexes = db.createStatement().executeQuery("PRAGMA index_list(tx)")
+            val names = HashSet<String>()
+            indexes.use { while (it.next()) names.add(it.getString("name")) }
+            assertTrue(names.contains("tx_group_id"))
+            assertEquals(null as String?, transferGroupIndexMigrationSql(oldVersion = 4))
+        }
+    }
+
+    @Test
     fun sms_key_migration_is_not_reapplied_after_schema_version_two() {
         assertTrue(smsKeyMigrationStatements(oldVersion = 2, hasSmsKey = true).isEmpty())
     }
