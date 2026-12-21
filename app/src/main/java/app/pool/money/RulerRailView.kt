@@ -26,7 +26,7 @@ class RulerRailView(c: Context) : View(c) {
             offset = 0
             translateX = 0f
             anim?.cancel()
-            lastMajor = -1
+            lastTickIndex = Int.MIN_VALUE
             invalidate()
         }
     var offset: Int = 0
@@ -65,13 +65,14 @@ class RulerRailView(c: Context) : View(c) {
     private var dragging = false
     private var downPos = 0f
 
-    // برای تشخیص عبور از تیک‌های بزرگ
-    private var lastMajor = -1
+    // Tracks every small/major tick crossed while dragging.
+    private var lastTickIndex = Int.MIN_VALUE
 
     fun setOffsetFromOutside(newOffset: Int, animate: Boolean = false) {
         val maxOff = maxOffsets[periodIndex.coerceIn(0, 3)]
         val clamped = newOffset.coerceIn(0, maxOff)
         offset = clamped
+        lastTickIndex = (clamped * 4f).roundToInt()
         val target = clamped * stepPx()
         snapTo(target, animate)
     }
@@ -161,6 +162,7 @@ class RulerRailView(c: Context) : View(c) {
                 downX = event.x
                 downPos = translateX
                 dragging = false
+                lastTickIndex = (translateX / (stepPx() / 4f)).roundToInt()
                 velocityTracker?.recycle()
                 velocityTracker = VelocityTracker.obtain()
                 velocityTracker?.addMovement(event)
@@ -180,19 +182,21 @@ class RulerRailView(c: Context) : View(c) {
                     val newPos = (downPos - dx).coerceIn(0f, maxOff * stepPx)
                     translateX = newPos
                     invalidate()
+                    val minorStep = stepPx / 4f
+                    val tickIndex = (newPos / minorStep).roundToInt()
+                    if (tickIndex != lastTickIndex) {
+                        val isLongTick = tickIndex % 4 == 0
+                        performHapticFeedback(
+                            if (isLongTick) HapticFeedbackConstants.LONG_PRESS
+                            else HapticFeedbackConstants.CLOCK_TICK
+                        )
+                        lastTickIndex = tickIndex
+                    }
                     val newOff = (newPos / stepPx).roundToInt()
                     if (newOff != offset) {
                         offset = newOff
-                        // ✅ ویبره‌ی ریز برای هر offset
-                        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                         onOffsetChanged?.invoke(newOff)
                     }
-                    // ویبره‌ی قوی‌تر برای هر تیک بزرگ
-                    val majorIdx = (newPos / stepPx).roundToInt()
-                    if (majorIdx != lastMajor && lastMajor != -1) {
-                        performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
-                    }
-                    lastMajor = majorIdx
                 }
                 return true
             }
