@@ -33,6 +33,7 @@ class InstallmentDateTest {
         assertEquals(true, isInstallmentScheduleValid(valid))
         assertEquals(false, isInstallmentScheduleValid(valid.copy(totalCount = 37)))
         assertEquals(false, isInstallmentScheduleValid(valid.copy(totalAmount = 0L)))
+        assertEquals(false, isInstallmentScheduleValid(valid.copy(totalAmount = 99L)))
         assertEquals(false, isInstallmentScheduleValid(valid.copy(totalAmount = 101L)))
         assertEquals(false, isInstallmentScheduleValid(valid.copy(instAmount = Long.MAX_VALUE)))
         assertEquals(false, isInstallmentScheduleValid(valid.copy(paidCount = -1)))
