@@ -528,17 +528,34 @@ object Repo {
                     "SELECT 1 FROM tx WHERE group_id=? LIMIT 1", arrayOf(group.toString())
                 ).use { it.moveToFirst() }
                 if (!groupIdInUse) {
-                    if (peerAlreadySaved) {
-                        d.execSQL("UPDATE tx SET status='saved' WHERE id=?", arrayOf(inserted.id))
+                    val targetStatus = if (peerAlreadySaved) "saved" else "pending"
+                    val outValues = ContentValues().apply {
+                        put("group_id", group)
+                        put("fee", fee)
+                        put("status", targetStatus)
                     }
-                    d.execSQL("UPDATE tx SET group_id=?,fee=? WHERE id=?", arrayOf<Any>(group, fee, outgoing.id))
-                    d.execSQL("UPDATE tx SET group_id=?,fee=0 WHERE id=?", arrayOf<Any>(group, incoming.id))
+                    val inValues = ContentValues().apply {
+                        put("group_id", group)
+                        put("fee", 0L)
+                        put("status", targetStatus)
+                    }
+                    val outChanged = d.update(
+                        "tx", outValues, "id=? AND group_id IS NULL AND status=?",
+                        arrayOf(outgoing.id.toString(), outgoing.status)
+                    )
+                    val inChanged = d.update(
+                        "tx", inValues, "id=? AND group_id IS NULL AND status=?",
+                        arrayOf(incoming.id.toString(), incoming.status)
+                    )
+                    // A partially linked pair is never committed. Returning null
+                    // leaves the transaction unsuccessful, rolling back the SMS row too.
+                    if (outChanged != 1 || inChanged != 1) return null
                     linkedCurrent = if (inserted.id == outgoing.id) {
-                        inserted.copy(groupId = group, fee = fee, status = if (peerAlreadySaved) "saved" else inserted.status)
-                    } else inserted.copy(groupId = group, fee = 0L, status = if (peerAlreadySaved) "saved" else inserted.status)
+                        inserted.copy(groupId = group, fee = fee, status = targetStatus)
+                    } else inserted.copy(groupId = group, fee = 0L, status = targetStatus)
                     val linkedPeerTx = if (peer.id == outgoing.id) {
-                        peer.copy(groupId = group, fee = fee)
-                    } else peer.copy(groupId = group, fee = 0L)
+                        peer.copy(groupId = group, fee = fee, status = targetStatus)
+                    } else peer.copy(groupId = group, fee = 0L, status = targetStatus)
                     linkedPeer = transferPeerForNotification(linkedPeerTx, groupCreated = true)
                 }
             }
@@ -591,15 +608,16 @@ object Repo {
             val inChanged = inUpdate.executeUpdateDelete()
 
             linked = outChanged == 1 && inChanged == 1
-            if (linked) {
-                if (currentOut.status == "saved" || currentIn.status == "saved") {
-                    d.execSQL(
-                        "UPDATE tx SET status='saved' WHERE id IN (?,?)",
-                        arrayOf(currentOut.id, currentIn.id)
-                    )
-                }
-                d.setTransactionSuccessful()
+            if (linked && (currentOut.status == "saved" || currentIn.status == "saved")) {
+                val savedRows = d.update(
+                    "tx",
+                    ContentValues().apply { put("status", "saved") },
+                    "id IN (?,?) AND status IN ('pending','saved')",
+                    arrayOf(currentOut.id.toString(), currentIn.id.toString())
+                )
+                linked = savedRows == 2
             }
+            if (linked) d.setTransactionSuccessful()
         } finally {
             d.endTransaction()
         }
