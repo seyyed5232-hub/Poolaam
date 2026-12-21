@@ -162,8 +162,10 @@ internal fun pendingTransferDisplayRows(pending: List<Tx>): List<Tx> {
     return result.sortedWith(compareByDescending<Tx> { it.ts }.thenByDescending { it.id })
 }
 
-internal fun txDeleteTarget(id: Long, groupId: Long?): Pair<String, String> =
-    if (groupId != null) "group_id = ?" to groupId.toString()
+internal fun txDeleteTarget(id: Long, groupId: Long?, groupMembers: List<Tx> = emptyList()): Pair<String, String> =
+    if (groupId != null && isValidTransferGroup(groupId, groupMembers) &&
+        groupMembers.any { it.id == id }
+    ) "group_id = ?" to groupId.toString()
     else "id = ?" to id.toString()
 
 object Repo {
@@ -415,7 +417,15 @@ object Repo {
             ).use { cur ->
                 if (cur.moveToFirst() && !cur.isNull(0)) cur.getLong(0) else null
             }
-            val (where, arg) = txDeleteTarget(id, groupId)
+            val groupMembers = if (groupId == null) emptyList() else {
+                val members = ArrayList<Tx>()
+                d.rawQuery(
+                    "SELECT $TCOLS FROM tx WHERE group_id=?",
+                    arrayOf(groupId.toString())
+                ).use { while (it.moveToNext()) members.add(toTx(it)) }
+                members
+            }
+            val (where, arg) = txDeleteTarget(id, groupId, groupMembers)
             d.execSQL(
                 "DELETE FROM tx_meta WHERE tx_id IN (SELECT id FROM tx WHERE $where)",
                 arrayOf(arg)
