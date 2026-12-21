@@ -289,7 +289,7 @@ object ExtraDb {
             val currentDue = d.rawQuery(
                 "SELECT first_due_ts,interval_days,anchor_day FROM installments " +
                     "WHERE id=? AND active=1 AND total_count BETWEEN 1 AND 36 AND paid_count>=0 AND paid_count<total_count " +
-                    "AND first_due_ts>0 AND interval_days>0",
+                    "AND first_due_ts>0 AND interval_days>0 AND inst_amount>0 AND total_amount>0",
                 arrayOf(id.toString())
             ).use { cur ->
                 if (cur.moveToFirst()) Triple(cur.getLong(0), cur.getInt(1), cur.getInt(2)) else null
@@ -306,7 +306,8 @@ object ExtraDb {
                         "first_due_ts = ?, " +
                         "active = CASE WHEN paid_count + 1 >= total_count THEN 0 ELSE 1 END " +
                         "WHERE id = ? AND active = 1 AND total_count BETWEEN 1 AND 36 AND paid_count >= 0 " +
-                            "AND paid_count < total_count AND first_due_ts > 0 AND interval_days > 0"
+                            "AND paid_count < total_count AND first_due_ts > 0 AND interval_days > 0 " +
+                            "AND inst_amount > 0 AND total_amount > 0"
                 )
                 stmt.bindLong(1, nextDue)
                 stmt.bindLong(2, id)
