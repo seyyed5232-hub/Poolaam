@@ -187,6 +187,83 @@ class ReportCalcTest {
     }
 
 
+    private fun assertReportReconciles(report: ReportData) {
+        fun sum(values: Iterable<Long>): Long = values.fold(0L, ::saturatingAdd)
+
+        assertEquals(report.total, sum(report.categoryTotals.asIterable()))
+        assertEquals(report.total, sum(report.rows.map { it.total }))
+        for (categoryIndex in report.categoryTotals.indices) {
+            assertEquals(
+                "current category index=$categoryIndex",
+                report.categoryTotals[categoryIndex],
+                sum(report.rows.map { it.amounts.getOrElse(categoryIndex) { 0L } })
+            )
+        }
+
+        assertEquals(report.prevTotal, sum(report.prevCategoryTotals.asIterable()))
+        assertEquals(report.prevTotal, sum(report.rows.map { it.prevTotal }))
+        for (categoryIndex in report.prevCategoryTotals.indices) {
+            assertEquals(
+                "previous category index=$categoryIndex",
+                report.prevCategoryTotals[categoryIndex],
+                sum(report.rows.map { it.prevAmounts.getOrElse(categoryIndex) { 0L } })
+            )
+        }
+    }
+
+    @Test
+    fun report_rows_and_categories_reconcile_for_every_period_with_other_categories() {
+        val now = shamsi(1405, 9, 26) + 3600_000L
+        for (period in ReportPeriod.values()) {
+            val current = ReportCalc.periodRange(period, 0, now)
+            val previous = ReportCalc.periodRange(period, 1, now)
+            val txs = buildList {
+                listOf("الف", "ب", "ج", "د", "هـ", "و").forEachIndexed { index, category ->
+                    add(tx(
+                        id = (index + 1).toLong(),
+                        ts = current.first + (index + 1) * 3600_000L,
+                        amount = (index + 1) * 10_000L,
+                        note = "هزینه · $category · "
+                    ))
+                }
+                listOf("ز", "ح", "ط", "ی", "ک").forEachIndexed { index, category ->
+                    add(tx(
+                        id = (index + 20).toLong(),
+                        ts = previous.first + (index + 1) * 3600_000L,
+                        amount = (index + 2) * 7_000L,
+                        note = "هزینه · $category · "
+                    ))
+                }
+            }
+
+            val report = ReportCalc.buildReport(period, 0, null, txs, now)
+            assertReportReconciles(report)
+            assertTrue("other bucket should exist for $period", report.categories.any { it.isOther })
+        }
+    }
+
+    @Test
+    fun valid_transfer_fee_is_reconciled_without_counting_transferred_principal() {
+        val now = shamsi(1405, 9, 26) + 3600_000L
+        val day = shamsi(1405, 9, 20)
+        val ordinary = tx(1, day, 20_000L, "خرید · خوراکی · ")
+        val outgoing = tx(10, day + 60_000L, 103_000L, "انتقال · انتقال · ", groupId = 10L)
+            .copy(fee = 3_000L)
+        val incoming = tx(11, day + 60_000L, 100_000L, "واریز · انتقال · ", type = "in", groupId = 10L)
+            .copy(accountId = 2L)
+        val report = ReportCalc.buildReport(
+            ReportPeriod.MONTH,
+            0,
+            null,
+            listOf(ordinary, outgoing, incoming),
+            now
+        )
+
+        assertEquals(23_000L, report.total)
+        assertEquals(3_000L, report.categories.first { it.name == "کارمزد انتقال" }.total)
+        assertReportReconciles(report)
+    }
+
     @Test
     fun delta_percentage_clamps_when_large_expense_exceeds_previous_period() {
         val now = shamsi(1405, 9, 26) + 3600_000L
