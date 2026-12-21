@@ -38,6 +38,16 @@ class SmsParserTest {
     }
 
     @Test
+    fun rejects_rial_amounts_that_round_down_to_zero_toman() {
+        assertNull(SmsParser.parse("برداشت 1 ریال"))
+        assertNull(SmsParser.parse("برداشت 9 ریال"))
+
+        val minimumConvertible = SmsParser.parse("برداشت 10 ریال")
+        assertEquals("out", minimumConvertible?.type)
+        assertEquals(1L, minimumConvertible?.amount)
+    }
+
+    @Test
     fun still_parses_a_direct_amount_after_a_transaction_keyword() {
         val result = SmsParser.parse("برداشت: 50000 ریال")
         assertEquals("out", result?.type)
