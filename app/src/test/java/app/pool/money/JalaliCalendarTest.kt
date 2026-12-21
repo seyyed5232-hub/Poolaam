@@ -55,6 +55,15 @@ class JalaliCalendarTest {
     }
 
     @Test
+    fun from_millis_accepts_both_supported_calendar_year_boundaries() {
+        val first = Jalali.toMillis(-61, 1, 1)
+        val lastDay = Jalali.daysInMonth(3177, 12)
+        val last = Jalali.toMillis(3177, 12, lastDay)
+        assertEquals(Jalali.JDate(-61, 1, 1), Jalali.fromMillis(first))
+        assertEquals(Jalali.JDate(3177, 12, lastDay), Jalali.fromMillis(last))
+    }
+
+    @Test
     fun from_millis_rejects_extreme_timestamps_before_calendar_arithmetic() {
         for (timestamp in listOf(Long.MIN_VALUE, Long.MAX_VALUE)) {
             var rejected = false
