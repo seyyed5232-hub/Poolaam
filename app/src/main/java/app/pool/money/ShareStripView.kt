@@ -158,7 +158,7 @@ class ShareStripView(c: Context) : View(c) {
         val totalGap = gap * (categories.size - 1).coerceAtLeast(0)
         val usableW = (w - totalGap).coerceAtLeast(1f)
 
-        val total = categories.sumOf { it.total }.coerceAtLeast(1L)
+        val total = categories.fold(0L) { total, category -> saturatingAdd(total, category.total) }.coerceAtLeast(1L)
         val weights = FloatArray(categories.size) { i ->
             categories[i].total.toFloat() / total.toFloat()
         }
