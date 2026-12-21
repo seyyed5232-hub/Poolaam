@@ -265,6 +265,35 @@ class ReportCalcTest {
     }
 
     @Test
+    fun account_filter_counts_only_its_own_expenses_and_valid_transfer_fee() {
+        val now = shamsi(1405, 9, 26) + 3600_000L
+        val day = shamsi(1405, 9, 20)
+        val ordinary = tx(1, day, 20_000L, "خرید · خوراکی · ")
+        val validOut = tx(10, day + 60_000L, 103_000L, "انتقال · انتقال · ", groupId = 10L)
+            .copy(fee = 3_000L)
+        val validIn = tx(11, day + 60_000L, 100_000L, "واریز · انتقال · ", type = "in", groupId = 10L)
+            .copy(accountId = 2L)
+        val malformedOut = tx(20, day + 120_000L, 80_000L, "انتقال · انتقال · ", groupId = 20L)
+        val malformedIn = tx(21, day + 120_000L, 79_000L, "واریز · انتقال · ", type = "in", groupId = 20L)
+            .copy(accountId = 2L)
+
+        val txs = listOf(ordinary, validOut, validIn, malformedOut, malformedIn)
+        val accountOne = ReportCalc.buildReport(
+            ReportPeriod.MONTH, 0, 1L, txs, now
+        )
+        val accountTwo = ReportCalc.buildReport(
+            ReportPeriod.MONTH, 0, 2L, txs, now
+        )
+
+        // Account 1: ordinary expense + valid transfer fee + malformed outgoing as full expense.
+        assertEquals(103_000L, accountOne.total)
+        assertReportReconciles(accountOne)
+        // The receiving account has no outgoing expense from this transfer group.
+        assertEquals(0L, accountTwo.total)
+        assertReportReconciles(accountTwo)
+    }
+
+    @Test
     fun delta_percentage_clamps_when_large_expense_exceeds_previous_period() {
         val now = shamsi(1405, 9, 26) + 3600_000L
         val txs = listOf(
