@@ -89,7 +89,7 @@ class RepoSafetyTest {
         val extra = tx(12, 3, 1_130_000, "in", 100_000, "pending", 10)
         assertEquals(listOf(out), pendingTransferDisplayRows(listOf(out, incoming)))
         assertEquals(listOf(out, incoming, extra), pendingTransferDisplayRows(listOf(out, incoming, extra)))
-        assertEquals(listOf(out, incoming.copy(group = null)), pendingTransferDisplayRows(listOf(out, incoming.copy(group = null))))
+        assertEquals(listOf(out, incoming.copy(groupId = null)), pendingTransferDisplayRows(listOf(out, incoming.copy(groupId = null))))
     }
 
     @Test
