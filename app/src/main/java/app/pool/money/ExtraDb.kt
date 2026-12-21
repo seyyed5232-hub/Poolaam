@@ -181,6 +181,18 @@ object ExtraDb {
         require(instAmount <= Long.MAX_VALUE / totalCount.toLong())
         require(firstDueTs > 0L && intervalDays > 0)
         ensure(c)
+        val database = db(c)
+        val previousAnchor = database.rawQuery(
+            "SELECT first_due_ts,anchor_day FROM installments WHERE id=?",
+            arrayOf(id.toString())
+        ).use { cur ->
+            if (cur.moveToFirst() && cur.getLong(0) == firstDueTs && cur.getInt(1) in 1..32) {
+                cur.getInt(1)
+            } else null
+        }
+        val dueDate = Jalali.fromMillis(firstDueTs)
+        val nextAnchor = previousAnchor
+            ?: if (dueDate.jd == Jalali.daysInMonth(dueDate.jy, dueDate.jm)) 32 else dueDate.jd
         val values = ContentValues().apply {
             put("provider", provider.trim())
             put("title", title.trim())
@@ -190,15 +202,14 @@ object ExtraDb {
             put("paid_count", paidCount)
             put("first_due_ts", firstDueTs)
             put("interval_days", intervalDays)
-            val dueDate = Jalali.fromMillis(firstDueTs)
-            put("anchor_day", if (dueDate.jd == Jalali.daysInMonth(dueDate.jy, dueDate.jm)) 32 else dueDate.jd)
+            put("anchor_day", nextAnchor)
             put("active", if (paidCount < totalCount) 1 else 0)
             put("payment_account", paymentAccount.trim())
             put("remind_before", if (remindBefore) 1 else 0)
             put("remind_due", if (remindDue) 1 else 0)
             put("remind_after", if (remindAfter) 1 else 0)
         }
-        val changed = db(c).update("installments", values, "id = ?", arrayOf(id.toString())) == 1
+        val changed = database.update("installments", values, "id = ?", arrayOf(id.toString())) == 1
         if (changed) InstallmentReminderScheduler.scheduleFor(c, id)
         return changed
     }
