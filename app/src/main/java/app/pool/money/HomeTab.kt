@@ -787,13 +787,17 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
                 val time = Jalali.formatTime(tx.ts)
                 val accName = rawAccounts.firstOrNull { it.id == tx.accountId }?.name ?: "حساب"
                 val sub = if (tx.groupId != null) {
-                    val peer = allTxs.firstOrNull { it.groupId == tx.groupId && it.id != tx.id }
-                    val outTx = if (tx.type == "out") tx else peer
-                    val inTx = if (tx.type == "in") tx else peer
-                    val fromName = rawAccounts.firstOrNull { it.id == outTx?.accountId }?.name ?: accName
-                    val toName = rawAccounts.firstOrNull { it.id == inTx?.accountId }?.name
-                        ?: rawAccounts.firstOrNull { it.id == peer?.accountId }?.name ?: "?"
-                    listOf("از $fromName به $toName", time).joinToString(" · ")
+                    val peers = allTxs.filter { it.groupId == tx.groupId && it.id != tx.id }
+                    val peer = peers.singleOrNull()
+                    if (peer == null || peer.type == tx.type) {
+                        listOf("گروه انتقال نامعتبر", time).joinToString(" · ")
+                    } else {
+                        val outTx = if (tx.type == "out") tx else peer
+                        val inTx = if (tx.type == "in") tx else peer
+                        val fromName = rawAccounts.firstOrNull { it.id == outTx.accountId }?.name ?: accName
+                        val toName = rawAccounts.firstOrNull { it.id == inTx.accountId }?.name ?: "?"
+                        listOf("از $fromName به $toName", time).joinToString(" · ")
+                    }
                 } else {
                     val cat = catOf(tx)
                     if (accId == null) {
@@ -868,18 +872,9 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     ).apply { topMargin = dp(act, 10) })
 
     val rawPending = Repo.pendingTxs(this)
-    val groupedPending = LinkedHashMap<Long, Tx>()
-    for (t in rawPending.sortedBy { it.id }) {
-        if (t.groupId != null) {
-            val existing = groupedPending[t.groupId!!]
-            if (existing == null || (existing.type != "out" && t.type == "out")) {
-                groupedPending[t.groupId!!] = t
-            }
-        } else {
-            groupedPending[-t.id] = t
-        }
-    }
-    val pendingList = groupedPending.values.sortedBy { it.id }
+    // Collapse only structurally valid two-row transfer groups. Malformed legacy
+    // groups remain visible row-by-row instead of silently hiding extra members.
+    val pendingList = pendingTransferDisplayRows(rawPending)
     val pendingIds = pendingList.map { it.id }
     pendingOrder.removeAll { it !in pendingIds }
     for (id in pendingIds) if (id !in pendingOrder) pendingOrder.add(id)
