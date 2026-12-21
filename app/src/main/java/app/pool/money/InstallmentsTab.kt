@@ -138,7 +138,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         setHintTextColor(Color.parseColor("#777777"))
         setTextColor(ReportTokens.text)
         textSize = 13f
-        singleLine = true
+        setSingleLine(true)
         background = roundBg(ReportTokens.card, 0, 12)
         setPadding(iDp(act, 14f), iDp(act, 10f), iDp(act, 14f), iDp(act, 10f))
         visibility = View.GONE
