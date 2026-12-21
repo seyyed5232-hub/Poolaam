@@ -10,6 +10,8 @@ class JalaliDateTest {
         assertNotNull(Jalali.parseIso("1403/12/30"))
         assertNotNull(Jalali.parseIso("1405/01/31"))
         assertNotNull(Jalali.parseIso("1405/07/30"))
+        assertNotNull(Jalali.parseIso("۱۴۰۳/۱۲/۳۰"))
+        assertNotNull(Jalali.parseIso("١٤٠٣/١٢/٣٠"))
     }
 
     @Test
