@@ -702,8 +702,8 @@ private class BalanceBarView(private val c: android.content.Context) : View(c) {
 
 
 /**
- * Empty state is intentionally isolated from the installment list and its data flow.
- * The small canvas animation is decorative only and releases its animator when detached.
+ * Lightweight empty state: composed only from standard Views so an empty
+ * installment list never touches installment-card or database rendering code.
  */
 private fun buildInstallmentsEmptyState(act: MainActivity): LinearLayout {
     val root = LinearLayout(act).apply {
@@ -713,30 +713,90 @@ private fun buildInstallmentsEmptyState(act: MainActivity): LinearLayout {
         setPadding(0, iDp(act, 8f), 0, iDp(act, 18f))
     }
 
-    root.addView(InstallmentsEmptyArtworkView(act), LinearLayout.LayoutParams(
-        iDp(act, 112f), iDp(act, 112f)
-    ))
-
-    val headlineText = "فعلاً خبری از قسط نیست"
-    val accentStart = headlineText.indexOf("قسط")
-    val headline = TextView(act).apply {
-        text = android.text.SpannableString(headlineText).apply {
-            setSpan(
-                android.text.style.ForegroundColorSpan(ReportTokens.red),
-                accentStart,
-                accentStart + "قسط".length,
-                android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
-            )
+    val artwork = FrameLayout(act)
+    val backCard = View(act).apply {
+        background = android.graphics.drawable.GradientDrawable().apply {
+            setColor(Color.parseColor("#101010"))
+            setStroke(iDp(act, 1f), Color.parseColor("#292929"))
+            cornerRadius = iDp(act, 8f).toFloat()
         }
-        setTextColor(Color.parseColor("#EEEEEE"))
-        textSize = 19f
-        typeface = act.fontText(400)
+    }
+    artwork.addView(backCard, FrameLayout.LayoutParams(iDp(act, 56f), iDp(act, 68f), Gravity.CENTER).apply {
+        leftMargin = iDp(act, 9f)
+        topMargin = iDp(act, 8f)
+    })
+    val frontCard = LinearLayout(act).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(iDp(act, 12f), iDp(act, 13f), iDp(act, 12f), 0)
+        background = android.graphics.drawable.GradientDrawable().apply {
+            setColor(Color.parseColor("#151515"))
+            setStroke(iDp(act, 1f), Color.parseColor("#414141"))
+            cornerRadius = iDp(act, 8f).toFloat()
+        }
+    }
+    repeat(3) { index ->
+        frontCard.addView(View(act).apply {
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(if (index == 0) Color.parseColor("#555555") else Color.parseColor("#363636"))
+                cornerRadius = iDp(act, 2f).toFloat()
+            }
+        }, LinearLayout.LayoutParams(iDp(act, if (index == 1) 30f else 22f), iDp(act, 2f)).apply {
+            bottomMargin = iDp(act, 8f)
+        })
+    }
+    artwork.addView(frontCard, FrameLayout.LayoutParams(iDp(act, 56f), iDp(act, 68f), Gravity.CENTER).apply {
+        rightMargin = iDp(act, 8f)
+        bottomMargin = iDp(act, 5f)
+    })
+    val redDot = View(act).apply {
+        background = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.OVAL
+            setColor(ReportTokens.red)
+        }
+    }
+    artwork.addView(redDot, FrameLayout.LayoutParams(iDp(act, 9f), iDp(act, 9f), Gravity.CENTER).apply {
+        leftMargin = iDp(act, 49f)
+        bottomMargin = iDp(act, 55f)
+    })
+    root.addView(artwork, LinearLayout.LayoutParams(iDp(act, 112f), iDp(act, 112f)))
+
+    // A soft pulse on the red marker; cancel it as soon as the state leaves the window.
+    var pulse: android.animation.ValueAnimator? = null
+    root.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+        override fun onViewAttachedToWindow(v: View) {
+            if (pulse?.isRunning == true) return
+            pulse = android.animation.ValueAnimator.ofFloat(0.45f, 1f).apply {
+                duration = 1100L
+                repeatCount = android.animation.ValueAnimator.INFINITE
+                repeatMode = android.animation.ValueAnimator.REVERSE
+                addUpdateListener { redDot.alpha = it.animatedValue as Float }
+                start()
+            }
+        }
+        override fun onViewDetachedFromWindow(v: View) {
+            pulse?.cancel()
+            pulse = null
+        }
+    })
+
+    val headlineRow = LinearLayout(act).apply {
+        orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER
-        textAlignment = View.TEXT_ALIGNMENT_CENTER
         layoutDirection = View.LAYOUT_DIRECTION_RTL
         setPadding(0, iDp(act, 18f), 0, 0)
     }
-    root.addView(headline)
+    fun headlinePart(value: String, color: Int) = TextView(act).apply {
+        text = value
+        setTextColor(color)
+        textSize = 19f
+        typeface = act.fontText(400)
+        gravity = Gravity.CENTER
+        includeFontPadding = false
+    }
+    headlineRow.addView(headlinePart("فعلاً خبری از ", Color.parseColor("#EEEEEE")))
+    headlineRow.addView(headlinePart("قسط", ReportTokens.red))
+    headlineRow.addView(headlinePart(" نیست", Color.parseColor("#EEEEEE")))
+    root.addView(headlineRow)
 
     root.addView(TextView(act).apply {
         text = "اولین قسطت رو از همین‌جا اضافه کن."
@@ -749,7 +809,6 @@ private fun buildInstallmentsEmptyState(act: MainActivity): LinearLayout {
         setPadding(0, iDp(act, 8f), 0, 0)
     })
 
-    // A restrained red signal under the copy ties the state to Poolaam's accent.
     root.addView(View(act).apply {
         background = android.graphics.drawable.GradientDrawable().apply {
             setColor(ReportTokens.red)
@@ -761,86 +820,4 @@ private fun buildInstallmentsEmptyState(act: MainActivity): LinearLayout {
     })
 
     return root
-}
-
-private class InstallmentsEmptyArtworkView(context: android.content.Context) : View(context) {
-    private val density = resources.displayMetrics.density
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private var phase = 0f
-    private var animator: android.animation.ValueAnimator? = null
-
-    private fun d(value: Float) = value * density
-
-    override fun onAttachedToWindow() {
-        super.onAttachedToWindow()
-        if (animator?.isRunning == true) return
-        animator = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 2400L
-            repeatCount = android.animation.ValueAnimator.INFINITE
-            repeatMode = android.animation.ValueAnimator.REVERSE
-            interpolator = android.view.animation.AccelerateDecelerateInterpolator()
-            addUpdateListener {
-                phase = it.animatedValue as Float
-                invalidate()
-            }
-            start()
-        }
-    }
-
-    override fun onDetachedFromWindow() {
-        animator?.cancel()
-        animator = null
-        super.onDetachedFromWindow()
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
-        val cx = width / 2f
-        val cy = height / 2f
-        val bob = d(3f) * kotlin.math.sin(phase * Math.PI).toFloat()
-        canvas.save()
-        canvas.translate(cx, cy + bob)
-
-        // Quiet stacked-paper silhouette.
-        paint.style = Paint.Style.FILL
-        paint.color = Color.parseColor("#101010")
-        canvas.drawRoundRect(-d(31f), -d(34f), d(35f), d(39f), d(8f), d(8f), paint)
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = d(1.2f)
-        paint.color = Color.parseColor("#292929")
-        canvas.drawRoundRect(-d(31f), -d(34f), d(35f), d(39f), d(8f), d(8f), paint)
-
-        canvas.save()
-        canvas.rotate(-7f)
-        paint.style = Paint.Style.FILL
-        paint.color = Color.parseColor("#151515")
-        canvas.drawRoundRect(-d(34f), -d(40f), d(30f), d(33f), d(8f), d(8f), paint)
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = d(1.2f)
-        paint.color = Color.parseColor("#414141")
-        canvas.drawRoundRect(-d(34f), -d(40f), d(30f), d(33f), d(8f), d(8f), paint)
-        canvas.restore()
-
-        // Receipt lines.
-        paint.style = Paint.Style.STROKE
-        paint.strokeCap = Paint.Cap.ROUND
-        paint.strokeWidth = d(2f)
-        paint.color = Color.parseColor("#555555")
-        canvas.drawLine(-d(18f), -d(18f), d(5f), -d(18f), paint)
-        paint.color = Color.parseColor("#363636")
-        canvas.drawLine(-d(18f), -d(7f), d(17f), -d(7f), paint)
-        canvas.drawLine(-d(18f), d(4f), d(8f), d(4f), paint)
-
-        // Animated red pulse and the small accent marker.
-        val pulse = 0.5f + 0.5f * kotlin.math.sin(phase * Math.PI * 2.0).toFloat()
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = d(1.5f)
-        paint.color = Color.argb((35 + pulse * 55).toInt(), 229, 32, 46)
-        canvas.drawCircle(d(19f), -d(25f), d(12f + pulse * 4f), paint)
-        paint.style = Paint.Style.FILL
-        paint.color = ReportTokens.red
-        canvas.drawCircle(d(19f), -d(25f), d(4.5f), paint)
-
-        canvas.restore()
-    }
 }
