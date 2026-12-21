@@ -225,15 +225,13 @@ object NavMessages {
         }
 
         val insts = ExtraDb.insts(ctx)
-        val overdueCount = insts.sumOf { inst ->
-            overdueInstallmentCount(
-                inst.firstDueTs,
-                inst.intervalDays,
-                (inst.totalCount - inst.paidCount).coerceAtLeast(0),
-                todayStart,
-                inst.anchorDay
-            )
-        }
+        val overdueCount = insts.fold(0L) { total, inst ->
+            saturatingAdd(total, overdueInstallmentCount(
+                inst.firstDueTs, inst.intervalDays,
+                (inst.totalCount.toLong() - inst.paidCount.toLong()).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(),
+                todayStart, inst.anchorDay
+            ).toLong())
+        }.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         if (overdueCount > 0) {
             if (overdueCount == 1) {
                 val overdueInst = insts.first { it.firstDueTs < todayStart }
@@ -563,15 +561,13 @@ object NavMessages {
         val todayInsts = sorted.filter { daysBetweenLocal(todayStart, it.firstDueTs) == 0 }
         val tomorrowInsts = sorted.filter { daysBetweenLocal(todayStart, it.firstDueTs) == 1 }
 
-        val overdueInstallments = overdue.sumOf { inst ->
-            overdueInstallmentCount(
-                inst.firstDueTs,
-                inst.intervalDays,
-                (inst.totalCount - inst.paidCount).coerceAtLeast(0),
-                todayStart,
-                inst.anchorDay
-            )
-        }
+        val overdueInstallments = overdue.fold(0L) { total, inst ->
+            saturatingAdd(total, overdueInstallmentCount(
+                inst.firstDueTs, inst.intervalDays,
+                (inst.totalCount.toLong() - inst.paidCount.toLong()).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(),
+                todayStart, inst.anchorDay
+            ).toLong())
+        }.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         if (overdueInstallments > 0) {
             if (overdueInstallments == 1 && overdue.size == 1) {
                 val o = overdue.first()
