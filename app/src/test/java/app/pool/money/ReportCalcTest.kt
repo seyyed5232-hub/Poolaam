@@ -147,7 +147,24 @@ class ReportCalcTest {
             tx(5, shamsi(1405, 9, 21), 50_000)
         )
         val r = ReportCalc.buildReport(ReportPeriod.MONTH, 0, null, txs, now)
-        assertEquals(155_000L, r.total)
+        assertEquals(450_000L, r.total)
+    }
+
+    @Test
+    fun report_uses_validated_group_ids_even_when_transfer_peer_is_outside_range() {
+        val now = shamsi(1405, 9, 26) + 3600_000L
+        val validOut = tx(10, shamsi(1405, 9, 20), 103_000, groupId = 10L)
+            .copy(fee = 3_000L)
+        val malformedOut = tx(20, shamsi(1405, 9, 21), 80_000, groupId = 20L)
+        val report = ReportCalc.buildReport(
+            ReportPeriod.MONTH,
+            0,
+            null,
+            listOf(validOut, malformedOut),
+            now,
+            validTransferGroups = setOf(10L)
+        )
+        assertEquals(83_000L, report.total)
     }
 
     @Test
