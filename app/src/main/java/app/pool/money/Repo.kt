@@ -149,6 +149,30 @@ object Repo {
     }
 
     @Synchronized
+    fun txsBetween(c: Context, fromInclusive: Long, toExclusive: Long): List<Tx> {
+        val out = ArrayList<Tx>()
+        w(c).rawQuery(
+            "SELECT $TCOLS FROM tx WHERE ts >= ? AND ts < ? ORDER BY ts DESC,id DESC",
+            arrayOf(fromInclusive.toString(), toExclusive.toString())
+        ).use {
+            while (it.moveToNext()) out.add(toTx(it))
+        }
+        return out
+    }
+
+    @Synchronized
+    fun hasSavedExpense(c: Context, accountId: Long?): Boolean {
+        val sql = if (accountId == null) {
+            "SELECT 1 FROM tx WHERE status='saved' AND type='out' AND (group_id IS NULL OR fee>0) LIMIT 1"
+        } else {
+            "SELECT 1 FROM tx WHERE status='saved' AND type='out' AND (group_id IS NULL OR fee>0) AND account_id=? LIMIT 1"
+        }
+        return w(c).rawQuery(sql, if (accountId == null) null else arrayOf(accountId.toString())).use {
+            it.moveToFirst()
+        }
+    }
+
+    @Synchronized
     fun accountBalance(c: Context, accountId: Long): Long {
         val d = w(c)
         val latest = d.rawQuery(
