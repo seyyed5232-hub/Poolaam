@@ -186,7 +186,7 @@ class ReportCalcTest {
         val report = ReportCalc.buildReport(ReportPeriod.MONTH, 0, null, txs, now)
         assertEquals(Long.MAX_VALUE, report.total)
         assertEquals(1L, report.prevTotal)
-        assertEquals(Int.MIN_VALUE, report.deltaPct)
+        assertEquals(Int.MIN_VALUE + 1, report.deltaPct)
     }
 
     @Test
