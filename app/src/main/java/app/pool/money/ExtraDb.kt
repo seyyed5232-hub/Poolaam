@@ -66,7 +66,9 @@ internal const val INSTALLMENT_PAYMENT_ELIGIBILITY = "active=1 AND total_count B
 
 internal fun isInstallmentScheduleValid(inst: ExtraDb.Inst): Boolean =
     inst.totalCount in 1..36 && inst.paidCount in 0..inst.totalCount &&
-        inst.totalAmount > 0L && inst.instAmount > 0L &&
+        inst.instAmount > 0L &&
+        inst.instAmount <= Long.MAX_VALUE / inst.totalCount.toLong() &&
+        inst.totalAmount == inst.instAmount * inst.totalCount.toLong() &&
         inst.firstDueTs > 0L && inst.intervalDays > 0 &&
         try { Jalali.fromMillis(inst.firstDueTs); true } catch (_: IllegalArgumentException) { false }
 
