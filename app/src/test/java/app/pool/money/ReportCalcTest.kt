@@ -81,6 +81,14 @@ class ReportCalcTest {
     }
 
     @Test
+    fun month_rows_respect_30_day_months() {
+        val now = shamsi(1405, 7, 15) + 3600_000L
+        val r = ReportCalc.buildReport(ReportPeriod.MONTH, 0, null, emptyList(), now)
+        assertEquals(6, r.rows.size)
+        assertEquals("۲۶–۳۰", r.rows.last().label)
+    }
+
+    @Test
     fun month_rows_respect_31_day_months() {
         val now = shamsi(1405, 1, 15) + 3600_000L
         val r = ReportCalc.buildReport(ReportPeriod.MONTH, 0, null, emptyList(), now)
