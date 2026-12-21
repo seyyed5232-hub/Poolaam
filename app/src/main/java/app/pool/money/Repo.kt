@@ -36,7 +36,12 @@ internal fun smsKeyMigrationStatements(oldVersion: Int, hasSmsKey: Boolean): Lis
     return statements
 }
 
-class Db private constructor(c: Context) : SQLiteOpenHelper(c.applicationContext, "pool.db", null, 3) {
+internal fun transferGroupIndexSql(): String = "CREATE INDEX IF NOT EXISTS tx_group_id ON tx(group_id)"
+
+internal fun transferGroupIndexMigrationSql(oldVersion: Int): String? =
+    if (oldVersion < 4) transferGroupIndexSql() else null
+
+class Db private constructor(c: Context) : SQLiteOpenHelper(c.applicationContext, "pool.db", null, 4) {
     override fun onCreate(d: SQLiteDatabase) {
         d.execSQL(
             "CREATE TABLE accounts (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, " +
@@ -50,6 +55,7 @@ class Db private constructor(c: Context) : SQLiteOpenHelper(c.applicationContext
         )
         d.execSQL("CREATE INDEX tx_ts ON tx(ts)")
         d.execSQL("CREATE INDEX tx_account_ts ON tx(account_id,ts,id)")
+        d.execSQL(transferGroupIndexSql())
         d.execSQL("CREATE UNIQUE INDEX tx_sms_key_unique ON tx(sms_key) WHERE sms_key IS NOT NULL")
     }
 
@@ -65,6 +71,7 @@ class Db private constructor(c: Context) : SQLiteOpenHelper(c.applicationContext
         if (oldVersion < 3) {
             d.execSQL("CREATE INDEX IF NOT EXISTS tx_account_ts ON tx(account_id,ts,id)")
         }
+        transferGroupIndexMigrationSql(oldVersion)?.let(d::execSQL)
     }
 
     companion object {
