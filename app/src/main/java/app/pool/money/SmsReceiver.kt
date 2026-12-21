@@ -3,6 +3,7 @@ package app.pool.money
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import android.provider.Telephony
 
 class SmsReceiver : BroadcastReceiver() {
@@ -12,9 +13,11 @@ class SmsReceiver : BroadcastReceiver() {
         if (msgs.isEmpty()) return
         val body = msgs.joinToString("") { it.messageBody ?: "" }
         val sender = msgs[0].originatingAddress ?: ""
+        val receivedAt = msgs.minOfOrNull { it.timestampMillis } ?: System.currentTimeMillis()
         try {
-            Ingest.handle(c, sender, body)
+            Ingest.handle(c, sender, body, receivedAt)
         } catch (e: Exception) {
+            Log.e("PoolaamSms", "Failed to process incoming bank SMS", e)
         }
     }
 }
