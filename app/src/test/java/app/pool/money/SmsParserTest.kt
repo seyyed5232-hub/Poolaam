@@ -78,6 +78,9 @@ class SmsParserTest {
     @Test
     fun rejects_otp_and_promotional_messages_without_a_balance() {
         assertNull(SmsParser.parse("رمز پویا: ۱۲۳۴۵۶"))
+        assertNull(SmsParser.parse("رمز‌پویا: ۱۲۳۴۵۶"))
+        assertNull(SmsParser.parse("رمز یکبار مصرف: ۱۲۳۴۵۶"))
+        assertNull(SmsParser.parse("کد تایید: ۱۲۳۴۵۶"))
         assertNull(SmsParser.parse("جشنواره تخفیف ویژه، برای خرید کلیک کنید"))
     }
 
