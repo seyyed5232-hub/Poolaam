@@ -36,11 +36,15 @@ internal fun remainingInstallmentAmount(totalCount: Int, paidCount: Int, install
 
 internal fun overdueInstallmentCount(firstDueTs: Long, intervalDays: Int, remainingCount: Int, todayStart: Long, anchorDay: Int = 0): Int {
     if (intervalDays <= 0 || remainingCount <= 0) return 0
+    val effectiveAnchor = if (anchorDay in 1..32) anchorDay else {
+        val firstDate = Jalali.fromMillis(firstDueTs)
+        if (firstDate.jd == Jalali.daysInMonth(firstDate.jy, firstDate.jm)) 32 else firstDate.jd
+    }
     var due = firstDueTs
     var count = 0
     while (count < remainingCount && due < todayStart) {
         count++
-        due = advanceInstallmentDue(due, intervalDays, anchorDay)
+        due = advanceInstallmentDue(due, intervalDays, effectiveAnchor)
     }
     return count
 }
