@@ -156,6 +156,25 @@ class NavMessagesTest {
     }
 
     @Test
+    fun monthly_due_dates_match_jalali_month_lengths_across_multiple_years() {
+        for (year in 1400..1410) {
+            for (month in 1..12) {
+                val sourceLength = Jalali.daysInMonth(year, month)
+                val nextYear = if (month == 12) year + 1 else year
+                val nextMonth = if (month == 12) 1 else month + 1
+                val targetLength = Jalali.daysInMonth(nextYear, nextMonth)
+                for (day in 1..sourceLength) {
+                    val due = Jalali.toMillis(year, month, day, 10, 20)
+                    val next = Jalali.fromMillis(advanceInstallmentDue(due, 30))
+                    val expectedDay = if (day == sourceLength) targetLength else minOf(day, targetLength)
+                    assertEquals("year=$year month=$month day=$day", Jalali.JDate(nextYear, nextMonth, expectedDay), next)
+                    assertEquals("year=$year month=$month day=$day", "10:20", Jalali.formatTime(advanceInstallmentDue(due, 30)))
+                }
+            }
+        }
+    }
+
+    @Test
     fun overdue_installment_count_never_exceeds_unpaid_installments() {
         val firstDue = Jalali.toMillis(1405, 1, 1)
         val today = advanceInstallmentDue(firstDue, 365)
