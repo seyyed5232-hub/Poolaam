@@ -81,7 +81,7 @@ private fun pickVariant(id: String, dayOfYear: Int, variants: List<String>): Str
 private fun dayOfYearShamsi(todayStart: Long): Int {
     val jd = Jalali.fromMillis(todayStart)
     val startYear = Jalali.toMillis(jd.jy, 1, 1)
-    return ((todayStart - startYear) / 86400000L).toInt().coerceAtLeast(0) + 1
+    return (localDayOrdinal(todayStart) - localDayOrdinal(startYear)).toInt().coerceAtLeast(0) + 1
 }
 
 private fun shamsiMonthRange(refTs: Long): Pair<Long, Long> {
@@ -608,7 +608,7 @@ object NavMessages {
             todayInsts.isNotEmpty() -> "امروز"
             tomorrowInsts.isNotEmpty() -> "فردا"
             next != null -> {
-                val d = ((next.firstDueTs - todayStart) / 86400000L).toInt()
+                val d = daysBetweenLocal(todayStart, next.firstDueTs)
                 if (d in 2..30) "${faNumS(d)} روز" else "آزاد"
             }
             else -> "تمام"
@@ -654,8 +654,8 @@ object NavMessages {
 
             val remain = budget - monthOut
             if (remain > 0) {
-                val totalDays = ((monthRange.second - monthRange.first) / 86400000L).toInt().coerceAtLeast(1)
-                val passedDays = ((todayStart - monthRange.first) / 86400000L).toInt().coerceAtLeast(0)
+                val totalDays = (localDayOrdinal(monthRange.second) - localDayOrdinal(monthRange.first)).toInt().coerceAtLeast(1)
+                val passedDays = (localDayOrdinal(todayStart) - localDayOrdinal(monthRange.first)).toInt().coerceAtLeast(0)
                 val leftDays = (totalDays - passedDays).coerceAtLeast(1)
                 val daily = remain / leftDays
                 if (daily > 0) {
