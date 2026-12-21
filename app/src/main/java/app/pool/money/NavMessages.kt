@@ -234,7 +234,13 @@ object NavMessages {
         }.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         if (overdueCount > 0) {
             if (overdueCount == 1) {
-                val overdueInst = insts.first { it.firstDueTs < todayStart }
+                val overdueInst = insts.first { inst ->
+                    overdueInstallmentCount(
+                        inst.firstDueTs, inst.intervalDays,
+                        (inst.totalCount.toLong() - inst.paidCount.toLong()).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(),
+                        todayStart, inst.anchorDay
+                    ) > 0
+                }
                 val late = daysBetweenLocal(overdueInst.firstDueTs, todayStart).coerceAtLeast(1)
                 val prov = shortName(overdueInst.provider)
                 defs.add(MsgDef("home_inst_overdue", "inst", 1, true, "قسط $prov ${faNumS(late)} روز معوقه", "قسط معوق", "معوق", true))
