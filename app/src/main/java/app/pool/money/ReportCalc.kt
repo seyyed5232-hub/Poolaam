@@ -120,6 +120,16 @@ object ReportCalc {
         }
     }
 
+    internal fun averageDivisor(period: ReportPeriod, periodStart: Long?): Int = when (period) {
+        ReportPeriod.DAY -> 1
+        ReportPeriod.WEEK -> 7
+        ReportPeriod.MONTH -> periodStart?.let {
+            val date = Jalali.fromMillis(it)
+            Jalali.daysInMonth(date.jy, date.jm)
+        } ?: 30
+        ReportPeriod.YEAR -> 12
+    }
+
     fun categoryNameOf(tx: Tx): String {
         val parts = tx.note.split("·").map { it.trim() }
         val name = parts.getOrNull(1).orEmpty()
