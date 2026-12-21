@@ -74,6 +74,7 @@ class AddLeverView(c: Context) : FrameLayout(c) {
     private var startPos = 0f
     private var zone = -1
     private var lastZone = -1
+    private var lastRailTick = Int.MIN_VALUE
     private var anim: ValueAnimator? = null
     private var nudgeAnim: ValueAnimator? = null
     private var colorAnim: ValueAnimator? = null
@@ -210,15 +211,31 @@ class AddLeverView(c: Context) : FrameLayout(c) {
         return minOf(2, ((raw - zoneStart) / cw).toInt())
     }
 
+    private fun railTickIndex(position: Float): Int {
+        val inner = railW - railStroke * 2f
+        val cw = (inner - zoneEndGap - zoneStart) / 3f
+        val tickStep = cw / 6f
+        val thumbCenterFromRight = thumbMargin + thumbSize / 2f + position
+        return ((thumbCenterFromRight - zoneStart) / tickStep).roundToInt()
+    }
+
     private fun moveThumbTo(newX: Float, fromTouch: Boolean) {
         xPos = newX
         requestLayout()
+        if (fromTouch) {
+            val tickIndex = railTickIndex(xPos)
+            if (tickIndex != lastRailTick) {
+                val isLongTick = tickIndex >= 0 && tickIndex <= 18 && tickIndex % 6 == 0
+                haptic.performHapticFeedback(
+                    if (isLongTick) HapticFeedbackConstants.LONG_PRESS
+                    else HapticFeedbackConstants.CLOCK_TICK
+                )
+                lastRailTick = tickIndex
+            }
+        }
         val newZone = computeZone(xPos)
         if (newZone != lastZone) {
             lastZone = newZone
-            if (fromTouch) {
-                haptic.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-            }
             // تغییر رنگ دسته و خطوط و برچسب‌ها با 200/150ms
             animateColors(newZone)
             updateCaption(newZone)
@@ -272,6 +289,7 @@ class AddLeverView(c: Context) : FrameLayout(c) {
             MotionEvent.ACTION_DOWN -> {
                 downX = event.x
                 startPos = xPos
+                lastRailTick = railTickIndex(xPos)
                 dragging = false
                 anim?.cancel()
                 nudgeAnim?.cancel()
