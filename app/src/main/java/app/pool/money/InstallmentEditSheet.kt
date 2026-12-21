@@ -183,14 +183,14 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
     
     body.addView(fields,LinearLayout.LayoutParams(-1,-2).apply { topMargin=esDp(act,18) })
 
-    val reminderTitle=esText(act,"یادآور",13f,muted).apply { setPadding(0,esDp(act,22),0,esDp(act,10)) }
+    val reminderTitle=esText(act,"یادآور",12f,muted).apply { setPadding(0,esDp(act,22),0,esDp(act,10)) }
     body.addView(reminderTitle)
     val reminders=LinearLayout(act).apply { orientation=LinearLayout.VERTICAL; background=esBg(group,esDp(act,18)); setPadding(esDp(act,14),esDp(act,4),esDp(act,14),esDp(act,4)) }
     fun reminderRow(text:String, glyph:String, initial:Boolean, changed:(Boolean)->Unit) {
         var checked=initial
         val row=LinearLayout(act).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; setPadding(0,esDp(act,10),0,esDp(act,10)) }
-        row.addView(esGlyph(act,glyph,muted,34))
-        row.addView(esText(act,text,13f,white),LinearLayout.LayoutParams(0,-2,1f).apply { marginStart=esDp(act,14); marginEnd=esDp(act,8) })
+        row.addView(esGlyph(act,glyph,muted,20))
+        row.addView(esText(act,text,12f,white),LinearLayout.LayoutParams(0,-2,1f).apply { marginStart=esDp(act,12); marginEnd=esDp(act,8) })
         val switch=FrameLayout(act)
         val track=View(act).apply { background=esBg(if(checked) white else Color.rgb(48,48,48),esDp(act,9)) }
         val knob=View(act).apply { background=esBg(if(checked) Color.BLACK else Color.rgb(130,130,130),esDp(act,6)) }
