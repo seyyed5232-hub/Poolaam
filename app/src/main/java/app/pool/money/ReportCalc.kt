@@ -103,7 +103,7 @@ object ReportCalc {
                     val s = Jalali.toMillis(jd.jy, jd.jm, from)
                     val e = if (to == len) end else Jalali.toMillis(jd.jy, jd.jm, to + 1)
                     out.add(Triple("${faNumS(from)}–${faNumS(to)}", s, e))
-                    from += 5
+                    from = to + 1
                 }
                 out
             }
