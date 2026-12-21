@@ -17,8 +17,8 @@ data class ReportRow(
     val prevAmounts: LongArray,
     val transactions: List<List<Tx>>
 ) {
-    val total: Long get() = amounts.sum()
-    val prevTotal: Long get() = prevAmounts.sum()
+    val total: Long get() = amounts.fold(0L, ::saturatingAdd)
+    val prevTotal: Long get() = prevAmounts.fold(0L, ::saturatingAdd)
 }
 
 data class ReportData(
