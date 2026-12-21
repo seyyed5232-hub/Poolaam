@@ -102,6 +102,22 @@ class NavMessagesTest {
     }
 
     @Test
+    fun jalali_month_lengths_cover_31_30_and_leap_esfand_days() {
+        for (month in 1..6) assertEquals(31, Jalali.daysInMonth(1405, month))
+        for (month in 7..11) assertEquals(30, Jalali.daysInMonth(1405, month))
+        assertEquals(29, Jalali.daysInMonth(1405, 12))
+        assertEquals(30, Jalali.daysInMonth(1403, 12))
+    }
+
+    @Test
+    fun monthly_schedule_advances_from_leap_esfand_to_farvardin_end() {
+        val leapEsfandEnd = Jalali.toMillis(1403, 12, 30, 8, 45)
+        val next = advanceInstallmentDue(leapEsfandEnd, 30)
+        assertEquals(Jalali.JDate(1404, 1, 31), Jalali.fromMillis(next))
+        assertEquals("08:45", Jalali.formatTime(next))
+    }
+
+    @Test
     fun monthly_installment_due_date_tracks_jalali_month_end() {
         val lastDayOfSixthMonth = Jalali.toMillis(1405, 6, 31, 14, 25)
         val next = advanceInstallmentDue(lastDayOfSixthMonth, 30)
