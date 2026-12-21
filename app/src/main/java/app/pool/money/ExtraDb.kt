@@ -66,7 +66,7 @@ object ExtraDb {
         ensure(c)
         val out = ArrayList<Inst>()
         db(c).rawQuery(
-            "SELECT id,provider,title,total_amount,paid_count,total_count,installment_amount,first_due_ts,interval_days,active,payment_account,remind_before,remind_due,remind_after,sms_auto_pay " +
+            "SELECT id,provider,title,total_amount,paid_count,total_count,installment_amount,first_due_ts,interval_days,active,payment_account,remind_before,remind_due,remind_after " +
                 "FROM installments WHERE active = 1 ORDER BY id ASC", null
         ).use {
             while (it.moveToNext()) {
@@ -173,8 +173,7 @@ object ExtraDb {
                 d.setTransactionSuccessful()
                 false
             } else {
-                // Add calendar days rather than a fixed millisecond duration so DST
-                // changes cannot move the installment to the previous/next local date.
+                // Advance by local calendar days, preserving the intended wall-clock date and time.
                 val nextDue = advanceInstallmentDue(currentDue.first, currentDue.second)
                 val stmt = d.compileStatement(
                     "UPDATE installments SET " +
