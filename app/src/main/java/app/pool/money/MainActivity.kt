@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.os.Build
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
@@ -28,6 +29,8 @@ class MainActivity : Activity() {
         super.onCreate(b)
         ExtraDb.ensure(this)
         Notifier.ensureChannel(this)
+        InstallmentReminderScheduler.ensureChannel(this)
+        InstallmentReminderScheduler.scheduleAll(this)
         window.statusBarColor = Color.BLACK
         window.navigationBarColor = Color.BLACK
 
@@ -47,6 +50,7 @@ class MainActivity : Activity() {
 
         handleIntent(intent)
         refresh(false)
+        requestNotificationPermissionIfNeeded()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -62,6 +66,13 @@ class MainActivity : Activity() {
     }
 
     private fun handleIntent(i: Intent?) {
+        if (i?.getBooleanExtra("open_installments", false) == true) {
+            i.removeExtra("open_installments")
+            tab = 2
+            refresh(false)
+            updateNav(false)
+            return
+        }
         val id = i?.getLongExtra("open_tx_id", -1L) ?: -1L
         if (id >= 0) {
             i?.removeExtra("open_tx_id")
@@ -69,6 +80,17 @@ class MainActivity : Activity() {
             refresh(false)
             updateNav(false)
             window.decorView.post { openTxById(id) }
+        }
+    }
+
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT < 33 ||
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        ) return
+        val prefs = getSharedPreferences("poolaam_permissions", MODE_PRIVATE)
+        if (!prefs.getBoolean("notification_permission_requested", false)) {
+            prefs.edit().putBoolean("notification_permission_requested", true).apply()
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 703)
         }
     }
 
