@@ -163,7 +163,6 @@ class ReportCalcTest {
         assertEquals(50_000L, byCat[1].amounts[catIdx])
         assertEquals(0L, byCat[2].amounts[catIdx])
     }
-}
     @Test
     fun previous_only_category_is_not_assigned_to_current_category() {
         val now = shamsi(1405, 9, 26) + 3600_000L
@@ -181,4 +180,4 @@ class ReportCalcTest {
         assertEquals(0L, r.categoryTotals[clothing])
         assertEquals(70_000L, r.prevCategoryTotals[clothing])
     }
-
+}
