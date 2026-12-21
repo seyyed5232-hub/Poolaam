@@ -17,6 +17,27 @@ class InstallmentDateTest {
     }
 
     @Test
+    fun installment_schedule_validation_rejects_invalid_counts_and_dates() {
+        val valid = ExtraDb.Inst(
+            id = 1L,
+            provider = "provider",
+            title = "title",
+            totalAmount = 100L,
+            paidCount = 0,
+            totalCount = 2,
+            instAmount = 50L,
+            firstDueTs = Jalali.toMillis(1405, 1, 1),
+            intervalDays = 30,
+            active = true
+        )
+        assertEquals(true, isInstallmentScheduleValid(valid))
+        assertEquals(false, isInstallmentScheduleValid(valid.copy(totalCount = 37)))
+        assertEquals(false, isInstallmentScheduleValid(valid.copy(paidCount = -1)))
+        assertEquals(false, isInstallmentScheduleValid(valid.copy(firstDueTs = 0L)))
+        assertEquals(false, isInstallmentScheduleValid(valid.copy(intervalDays = 0)))
+    }
+
+    @Test
     fun signed_calendar_day_offsets_remain_available_for_demo_dates() {
         val start = Jalali.toMillis(1405, 1, 1, 12, 0)
         val previous = advanceInstallmentDue(start, -1)
