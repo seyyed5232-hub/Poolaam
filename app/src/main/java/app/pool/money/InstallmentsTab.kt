@@ -497,6 +497,15 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     c.addView(categoryScroll, LinearLayout.LayoutParams(-1, -2).apply {
         bottomMargin = iDp(act, 14f)
     })
+    val installmentSection = LinearLayout(act).apply {
+        orientation = LinearLayout.VERTICAL
+        layoutDirection = View.LAYOUT_DIRECTION_RTL
+    }
+    val personalSection = LinearLayout(act).apply {
+        orientation = LinearLayout.VERTICAL
+        layoutDirection = View.LAYOUT_DIRECTION_RTL
+        visibility = View.GONE
+    }
     val modeBar = LinearLayout(act).apply {
         orientation = LinearLayout.HORIZONTAL
         layoutDirection = View.LAYOUT_DIRECTION_RTL
@@ -535,10 +544,6 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     c.addView(modeBar, LinearLayout.LayoutParams(-1, -2).apply {
         bottomMargin = iDp(act, 16f)
     })
-    val installmentSection = LinearLayout(act).apply {
-        orientation = LinearLayout.VERTICAL
-        layoutDirection = View.LAYOUT_DIRECTION_RTL
-    }
     if (all.isEmpty()) {
         installmentSection.addView(buildInstallmentsEmptyState(act), LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
@@ -551,12 +556,6 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         ))
     }
     c.addView(installmentSection)
-
-    val personalSection = LinearLayout(act).apply {
-        orientation = LinearLayout.VERTICAL
-        layoutDirection = View.LAYOUT_DIRECTION_RTL
-        visibility = View.GONE
-    }
 
     // ===== تراز شخصی =====
     var debtSum = 0L
@@ -724,6 +723,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         })
     }
     c.addView(personalSection)
+    selectMode("قسط")
 
     // ===== دکمه شناور (AddLever) =====
     val lever = AddLeverView(act).apply {
