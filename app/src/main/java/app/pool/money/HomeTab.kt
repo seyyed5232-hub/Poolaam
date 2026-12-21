@@ -688,11 +688,8 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         }
 
         if (accId == null) {
-            val transferOutGroups = saved.filter { it.groupId != null && it.type == "out" }
-                .mapNotNull { it.groupId }.toSet()
-            saved = saved.filter { t ->
-                t.groupId == null || t.type == "out" || t.groupId !in transferOutGroups
-            }
+            val validTransferGroups = Repo.validTransferGroupIdsForTransactions(act, saved)
+            saved = timelineTransferRows(saved, validTransferGroups)
         }
 
         val todayStart = Jalali.todayStart()
