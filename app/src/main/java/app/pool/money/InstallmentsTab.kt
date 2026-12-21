@@ -156,33 +156,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             typeface = act.fontText(400)
             layoutDirection = View.LAYOUT_DIRECTION_RTL
         })
-        val providerEditButton = FrameLayout(act).apply {
-            background = roundBg(NC.CHIP, 0, 8)
-            isClickable = true
-            isFocusable = true
-            contentDescription = "ویرایش اقساط $providerName"
-            addView(IconView(act).apply {
-                kind = "pencil"
-                color = Color.WHITE
-                boxed = false
-            }, FrameLayout.LayoutParams(iDp(act, 16f), iDp(act, 16f), Gravity.CENTER))
-            setOnClickListener {
-                performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                if (items.size == 1) {
-                    act.showInstallmentEditSheet(items.first())
-                } else {
-                    act.showNothingList(
-                        "ویرایش قسط · $providerName",
-                        items.map { (it.title ?: "").ifBlank { "قسط" } }
-                    ) { selected ->
-                        if (selected in items.indices) act.showInstallmentEditSheet(items[selected])
-                    }
-                }
-            }
-        }
-        providerTitleRow.addView(providerEditButton, LinearLayout.LayoutParams(iDp(act, 30f), iDp(act, 30f)).apply {
-            marginStart = iDp(act, 8f)
-        })
+
         row1.addView(providerTitleRow, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
         val totalRemain = items.sumOf { it.remainingAmount() }
@@ -501,13 +475,37 @@ private fun buildInstallmentCard(
         orientation = LinearLayout.VERTICAL
         layoutDirection = View.LAYOUT_DIRECTION_RTL
     }
-    titleCol.addView(TextView(act).apply {
+    val purchaseTitleRow = LinearLayout(act).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        layoutDirection = View.LAYOUT_DIRECTION_RTL
+    }
+    purchaseTitleRow.addView(TextView(act).apply {
         text = (inst.title ?: "").ifBlank { "قسط" }
         setTextColor(ReportTokens.text)
         textSize = 16f
         typeface = act.fontText(400)
         layoutDirection = View.LAYOUT_DIRECTION_RTL
     })
+    val editInstallmentButton = FrameLayout(act).apply {
+        background = roundBg(NC.CHIP, 0, 8)
+        isClickable = true
+        isFocusable = true
+        contentDescription = "ویرایش ${inst.title ?: "قسط"}"
+        addView(IconView(act).apply {
+            kind = "pencil"
+            color = Color.WHITE
+            boxed = false
+        }, FrameLayout.LayoutParams(iDp(act, 16f), iDp(act, 16f), Gravity.CENTER))
+        setOnClickListener {
+            performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            act.showInstallmentEditSheet(inst)
+        }
+    }
+    purchaseTitleRow.addView(editInstallmentButton, LinearLayout.LayoutParams(iDp(act, 30f), iDp(act, 30f)).apply {
+        marginStart = iDp(act, 8f)
+    })
+    titleCol.addView(purchaseTitleRow)
     titleCol.addView(TextView(act).apply {
         text = "$providerName · قسط"
         setTextColor(Color.parseColor("#777777"))
