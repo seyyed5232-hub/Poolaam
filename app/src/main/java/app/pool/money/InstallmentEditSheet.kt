@@ -2,6 +2,7 @@ package app.pool.money
 
 import android.app.AlertDialog
 import android.app.Dialog
+import android.animation.ValueAnimator
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -12,6 +13,10 @@ import android.text.TextPaint
 import android.text.style.MetricAffectingSpan
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.VelocityTracker
+import android.view.ViewConfiguration
+import android.view.animation.PathInterpolator
+import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.Window
 import android.view.WindowManager
@@ -271,11 +276,34 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
         due.text.toString().trim()!=Jalali.formatIso(inst.firstDueTs).substringBefore(" ") ||
         remindBefore!=inst.remindBefore || remindDue!=inst.remindDue ||
         remindAfter!=inst.remindAfter || smsAutoPay!=inst.smsAutoPay
+    var isDismissing=false
+    var sheetShown=false
+    fun animateDismiss() {
+        if(isDismissing || !sheetShown) return
+        isDismissing=true
+        val h=root.height.coerceAtLeast(esDp(act,400)).toFloat()
+        root.animate().cancel()
+        root.animate().translationY(h).alpha(0f).setDuration(220L)
+            .setInterpolator(PathInterpolator(0.3f,0.8f,0.3f,1f))
+            .withEndAction { dlg.dismiss() }.start()
+        ValueAnimator.ofFloat(dlg.window?.attributes?.dimAmount ?: 0.60f,0f).apply {
+            duration=220L
+            addUpdateListener { a ->
+                dlg.window?.let { w ->
+                    val lp=w.attributes
+                    lp.dimAmount=a.animatedValue as Float
+                    w.attributes=lp
+                }
+            }
+            start()
+        }
+    }
     fun closeSheet(force:Boolean=false) {
+        if(isDismissing) return
         if(!force && dirty() && !saved) AlertDialog.Builder(act).setTitle("تغییرات ذخیره نشده")
             .setMessage("اگر خارج شوی، تغییرات انجام‌شده از بین می‌روند.")
-            .setNegativeButton("ادامه ویرایش",null).setPositiveButton("دور ریختن") { _,_ -> dlg.dismiss() }.show()
-        else dlg.dismiss()
+            .setNegativeButton("ادامه ویرایش",null).setPositiveButton("دور ریختن") { _,_ -> animateDismiss() }.show()
+        else animateDismiss()
     }
     save.setOnClickListener {
         val name=titleEdit.text.toString().trim()
@@ -286,21 +314,82 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
         }
         if(ExtraDb.updateInst(act,inst.id,provider,name,amt,total,paid,dueTs,30,
             inst.paymentAccount,remindBefore,remindDue,remindAfter,smsAutoPay)) {
-            saved=true; dlg.dismiss(); toast("تغییرات قسط ذخیره شد"); refresh(true)
+            saved=true; animateDismiss(); toast("تغییرات قسط ذخیره شد"); refresh(true)
         } else toast("ذخیره تغییرات انجام نشد")
     }
     delete.setOnClickListener {
         AlertDialog.Builder(act).setTitle("حذف قسط").setMessage("«"+inst.title+"» از فهرست اقساط حذف شود؟ این کار قابل بازگشت نیست.")
             .setNegativeButton("انصراف",null).setPositiveButton("حذف") { _,_ ->
-                if(ExtraDb.deleteInst(act,inst.id)) { dlg.dismiss(); toast("قسط حذف شد"); refresh(true) } else toast("حذف قسط انجام نشد")
+                if(ExtraDb.deleteInst(act,inst.id)) { animateDismiss(); toast("قسط حذف شد"); refresh(true) } else toast("حذف قسط انجام نشد")
             }.show()
     }
 
     var downY=0f
-    handleArea.setOnTouchListener { _,e ->
-        when(e.action) {
-            MotionEvent.ACTION_DOWN -> { downY=e.rawY; true }
-            MotionEvent.ACTION_UP -> { if(e.rawY-downY>esDp(act,70)) closeSheet(); true }
+    var dragDy=0f
+    var velocityTracker:VelocityTracker?=null
+    var dragging=false
+    val touchSlop=ViewConfiguration.get(act).scaledTouchSlop
+    handleArea.setOnTouchListener { v,e ->
+        when(e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                if(isDismissing) return@setOnTouchListener true
+                downY=e.rawY
+                dragDy=0f
+                dragging=false
+                velocityTracker=VelocityTracker.obtain().also { it.addMovement(e) }
+                true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                velocityTracker?.addMovement(e)
+                val dy=e.rawY-downY
+                if(!dragging && dy>touchSlop) {
+                    dragging=true
+                    v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                }
+                if(dragging && dy>0f) {
+                    dragDy=dy
+                    val h=root.height.coerceAtLeast(1).toFloat()
+                    val progress=(dy/h).coerceIn(0f,1f)
+                    root.translationY=dy
+                    root.alpha=1f-progress
+                    val w=dlg.window
+                    if(w!=null) {
+                        val lp=w.attributes
+                        lp.dimAmount=0.60f*(1f-progress)
+                        w.attributes=lp
+                    }
+                }
+                true
+            }
+            MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL -> {
+                velocityTracker?.addMovement(e)
+                velocityTracker?.computeCurrentVelocity(1000)
+                val velocityY=velocityTracker?.yVelocity ?: 0f
+                velocityTracker?.recycle()
+                velocityTracker=null
+                if(dragging) {
+                    val h=root.height.coerceAtLeast(1).toFloat()
+                    val shouldDismiss=dragDy>=h*0.25f || velocityY>900f
+                    dragging=false
+                    if(shouldDismiss) closeSheet()
+                    else {
+                        root.animate().translationY(0f).alpha(1f).setDuration(180L)
+                            .setInterpolator(PathInterpolator(0.2f,0f,0f,1f)).start()
+                        ValueAnimator.ofFloat(dlg.window?.attributes?.dimAmount ?: 0f,0.60f).apply {
+                            duration=180L
+                            addUpdateListener { a ->
+                                dlg.window?.let { w ->
+                                    val lp=w.attributes
+                                    lp.dimAmount=a.animatedValue as Float
+                                    w.attributes=lp
+                                }
+                            }
+                            start()
+                        }
+                    }
+                    true
+                } else true
+            }
             else -> true
         }
     }
@@ -320,5 +409,30 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
     dlg.setCancelable(false)
     dlg.show()
     dlg.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT,(act.resources.displayMetrics.heightPixels*0.92f).toInt())
+    root.post {
+        if(!dlg.isShowing) return@post
+        sheetShown=true
+        val h=root.height.coerceAtLeast(esDp(act,400)).toFloat()
+        root.translationY=h
+        root.alpha=0f
+        dlg.window?.let { w ->
+            val lp=w.attributes
+            lp.dimAmount=0f
+            w.attributes=lp
+        }
+        root.animate().translationY(0f).alpha(1f).setDuration(300L)
+            .setInterpolator(PathInterpolator(0.3f,0.8f,0.3f,1f)).start()
+        ValueAnimator.ofFloat(0f,0.60f).apply {
+            duration=300L
+            addUpdateListener { a ->
+                dlg.window?.let { w ->
+                    val lp=w.attributes
+                    lp.dimAmount=a.animatedValue as Float
+                    w.attributes=lp
+                }
+            }
+            start()
+        }
+    }
 }
 
