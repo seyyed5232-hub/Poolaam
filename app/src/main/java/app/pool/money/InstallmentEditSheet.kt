@@ -139,9 +139,6 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
             isClickable=true
             isFocusable=true
             addView(esText(act,name,12f,white,true).apply { gravity=Gravity.CENTER })
-            if(name=="سایر") {
-                addView(esText(act,"+",17f,white,true).apply { gravity=Gravity.CENTER },LinearLayout.LayoutParams(-2,-2).apply { marginStart=esDp(act,5) })
-            }
             setOnClickListener {
                 provider=if(name=="سایر") "سایر" else name
                 providerTitle.text=provider
