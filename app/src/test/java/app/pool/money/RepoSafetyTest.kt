@@ -435,4 +435,28 @@ class RepoSafetyTest {
         assertFalse(isTransferPair(outgoing, distantIncoming))
     }
 
+    @Test
+    fun edited_transfer_member_invalidates_group_and_falls_back_to_individual_rows() {
+        val outgoing = tx(501, 1, 1_000_000, "out", 103_000, "pending", 501)
+            .copy(fee = 3_000)
+        val incoming = tx(502, 2, 1_020_000, "in", 100_000, "pending", 501)
+
+        assertEquals("group_id = ?" to "501", txSaveTarget(501, 501, listOf(outgoing, incoming)))
+
+        val editedAmount = incoming.copy(amount = 99_000)
+        val amountMismatch = listOf(outgoing, editedAmount)
+        assertFalse(isValidTransferGroup(501, amountMismatch))
+        assertEquals("id = ?" to "501", txSaveTarget(501, 501, amountMismatch))
+        assertEquals("id = ?" to "501", txDeleteTarget(501, 501, amountMismatch))
+        assertTrue(validTransferGroupIds(amountMismatch).isEmpty())
+        assertEquals(listOf(editedAmount, outgoing), timelineTransferRows(amountMismatch, emptySet()))
+        assertEquals(103_000L, txExpenseAmount(outgoing, emptySet()))
+        assertTrue(txCountsAsIncome(editedAmount, emptySet()))
+
+        val editedStatus = incoming.copy(status = "saved")
+        val statusMismatch = listOf(outgoing, editedStatus)
+        assertFalse(isValidTransferGroup(501, statusMismatch))
+        assertEquals("id = ?" to "501", txSaveTarget(501, 501, statusMismatch))
+    }
+
 }
