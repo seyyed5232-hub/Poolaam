@@ -335,7 +335,8 @@ object ExtraDb {
         firstDueTs: Long,
         intervalDays: Int,
         paymentAccount: String = "بانک تجارت", remindBefore: Boolean = true,
-        remindDue: Boolean = true, remindAfter: Boolean = true
+        remindDue: Boolean = true, remindAfter: Boolean = true,
+        categoryId: Long? = null
     ): Boolean {
         require(provider.isNotBlank() && title.isNotBlank())
         require(instAmount > 0L && totalCount in 1..36 && paidCount in 0..totalCount)
@@ -369,6 +370,7 @@ object ExtraDb {
             put("remind_before", if (remindBefore) 1 else 0)
             put("remind_due", if (remindDue) 1 else 0)
             put("remind_after", if (remindAfter) 1 else 0)
+            if (categoryId != null) put("category_id", categoryId) else putNull("category_id")
         }
         val changed = database.update("installments", values, "id = ?", arrayOf(id.toString())) == 1
         if (changed) InstallmentReminderScheduler.scheduleFor(c, id)
