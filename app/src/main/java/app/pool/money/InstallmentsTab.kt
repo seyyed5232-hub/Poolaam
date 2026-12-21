@@ -52,7 +52,8 @@ internal fun MainActivity.buildInstallments(c: LinearLayout) {
         val tv = TextView(this).apply {
             text = "خطا در تب اقساط:\n${t.javaClass.simpleName}: ${t.message}"
             setTextColor(Color.RED)
-            textSize = 14f
+            textSize = 12f
+            typeface = fontText(400)
             setPadding(20, 20, 20, 20)
             layoutDirection = View.LAYOUT_DIRECTION_RTL
         }
@@ -84,8 +85,8 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     val title = TextView(act).apply {
         text = "اقساط"
         setTextColor(ReportTokens.text)
-        textSize = 26f
-        setTypeface(act.fontText(400), Typeface.BOLD)
+        textSize = 16f
+        typeface = act.fontText(400)
         layoutDirection = View.LAYOUT_DIRECTION_RTL
     }
     header.addView(title)
@@ -94,7 +95,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         val jd = Jalali.fromMillis(System.currentTimeMillis())
         text = "امروز ${iFa(jd.jd)} ${Jalali.monthName(jd.jm)}"
         setTextColor(Color.parseColor("#777777"))
-        textSize = 13f
+        textSize = 12f
         typeface = act.fontText(400)
         layoutDirection = View.LAYOUT_DIRECTION_RTL
         gravity = Gravity.LEFT
@@ -137,7 +138,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         row1.addView(TextView(act).apply {
             text = providerName
             setTextColor(ReportTokens.text)
-            textSize = 20f
+            textSize = 16f
             typeface = act.fontText(400)
             layoutDirection = View.LAYOUT_DIRECTION_RTL
         }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
@@ -234,7 +235,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         c.addView(TextView(act).apply {
             text = "تراز شخصی"
             setTextColor(Color.parseColor("#777777"))
-            textSize = 13f
+            textSize = 12f
             typeface = act.fontText(400)
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             setPadding(0, iDp(act, 22f), 0, iDp(act, 4f))
