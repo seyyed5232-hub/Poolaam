@@ -198,10 +198,6 @@ class MainActivity : Activity() {
     }
 
     internal fun addInstDialog() {
-        val defaults = listOf("اسنپ‌پی", "دیجی‌پی", "تارا", "سایر")
-        if (ExtraDb.installmentCategories(this).isEmpty()) {
-            defaults.forEach { ExtraDb.addInstallmentCategory(this, it) }
-        }
         fun openCreateCategory() {
             showNothingInput("دسته‌بندی جدید", hint = "نام دسته‌بندی") { raw ->
                 val name = raw.trim()
