@@ -64,19 +64,19 @@ object SmsParser {
         var type: String? = null
 
         val lead = leadSignRe.find(t)
-        if (lead != null) {
-            amount = toL(lead.groupValues[2])
-            type = if (lead.groupValues[1] == "+") "in" else "out"
-        }
-        if (amount == null) {
-            val tr = trailSignRe.find(t)
-            if (tr != null) {
-                amount = toL(tr.groupValues[1])
-                type = if (tr.groupValues[2] == "+") "in" else "out"
+        val trail = if (lead == null) trailSignRe.find(t) else null
+        when {
+            lead != null -> {
+                amount = toL(lead.groupValues[2]) ?: return null
+                type = if (lead.groupValues[1] == "+") "in" else "out"
             }
-        }
-        if (amount == null) {
-            amount = keywordRe.find(t)?.groupValues?.get(1)?.let { toL(it) }
+            trail != null -> {
+                amount = toL(trail.groupValues[1]) ?: return null
+                type = if (trail.groupValues[2] == "+") "in" else "out"
+            }
+            else -> {
+                amount = keywordRe.find(t)?.groupValues?.get(1)?.let { toL(it) }
+            }
         }
         if (amount == null || amount <= 0) return null
 
