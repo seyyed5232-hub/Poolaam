@@ -321,7 +321,13 @@ class MainActivity : Activity() {
             toast("اول یک حساب بانکی اضافه کن")
             return
         }
-        showNothingList("ثبت دستی · انتخاب حساب", accounts.map { it.name }) { accountIndex ->
+        showNothingList(
+            "ثبت دستی · انتخاب حساب",
+            accounts.map { account ->
+                val detail = account.hint.takeLast(4).takeIf { it.isNotBlank() } ?: account.sender
+                "${account.name} · $detail"
+            }
+        ) { accountIndex ->
             val account = accounts.getOrNull(accountIndex) ?: return@showNothingList
             showNothingList("نوع تراکنش", listOf("هزینه / برداشت", "درآمد / واریز")) { typeIndex ->
                 val type = if (typeIndex == 0) "out" else "in"
