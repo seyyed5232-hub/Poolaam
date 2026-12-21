@@ -38,6 +38,14 @@ internal fun settledPersonAmount(current: Long, payment: Long): Long {
     ) = Tx(id, account, time, type, amount, null, 0L, group, status, "", "")
 
     @Test
+    fun deleting_a_transfer_targets_both_rows_by_group_id() {
+        assertEquals("group_id = ?", txDeleteTarget(10L, 77L).first)
+        assertEquals("77", txDeleteTarget(10L, 77L).second)
+        assertEquals("id = ?", txDeleteTarget(10L, null).first)
+        assertEquals("10", txDeleteTarget(10L, null).second)
+    }
+
+    @Test
     fun transfer_pair_accepts_opposite_pending_accounts_with_valid_fee() {
         val out = tx(1, 10, 1_000_000, "out", 1_003_000)
         val incoming = tx(2, 20, 1_120_000, "in", 1_000_000)
