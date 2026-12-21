@@ -1039,15 +1039,15 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
                         Notifier.cancel(act, it.id)
                         pendingOrder.remove(it.id)
                     }
+                    pendingOrder.remove(curPending.id)
+                    if (pendingOrder.isEmpty()) {
+                        allSavedUntil = System.currentTimeMillis() + 1500
+                        pendingIndex = 0
+                    } else if (pendingIndex >= pendingOrder.size) {
+                        pendingIndex = 0
+                    }
+                    smsAnimateNext = true
                 }
-                pendingOrder.remove(curPending.id)
-                if (pendingOrder.isEmpty()) {
-                    allSavedUntil = System.currentTimeMillis() + 1500
-                    pendingIndex = 0
-                } else if (pendingIndex >= pendingOrder.size) {
-                    pendingIndex = 0
-                }
-                smsAnimateNext = true
                 act.refresh(false)
             }
         }
@@ -1076,15 +1076,15 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
                         Notifier.cancel(act, it.id)
                         pendingOrder.remove(it.id)
                     }
+                    pendingOrder.remove(curPending.id)
+                    if (pendingOrder.isEmpty()) {
+                        allSavedUntil = System.currentTimeMillis() + 1500
+                        pendingIndex = 0
+                    } else if (pendingIndex >= pendingOrder.size) {
+                        pendingIndex = 0
+                    }
+                    smsAnimateNext = true
                 }
-                pendingOrder.remove(curPending.id)
-                if (pendingOrder.isEmpty()) {
-                    allSavedUntil = System.currentTimeMillis() + 1500
-                    pendingIndex = 0
-                } else if (pendingIndex >= pendingOrder.size) {
-                    pendingIndex = 0
-                }
-                smsAnimateNext = true
                 act.refresh(false)
             }
             true
