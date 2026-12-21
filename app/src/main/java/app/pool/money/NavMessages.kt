@@ -438,7 +438,7 @@ object NavMessages {
             else -> "۷ روز"
         }
 
-        return buildTab("report", "گزارش", "report", "report", defs, dayOfYear, defaultChip)
+        return buildTab("report", "", "report", "report", defs, dayOfYear, defaultChip)
     }
 
     private fun dayNameOfShamsiDate(dayOfMonth: Int, year: Int, month: Int): String {
@@ -462,7 +462,7 @@ object NavMessages {
             defs.add(MsgDef("loan_none", "inst", 16, false, v, "قسطی نیست", "خالی", false))
             val v2 = pickVariant("loan_none2", dayOfYear, listOf("از همین‌جا اضافه کن", "قسط جدید اضافه کن"))
             defs.add(MsgDef("loan_none2", "hint_inst", 16, false, v2, "اضافه کن", "خالی", false))
-            return buildTab("loan", "اقساط", "loan", "loan", defs, dayOfYear, "خالی")
+            return buildTab("loan", "", "loan", "loan", defs, dayOfYear, "خالی")
         }
 
         val sorted = insts.sortedBy { it.firstDueTs }
@@ -555,7 +555,7 @@ object NavMessages {
             }
             else -> "تمام"
         }
-        return buildTab("loan", "اقساط", "loan", "loan", defs, dayOfYear, defaultChip)
+        return buildTab("loan", "", "loan", "loan", defs, dayOfYear, defaultChip)
     }
 
     fun me(ctx: Context): NavTab {
