@@ -31,16 +31,7 @@ object ReportCalc {
         return c.timeInMillis
     }
 
-    private fun isLeapJalali(jy: Int): Boolean {
-        val r = ((jy % 33) + 33) % 33
-        return r == 1 || r == 5 || r == 9 || r == 13 || r == 17 || r == 22 || r == 26 || r == 30
-    }
-
-    private fun jalaliMonthLength(jy: Int, jm: Int): Int {
-        if (jm <= 6) return 31
-        if (jm <= 11) return 30
-        return if (isLeapJalali(jy)) 30 else 29
-    }
+    private fun jalaliMonthLength(jy: Int, jm: Int): Int = Jalali.daysInMonth(jy, jm)
 
     fun periodRange(period: ReportPeriod, offset: Int, now: Long): Triple<Long, Long, String> {
         val today = startOfDay(now)
