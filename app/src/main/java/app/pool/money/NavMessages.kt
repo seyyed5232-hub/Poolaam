@@ -486,7 +486,7 @@ object NavMessages {
         }
 
         if (prevWeekOut > 0 && weekOut > 0) {
-            val pct = ((weekOut - prevWeekOut).toDouble() / prevWeekOut * 100).toInt()
+            val pct = safePercentDelta(weekOut - prevWeekOut, prevWeekOut)
             val v = when {
                 kotlin.math.abs(pct) < 1 -> "مثل هفته قبل"
                 pct > 0 -> "${faNumS(pct)}٪ بیشتر از هفته قبل"
@@ -495,7 +495,7 @@ object NavMessages {
             defs.add(MsgDef("report_week_cmp", "compare", 6, false, v, "مقایسه هفته", "۷ روز", false))
         }
         if (prevMonthOut > 0 && monthOut > 0) {
-            val pct = ((monthOut - prevMonthOut).toDouble() / prevMonthOut * 100).toInt()
+            val pct = safePercentDelta(monthOut - prevMonthOut, prevMonthOut)
             val v = when {
                 kotlin.math.abs(pct) < 1 -> "مثل ماه قبل"
                 pct > 0 -> "${faNumS(pct)}٪ بیشتر از ماه قبل"
