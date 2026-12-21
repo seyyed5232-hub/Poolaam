@@ -407,7 +407,6 @@ object ExtraDb {
         return Pair(first, second)
     }
 
-    @Synchronized
     fun addDemoTransfer(c: Context, ts: Long = System.currentTimeMillis()): Long {
         ensure(c)
         val (a1, a2) = ensureTwoAccounts(c)
