@@ -66,7 +66,7 @@ object Notifier {
         val title = "انتقال " + Money.fmt(out.amount - out.fee) + " تومان"
         var body = "از " + fromName + " به " + toName
         if (out.fee > 0) body += " · کارمزد " + Money.fmt(out.fee)
-        post(c, out.id, title, body, true)
+        post(c, out.id, title, body, out.status == "pending")
     }
 
     fun showSaved(c: Context, id: Long) {
