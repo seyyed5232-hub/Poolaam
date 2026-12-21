@@ -10,7 +10,7 @@ object ReportRepo {
         offset: Int,
         accountId: Long?
     ): ReportData {
-        val all = Repo.txs(ctx, 1000)
+        val all = Repo.txs(ctx, Int.MAX_VALUE)
         return ReportCalc.buildReport(
             period = period,
             offset = offset,
