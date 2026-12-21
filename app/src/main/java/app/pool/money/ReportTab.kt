@@ -923,7 +923,12 @@ internal class ReportScreen(private val act: MainActivity) {
                 typeface = act.fontSpaceMono()
                 layoutDirection = View.LAYOUT_DIRECTION_LTR
             })
-            txRow.setOnClickListener { act.showTxDetailsSheet(tx, tx.accountId.toString()) }
+            txRow.setOnClickListener {
+                // Report rows may use a fee-only projection for valid transfers.
+                // Open the persisted transaction so details always show its original amount and note.
+                val original = Repo.txById(act, tx.id) ?: tx
+                act.showTxDetailsSheet(original, original.accountId.toString())
+            }
             col.addView(txRow)
         }
 
