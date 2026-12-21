@@ -581,7 +581,7 @@ internal class ReportScreen(private val act: MainActivity) {
         if (data.total == 0L) return "هنوز خرجی ثبت نشده"
         if (ReportState.selectedCategory >= 0 || ReportState.selectedRow >= 0) {
             val v = heroValue()
-            val pct = if (data.total > 0) Math.round(v.toDouble() / data.total * 100).toInt() else 0
+            val pct = if (data.total > 0) safePercentDelta(v, data.total) else 0
             return "${faDigit(pct.toLong())}٪ از ${data.heroPeriodWord}"
         }
         if (ReportState.compareOn) {
@@ -605,7 +605,7 @@ internal class ReportScreen(private val act: MainActivity) {
         if (data.total == 0L) return "هنوز خرجی ثبت نشده"
         if (ReportState.selectedCategory >= 0) {
             val c = data.categories.getOrNull(ReportState.selectedCategory) ?: return ""
-            val pct = if (data.total > 0) Math.round(c.total.toDouble() / data.total * 100).toInt() else 0
+            val pct = if (data.total > 0) safePercentDelta(c.total, data.total) else 0
             return "${c.name}  ${fmtNum(c.total)}  ${faDigit(pct.toLong())}٪"
         }
         return "روی خط بکش یا بزن تا دسته را فیلتر کنی"
@@ -637,7 +637,7 @@ internal class ReportScreen(private val act: MainActivity) {
                 layoutDirection = View.LAYOUT_DIRECTION_RTL
             }
             chip.addView(name)
-            val pct = Math.round(c.total.toDouble() / sum * 100).toInt()
+            val pct = safePercentDelta(c.total, sum.toLong())
             val pctTv = TextView(act).apply {
                 text = "${faDigit(pct.toLong())}٪"
                 textSize = ReportTokens.legendPctSize
