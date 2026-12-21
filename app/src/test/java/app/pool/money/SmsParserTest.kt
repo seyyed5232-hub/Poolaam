@@ -48,6 +48,40 @@ class SmsParserTest {
     }
 
     @Test
+    fun parses_leading_and_trailing_signed_amounts_without_using_balance() {
+        val leading = SmsParser.parse("+ ۵۰۰۰۰\nمانده: ۲۰۰۰۰۰ ریال")
+        assertEquals("in", leading?.type)
+        assertEquals(5_000L, leading?.amount)
+        assertEquals(20_000L, leading?.balance)
+
+        val trailing = SmsParser.parse("50000-\nمانده: 300000 ریال")
+        assertEquals("out", trailing?.type)
+        assertEquals(5_000L, trailing?.amount)
+        assertEquals(30_000L, trailing?.balance)
+    }
+
+    @Test
+    fun rejects_overflowing_or_malformed_transaction_amounts() {
+        assertNull(SmsParser.parse("برداشت 999999999999999999999999 ریال"))
+        assertNull(SmsParser.parse("برداشت 1,,000 ریال"))
+    }
+
+    @Test
+    fun account_hint_and_card_digits_do_not_replace_the_transaction_amount() {
+        val result = SmsParser.parse(
+            "برداشت از کارت شماره 6037.9912.3456.7890\nحساب: ۱۲۳۴۵۶\nمبلغ: ۸۰۰۰۰ ریال"
+        )
+        assertEquals("out", result?.type)
+        assertEquals(8_000L, result?.amount)
+        assertEquals("123456", result?.hint)
+    }
+
+    @Test
+    fun promotional_message_with_balance_but_without_transaction_direction_is_rejected() {
+        assertNull(SmsParser.parse("تخفیف ویژه؛ مانده: ۱۰۰۰۰۰ ریال"))
+    }
+
+    @Test
     fun still_parses_a_direct_amount_after_a_transaction_keyword() {
         val result = SmsParser.parse("برداشت: 50000 ریال")
         assertEquals("out", result?.type)
