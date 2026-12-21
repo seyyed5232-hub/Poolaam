@@ -3,7 +3,7 @@ name: Build Pool APK
 on:
   workflow_dispatch:
   push:
-    branches: [ main, master, feat/installment-edit-bottom-sheet ]
+    branches: [ main, master, feat/installment-edit-bottom-sheet, feat/installment-reminder-scheduling ]
 
 jobs:
   build:
