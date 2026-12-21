@@ -2,6 +2,7 @@ package app.pool.money
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -25,4 +26,66 @@ class SmsDedupeTest {
         assertNotEquals(base, smsDedupeKey("bank", 123_457L, "message"))
         assertNotEquals(base, smsDedupeKey("bank", 123_456L, "different message"))
     }
+
+    @Test
+    fun legacy_sms_key_migration_clears_duplicate_keys_and_enforces_uniqueness() {
+        java.sql.DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->
+            db.createStatement().use { st ->
+                st.execute("CREATE TABLE tx (id INTEGER PRIMARY KEY, sms_key TEXT)")
+                st.execute("INSERT INTO tx(id, sms_key) VALUES (1, 'duplicate'), (2, 'duplicate'), (3, 'unique')")
+            }
+
+            smsKeyMigrationStatements(oldVersion = 1, hasSmsKey = true).forEach { sql ->
+                db.createStatement().use { it.execute(sql) }
+            }
+
+            db.createStatement().use { st ->
+                st.executeQuery("SELECT sms_key FROM tx WHERE id=1").use {
+                    assertTrue(it.next())
+                    assertEquals("duplicate", it.getString(1))
+                }
+                st.executeQuery("SELECT sms_key FROM tx WHERE id=2").use {
+                    assertTrue(it.next())
+                    assertNull(it.getString(1))
+                }
+                st.execute("INSERT INTO tx(id, sms_key) VALUES (4, NULL), (5, NULL)")
+            }
+
+            var duplicateRejected = false
+            try {
+                db.createStatement().use {
+                    it.execute("INSERT INTO tx(id, sms_key) VALUES (6, 'duplicate')")
+                }
+            } catch (_: java.sql.SQLException) {
+                duplicateRejected = true
+            }
+            assertTrue(duplicateRejected)
+        }
+    }
+
+    @Test
+    fun legacy_sms_key_migration_adds_missing_column_and_unique_index() {
+        java.sql.DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->
+            db.createStatement().use { it.execute("CREATE TABLE tx (id INTEGER PRIMARY KEY)") }
+
+            smsKeyMigrationStatements(oldVersion = 1, hasSmsKey = false).forEach { sql ->
+                db.createStatement().use { it.execute(sql) }
+            }
+
+            db.createStatement().use { st ->
+                st.execute("INSERT INTO tx(id, sms_key) VALUES (1, 'same')")
+            }
+            var duplicateRejected = false
+            try {
+                db.createStatement().use {
+                    it.execute("INSERT INTO tx(id, sms_key) VALUES (2, 'same')")
+                }
+            } catch (_: java.sql.SQLException) {
+                duplicateRejected = true
+            }
+            assertTrue(duplicateRejected)
+            assertTrue(smsKeyMigrationStatements(oldVersion = 2, hasSmsKey = true).isEmpty())
+        }
+    }
+
 }
