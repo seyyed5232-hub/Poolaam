@@ -182,7 +182,7 @@ class AddLeverView(c: Context) : FrameLayout(c) {
         val inner = w - railStroke * 2f
         val cw = (inner - zoneEndGap - zoneStart) / 3f
         for (i in 0..2) {
-            val tv = labels[i]
+            val tv = labels.getOrNull(i) ?: continue
             tv.measure(
                 MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
                 MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
@@ -207,16 +207,18 @@ class AddLeverView(c: Context) : FrameLayout(c) {
     private fun computeZone(x: Float): Int {
         val inner = railW - railStroke * 2f
         val cw = (inner - zoneEndGap - zoneStart) / 3f
+        if (cw <= 0f || !cw.isFinite()) return -1
         val center = x + (zoneStart / 2f) // مرکز دسته نسبت به لبه راست ریل
         val raw = center
         if (raw < zoneStart) return -1
-        return minOf(2, ((raw - zoneStart) / cw).toInt())
+        return ((raw - zoneStart) / cw).toInt().coerceIn(0, 2)
     }
 
     private fun railTickIndex(position: Float): Int {
         val inner = railW - railStroke * 2f
         val cw = (inner - zoneEndGap - zoneStart) / 3f
         val tickStep = cw / 6f
+        if (tickStep <= 0f || !tickStep.isFinite()) return Int.MIN_VALUE
         val thumbCenterFromRight = thumbMargin + thumbSize / 2f + position
         return floor((thumbCenterFromRight - zoneStart) / tickStep).toInt()
     }
@@ -261,7 +263,7 @@ class AddLeverView(c: Context) : FrameLayout(c) {
         }
         dotRail.setActiveZone(newZone)
         for (i in 0..2) {
-            labels[i].setTextColor(
+            labels.getOrNull(i)?.setTextColor(
                 when {
                     i == newZone -> labelActive
                     newZone >= 0 && i < newZone -> labelPast
@@ -282,7 +284,7 @@ class AddLeverView(c: Context) : FrameLayout(c) {
 
     private fun updateCaption(newZone: Int) {
         if (!dragging) return
-        caption.text = if (newZone >= 0) "رها کن · ${names[newZone]} جدید" else "بکش به چپ"
+        caption.text = if (newZone >= 0) "رها کن · ${names.getOrNull(newZone) ?: "بخش"} جدید" else "بکش به چپ"
         caption.animate().alpha(1f).setDuration(200).start()
     }
 
@@ -412,6 +414,7 @@ class AddLeverView(c: Context) : FrameLayout(c) {
             canvas.drawRoundRect(railRect, railRadius, railRadius, railBorderPaint)
             val inner = w - railStroke * 2f
             val cw = (inner - zoneEndGap - zoneStart) / 3f
+            if (cw <= 0f || !cw.isFinite()) return
             val p = cw / 6f
             val cy = h * 0.70f
 
