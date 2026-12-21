@@ -183,7 +183,7 @@ class RulerRailView(c: Context) : View(c) {
                     translateX = newPos
                     invalidate()
                     val minorStep = stepPx / 4f
-                    val tickIndex = (newPos / minorStep).roundToInt()
+                    val tickIndex = (newPos / minorStep).toInt()
                     if (tickIndex != lastTickIndex) {
                         val isLongTick = tickIndex % 4 == 0
                         performHapticFeedback(
