@@ -271,7 +271,7 @@ object NavMessages {
         }
 
         val insts = ExtraDb.insts(ctx)
-        val validInsts = insts.filter(::isInstallmentScheduleValid)
+        val validInsts = insts.filter { isInstallmentScheduleValid(it) && it.paidCount < it.totalCount }
         val todayValidTransferGroups = Repo.validTransferGroupIdsForTransactions(ctx, todayTxs)
         val overdueCount = validInsts.fold(0L) { total, inst ->
             saturatingAdd(total, overdueInstallmentCount(
@@ -605,7 +605,7 @@ object NavMessages {
 
     fun loan(ctx: Context): NavTab {
         val insts = ExtraDb.insts(ctx)
-        val validInsts = insts.filter(::isInstallmentScheduleValid)
+        val validInsts = insts.filter { isInstallmentScheduleValid(it) && it.paidCount < it.totalCount }
         val todayStart = Jalali.todayStart()
         val dayOfYear = dayOfYearShamsi(todayStart)
 
