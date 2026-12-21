@@ -139,7 +139,7 @@ object ReportCalc {
         val currentByCat = currentTxs.groupBy { categoryNameOf(it) }
             .mapValues { (_, list) -> list.fold(0L) { total, tx -> saturatingAdd(total, tx.amount) } }
         val prevByCat = prevTxs.groupBy { categoryNameOf(it) }
-            .mapValues { (_, list) -> list.sumOf { it.amount } }
+            .mapValues { (_, list) -> list.fold(0L) { total, tx -> saturatingAdd(total, tx.amount) } }
 
         val sortedCurrent = currentByCat.entries.sortedByDescending { it.value }
         val allNames = (currentByCat.keys + prevByCat.keys).distinct()
