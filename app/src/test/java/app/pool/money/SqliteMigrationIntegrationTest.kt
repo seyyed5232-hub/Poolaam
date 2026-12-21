@@ -364,4 +364,94 @@ class SqliteMigrationIntegrationTest {
         }
     }
 
+
+    @Test
+    fun extra_db_style_schema_migration_rolls_back_schema_data_and_marker_together() {
+        DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->
+            db.createStatement().use { s ->
+                s.execute("CREATE TABLE installments (id INTEGER PRIMARY KEY, interval_days INTEGER NOT NULL)")
+                s.execute("INSERT INTO installments VALUES (1,14)")
+                s.execute("CREATE TABLE app_migrations (migration_key TEXT PRIMARY KEY, applied_at INTEGER NOT NULL)")
+            }
+            db.autoCommit = false
+            try {
+                db.createStatement().use { s ->
+                    s.execute("ALTER TABLE installments ADD COLUMN anchor_day INTEGER NOT NULL DEFAULT 0")
+                    s.executeUpdate("UPDATE installments SET interval_days=30")
+                    s.executeUpdate("INSERT INTO app_migrations(migration_key,applied_at) VALUES ('monthly_anchor_day_v1',1)")
+                    // Simulate a later migration statement failing before setTransactionSuccessful.
+                    s.execute("ALTER TABLE missing_legacy_table ADD COLUMN broken INTEGER")
+                }
+                db.commit()
+                throw AssertionError("Expected a later migration statement to fail")
+            } catch (_: java.sql.SQLException) {
+                db.rollback()
+            } finally {
+                db.autoCommit = true
+            }
+
+            val columns = db.createStatement().executeQuery("PRAGMA table_info(installments)")
+            val names = HashSet<String>()
+            columns.use { while (it.next()) names.add(it.getString("name")) }
+            assertFalse("Earlier DDL must roll back with the migration", names.contains("anchor_day"))
+            db.createStatement().executeQuery("SELECT interval_days FROM installments WHERE id=1").use {
+                assertTrue(it.next()); assertEquals(14, it.getInt(1))
+            }
+            db.createStatement().executeQuery(
+                "SELECT COUNT(*) FROM app_migrations WHERE migration_key='monthly_anchor_day_v1'"
+            ).use { assertTrue(it.next()); assertEquals(0, it.getInt(1)) }
+        }
+    }
+
+    @Test
+    fun extra_db_style_migration_marker_makes_one_time_updates_idempotent() {
+        DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->
+            db.createStatement().use { s ->
+                s.execute("CREATE TABLE installments (id INTEGER PRIMARY KEY, remind_after INTEGER NOT NULL)")
+                s.execute("INSERT INTO installments VALUES (1,0)")
+                s.execute("CREATE TABLE app_migrations (migration_key TEXT PRIMARY KEY, applied_at INTEGER NOT NULL)")
+            }
+
+            fun runOneTimeMigration() {
+                db.autoCommit = false
+                try {
+                    val applied = db.prepareStatement(
+                        "SELECT 1 FROM app_migrations WHERE migration_key=?"
+                    ).use { q ->
+                        q.setString(1, "enable_installment_after_reminder_v1")
+                        q.executeQuery().use { it.next() }
+                    }
+                    if (!applied) {
+                        db.createStatement().executeUpdate("UPDATE installments SET remind_after=1")
+                        db.prepareStatement(
+                            "INSERT OR IGNORE INTO app_migrations(migration_key,applied_at) VALUES (?,?)"
+                        ).use {
+                            it.setString(1, "enable_installment_after_reminder_v1")
+                            it.setLong(2, 1L)
+                            it.executeUpdate()
+                        }
+                    }
+                    db.commit()
+                } catch (failure: Throwable) {
+                    db.rollback()
+                    throw failure
+                } finally {
+                    db.autoCommit = true
+                }
+            }
+
+            runOneTimeMigration()
+            db.createStatement().executeUpdate("UPDATE installments SET remind_after=0 WHERE id=1")
+            runOneTimeMigration()
+
+            db.createStatement().executeQuery("SELECT remind_after FROM installments WHERE id=1").use {
+                assertTrue(it.next())
+                assertEquals("A committed migration must not reapply its one-time data update", 0, it.getInt(1))
+            }
+            db.createStatement().executeQuery(
+                "SELECT COUNT(*) FROM app_migrations WHERE migration_key='enable_installment_after_reminder_v1'"
+            ).use { assertTrue(it.next()); assertEquals(1, it.getInt(1)) }
+        }
+    }
+
 }
