@@ -712,7 +712,7 @@ object NavMessages {
             defs.add(MsgDef("loan_month_total", "amount", 9, false, v, "قسط این ماه", "این ماه", false))
         }
 
-        val totalRemain = insts.fold(0L) { total, inst ->
+        val totalRemain = sorted.fold(0L) { total, inst ->
             saturatingAdd(total, remainingInstallmentAmount(inst.totalCount, inst.paidCount, inst.instAmount))
         }
         if (totalRemain > 0) {
