@@ -1,36 +1,62 @@
 package app.pool.money
 
 import android.content.Context
+import java.security.MessageDigest
 
 object Ingest {
-    fun handle(c: Context, sender: String, body: String) {
-        val r = SmsParser.parse(body) ?: return
+    fun handle(
+        c: Context,
+        sender: String,
+        body: String,
+        receivedAt: Long = System.currentTimeMillis()
+    ) {
+        val parsed = SmsParser.parse(body) ?: return
         if (SmsParser.isPromo(body)) return
-        val acc = Repo.accountFor(c, sender, r.hint)
-        if (acc == null) {
-            if (r.balance == null) return
-            Notifier.unknown(c, sender, r)
-            return
-        }
-        val t0 = Tx(0L, acc.id, System.currentTimeMillis(), r.type, r.amount, r.balance, 0L, null, "pending", body, "")
-        val id = Repo.insertTx(c, t0)
-        val t = t0.copy(id = id)
 
-        val peer = Repo.matchTransfer(c, t)
-        if (peer == null) {
-            Notifier.show(c, t, acc.name)
+        val account = Repo.accountFor(c, sender, parsed.hint)
+        if (account == null) {
+            if (parsed.balance != null) Notifier.unknown(c, sender, parsed)
             return
         }
-        val o = if (t.type == "out") t else peer
-        val i = if (t.type == "out") peer else t
-        Repo.link(c, o, i)
+
+        // Android's SMS timestamp is stable when the same broadcast is delivered again.
+        val keySource = sender.trim() + "\u0000" + receivedAt + "\u0000" + body.trim()
+        val smsKey = MessageDigest.getInstance("SHA-256")
+            .digest(keySource.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+
+        val pending = Tx(
+            id = 0L,
+            accountId = account.id,
+            ts = receivedAt,
+            type = parsed.type,
+            amount = parsed.amount,
+            balance = parsed.balance,
+            fee = 0L,
+            groupId = null,
+            status = "pending",
+            raw = body,
+            note = "",
+            smsKey = smsKey
+        )
+
+        val result = Repo.insertSmsAndMatch(c, pending) ?: return
+        val current = result.tx
+        val peer = result.peer
+        if (peer == null) {
+            Notifier.show(c, current, account.name)
+            return
+        }
+
+        val outgoing = if (current.type == "out") current else peer
+        val incoming = if (current.type == "in") current else peer
         val names = Repo.accounts(c).associateBy { it.id }
         Notifier.cancel(c, peer.id)
         Notifier.showTransfer(
             c,
-            o.copy(fee = o.amount - i.amount, groupId = o.id),
-            names[o.accountId]?.name ?: "?",
-            names[i.accountId]?.name ?: "?"
+            outgoing,
+            names[outgoing.accountId]?.name ?: "?",
+            names[incoming.accountId]?.name ?: "?"
         )
     }
 }
