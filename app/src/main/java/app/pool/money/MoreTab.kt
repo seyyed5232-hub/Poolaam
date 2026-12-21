@@ -80,6 +80,9 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
                 row.setOnClickListener { showTxDialog(t, accName) }
                 resBox.addView(row)
             }
+            if (txSearch.total > txs.size) {
+                resBox.addView(txt("نمایش ۱۰ نتیجهٔ اخیر از ${txSearch.total} تراکنش", 10f, NC.MUTED, 400))
+            }
             totalFound += txSearch.total
         }
 
