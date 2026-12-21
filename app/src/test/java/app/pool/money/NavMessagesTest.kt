@@ -93,4 +93,19 @@ class NavMessagesTest {
         assertEquals(0L, remainingInstallmentAmount(6, 6, 900_000L))
         assertEquals(0L, remainingInstallmentAmount(3, 5, 900_000L))
     }
+
+    @Test
+    fun overdue_installment_count_counts_missed_due_dates_not_contracts() {
+        val firstDue = Jalali.toMillis(1405, 1, 1)
+        val today = advanceInstallmentDue(firstDue, 65)
+        assertEquals(3, overdueInstallmentCount(firstDue, 30, 6, today))
+    }
+
+    @Test
+    fun overdue_installment_count_never_exceeds_unpaid_installments() {
+        val firstDue = Jalali.toMillis(1405, 1, 1)
+        val today = advanceInstallmentDue(firstDue, 365)
+        assertEquals(2, overdueInstallmentCount(firstDue, 30, 2, today))
+        assertEquals(0, overdueInstallmentCount(firstDue, 30, 0, today))
+    }
 }
