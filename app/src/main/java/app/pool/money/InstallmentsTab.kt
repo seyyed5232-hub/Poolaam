@@ -440,13 +440,14 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     })
 
     // Persistent category filters; selecting one never changes installment data.
-    c.addView(TextView(act).apply {
+    val categoryTitle = TextView(act).apply {
         text = "دسته‌ها"
         setTextColor(Color.parseColor("#777777"))
         textSize = 11f
         typeface = act.fontText(400)
         setPadding(0, iDp(act, 2f), 0, iDp(act, 8f))
-    })
+    }
+    c.addView(categoryTitle)
     val categoryScroll = android.widget.HorizontalScrollView(act).apply {
         isHorizontalScrollBarEnabled = false
         layoutDirection = View.LAYOUT_DIRECTION_RTL
@@ -525,6 +526,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         summaryCard.visibility = if (installmentsMode) View.VISIBLE else View.GONE
         searchInput.visibility = if (installmentsMode && searchInput.text.isNotBlank()) View.VISIBLE else View.GONE
         header.visibility = if (installmentsMode) View.VISIBLE else View.GONE
+        categoryTitle.visibility = if (installmentsMode) View.VISIBLE else View.GONE
         categoryScroll.visibility = if (installmentsMode) View.VISIBLE else View.GONE
         nextDueCard?.visibility = if (installmentsMode) View.VISIBLE else View.GONE
         personalSection.childrenForMode(mode)
