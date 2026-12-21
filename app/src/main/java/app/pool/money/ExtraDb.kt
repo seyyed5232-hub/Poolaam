@@ -79,8 +79,10 @@ object ExtraDb {
         val instAmount: Long, val firstDueTs: Long, val intervalDays: Int, val active: Boolean,
         val paymentAccount: String = "بانک تجارت", val remindBefore: Boolean = true,
         val remindDue: Boolean = true, val remindAfter: Boolean = true,
-        val anchorDay: Int = 0
+        val anchorDay: Int = 0,
+        val categoryId: Long? = null
     )
+    data class InstallmentCategory(val id: Long, val name: String)
     data class Person(val id: Long, val name: String, val amount: Long)
     data class Asset(val id: Long, val kind: String, val amount: Long)
 
@@ -135,6 +137,24 @@ object ExtraDb {
             ensureColumn("remind_before", "INTEGER NOT NULL DEFAULT 1")
             ensureColumn("remind_due", "INTEGER NOT NULL DEFAULT 1")
             ensureColumn("remind_after", "INTEGER NOT NULL DEFAULT 1")
+            // Categories are independent of installments, so empty categories survive.
+            d.execSQL("CREATE TABLE IF NOT EXISTS installment_categories (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL COLLATE NOCASE UNIQUE, " +
+                "created_at INTEGER NOT NULL DEFAULT 0)")
+            ensureColumn("category_id", "INTEGER")
+            // One-time, lossless migration: preserve existing provider labels as categories.
+            if (!migrationApplied("installment_categories_v1", "installment_categories_v1")) {
+                d.execSQL(
+                    "INSERT OR IGNORE INTO installment_categories(name,created_at) " +
+                        "SELECT DISTINCT TRIM(provider),? FROM installments WHERE TRIM(provider)<>''",
+                    arrayOf(System.currentTimeMillis())
+                )
+                d.execSQL(
+                    "UPDATE installments SET category_id=(SELECT id FROM installment_categories " +
+                        "WHERE name=TRIM(installments.provider) COLLATE NOCASE) WHERE category_id IS NULL"
+                )
+                markMigration("installment_categories_v1")
+            }
 
             if (!migrationApplied("enable_installment_after_reminder_v1", "enable_installment_after_reminder_v1")) {
                 d.execSQL("UPDATE installments SET remind_after = 1")
@@ -191,11 +211,66 @@ object ExtraDb {
         // Migration records now commit atomically with their database changes.
     }
 
+    fun installmentCategories(c: Context): List<InstallmentCategory> {
+        ensure(c)
+        val out = ArrayList<InstallmentCategory>()
+        db(c).rawQuery("SELECT id,name FROM installment_categories ORDER BY name COLLATE NOCASE", null).use { cur ->
+            while (cur.moveToNext()) out.add(InstallmentCategory(cur.getLong(0), cur.getString(1)))
+        }
+        return out
+    }
+
+    fun addInstallmentCategory(c: Context, name: String): Long {
+        val clean = name.trim()
+        require(clean.isNotBlank() && clean.length <= 40)
+        ensure(c)
+        val values = ContentValues().apply {
+            put("name", clean)
+            put("created_at", System.currentTimeMillis())
+        }
+        return db(c).insertWithOnConflict("installment_categories", null, values, android.database.sqlite.SQLiteDatabase.CONFLICT_IGNORE)
+            .takeIf { it > 0L }
+            ?: db(c).rawQuery("SELECT id FROM installment_categories WHERE name=? COLLATE NOCASE", arrayOf(clean)).use {
+                if (it.moveToFirst()) it.getLong(0) else -1L
+            }
+    }
+
+    fun renameInstallmentCategory(c: Context, id: Long, name: String): Boolean {
+        val clean = name.trim()
+        require(clean.isNotBlank() && clean.length <= 40)
+        ensure(c)
+        return db(c).update("installment_categories", ContentValues().apply { put("name", clean) },
+            "id=?", arrayOf(id.toString())) == 1
+    }
+
+    fun deleteInstallmentCategory(c: Context, id: Long): Boolean {
+        ensure(c)
+        val d = db(c)
+        d.beginTransaction()
+        return try {
+            d.execSQL("UPDATE installments SET category_id=NULL WHERE category_id=?", arrayOf(id))
+            val deleted = d.delete("installment_categories", "id=?", arrayOf(id.toString())) == 1
+            d.setTransactionSuccessful()
+            deleted
+        } finally { d.endTransaction() }
+    }
+
+    fun setInstallmentCategory(c: Context, installmentId: Long, categoryId: Long?): Boolean {
+        ensure(c)
+        if (categoryId != null) {
+            val exists = db(c).rawQuery("SELECT 1 FROM installment_categories WHERE id=?", arrayOf(categoryId.toString())).use { it.moveToFirst() }
+            if (!exists) return false
+        }
+        return db(c).update("installments", ContentValues().apply {
+            if (categoryId == null) putNull("category_id") else put("category_id", categoryId)
+        }, "id=?", arrayOf(installmentId.toString())) == 1
+    }
+
     fun insts(c: Context): List<Inst> {
         ensure(c)
         val out = ArrayList<Inst>()
         db(c).rawQuery(
-            "SELECT id,provider,title,total_amount,paid_count,total_count,installment_amount,first_due_ts,interval_days,active,payment_account,remind_before,remind_due,remind_after,anchor_day " +
+            "SELECT id,provider,title,total_amount,paid_count,total_count,installment_amount,first_due_ts,interval_days,active,payment_account,remind_before,remind_due,remind_after,anchor_day,category_id " +
                 "FROM installments WHERE active = 1 ORDER BY id ASC", null
         ).use {
             while (it.moveToNext()) {
@@ -204,7 +279,7 @@ object ExtraDb {
                         it.getLong(0), it.getString(1), it.getString(2), it.getLong(3),
                         it.getInt(4), it.getInt(5), it.getLong(6), it.getLong(7), it.getInt(8), it.getInt(9) == 1,
                         it.getString(10) ?: "بانک تجارت", it.getInt(11) == 1, it.getInt(12) == 1,
-                        it.getInt(13) == 1, it.getInt(14)
+                        it.getInt(13) == 1, it.getInt(14), if (it.isNull(15)) null else it.getLong(15)
                     )
                 )
             }
