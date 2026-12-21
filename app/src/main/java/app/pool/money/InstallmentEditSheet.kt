@@ -201,7 +201,8 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
         val knob=View(act).apply { background=esBg(if(checked) Color.BLACK else Color.rgb(130,130,130),esDp(act,6)) }
         val switchW=esDp(act,44); val knobW=esDp(act,18); val inset=esDp(act,4)
         switch.addView(track,FrameLayout.LayoutParams(switchW,esDp(act,26)))
-        switch.addView(knob,FrameLayout.LayoutParams(knobW,esDp(act,18),Gravity.LEFT or Gravity.CENTER_VERTICAL).apply { leftMargin=if(checked) switchW-knobW-inset else inset })
+        switch.addView(knob,FrameLayout.LayoutParams(knobW,esDp(act,18),Gravity.LEFT or Gravity.CENTER_VERTICAL).apply { leftMargin=inset })
+        if(checked) knob.translationX=(switchW-knobW-inset-inset).toFloat()
         switch.isClickable=true
         switch.setOnClickListener {
             checked=!checked
