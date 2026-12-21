@@ -370,6 +370,17 @@ object Repo {
     }
 
     @Synchronized
+    fun transferPeerForTransaction(c: Context, id: Long): Tx? {
+        if (id <= 0L) return null
+        val groupId = w(c).rawQuery(
+            "SELECT group_id FROM tx WHERE id=?",
+            arrayOf(id.toString())
+        ).use { cur -> if (cur.moveToFirst() && !cur.isNull(0)) cur.getLong(0) else null }
+            ?: return null
+        return transferPeer(c, groupId, id)
+    }
+
+    @Synchronized
     fun pendingCount(c: Context): Int =
         w(c).rawQuery("SELECT COUNT(*) FROM tx WHERE status='pending'", null).use {
             if (it.moveToFirst()) it.getInt(0) else 0
