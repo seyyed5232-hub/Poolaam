@@ -380,6 +380,7 @@ internal class ReportScreen(private val act: MainActivity) {
     private fun reload() {
         ReportState.offset = ReportState.offset.coerceIn(0, ReportCalc.maxOffset(ReportState.period))
         renderContent(true)
+        act.updateNav(false)
     }
 
     private fun sanitizeSelection() {
