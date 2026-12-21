@@ -267,6 +267,7 @@ class RepoSafetyTest {
         assertEquals(0L, lastInstallmentDueTs(0L, 30, 12, 1))
         assertEquals(0L, lastInstallmentDueTs(1L, 0, 12, 1))
         assertEquals(0L, lastInstallmentDueTs(1L, 30, 0, 1))
+        assertEquals(0L, lastInstallmentDueTs(1L, 30, 37, 1))
     }
 
     @Test
