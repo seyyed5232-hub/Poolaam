@@ -222,13 +222,6 @@ internal class ReportScreen(private val act: MainActivity) {
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             gravity = Gravity.RIGHT
         }
-        titleWrap.addView(TextView(act).apply {
-            text = "گزارش"
-            setTextColor(ReportTokens.text)
-            textSize = ReportTokens.titleSize
-            setTypeface(act.fontText(400), Typeface.BOLD)
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-        })
         accNameTv = TextView(act).apply {
             setTextColor(ReportTokens.muted)
             textSize = ReportTokens.subtitleSize
