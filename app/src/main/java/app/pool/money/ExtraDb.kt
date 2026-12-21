@@ -42,6 +42,20 @@ internal fun advanceInstallmentDue(ts: Long, intervalDays: Int, anchorDay: Int =
     }.timeInMillis
 }
 
+internal fun settledPersonAmount(current: Long, payment: Long): Long {
+    require(payment > 0L)
+    return when {
+        current > 0L -> current - minOf(payment, current)
+        current < 0L -> {
+            // Negating Long.MIN_VALUE overflows. No positive Long payment can
+            // fully settle it, but adding the payment remains within Long range.
+            if (current != Long.MIN_VALUE && payment >= -current) 0L
+            else current + payment
+        }
+        else -> 0L
+    }
+}
+
 object ExtraDb {
     data class Inst(
         val id: Long, val provider: String, val title: String,
@@ -277,17 +291,7 @@ object ExtraDb {
                 if (it.moveToFirst()) it.getLong(0) else null
             }
             if (current != null) {
-                // Avoid abs(Long.MIN_VALUE), which overflows and remains negative.
-                val next = when {
-                    current > 0L -> current - minOf(payment, current)
-                    current < 0L -> {
-                        // -Long.MIN_VALUE is not representable; no positive Long payment
-                        // can fully settle that balance, but adding it is still safe.
-                        if (current != Long.MIN_VALUE && payment >= -current) 0L
-                        else current + payment
-                    }
-                    else -> 0L
-                }
+                val next = settledPersonAmount(current, payment)
                 val values = ContentValues().apply { put("amount", next) }
                 d.update("people", values, "id = ?", arrayOf(id.toString()))
                 remaining = next
