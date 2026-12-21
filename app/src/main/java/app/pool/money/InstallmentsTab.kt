@@ -83,30 +83,13 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     val all = ExtraDb.insts(act)
     val people = ExtraDb.people(act)
 
-    // ===== هدر (هم‌ترازی مربع قرمز و کلمه اقساط) =====
+    // ===== Header: date only, title removed =====
     val header = LinearLayout(act).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         layoutDirection = View.LAYOUT_DIRECTION_RTL
         setPadding(0, 0, 0, iDp(act, 20f))
     }
-
-    val redSq = View(act).apply {
-        background = roundBg(ReportTokens.red, 0, 0)
-        layoutParams = LinearLayout.LayoutParams(iDp(act, 8f), iDp(act, 8f)).apply {
-            marginEnd = iDp(act, 8f)
-        }
-    }
-    header.addView(redSq)
-
-    val title = TextView(act).apply {
-        text = "اقساط"
-        setTextColor(ReportTokens.text)
-        textSize = ReportTokens.titleSize
-        setTypeface(act.fontText(400), Typeface.BOLD)
-        layoutDirection = View.LAYOUT_DIRECTION_RTL
-    }
-    header.addView(title)
 
     val todayTv = TextView(act).apply {
         val jd = Jalali.fromMillis(System.currentTimeMillis())
