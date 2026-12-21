@@ -99,6 +99,12 @@ private fun shamsiPrevMonthRange(refTs: Long): Pair<Long, Long> {
     return Pair(start, nextStart)
 }
 
+private fun shiftLocalDays(ts: Long, days: Int): Long =
+    java.util.Calendar.getInstance().apply {
+        timeInMillis = ts
+        add(java.util.Calendar.DAY_OF_YEAR, days)
+    }.timeInMillis
+
 private fun formatShamsiDate(ts: Long): String {
     val d = Jalali.fromMillis(ts)
     return "${faNumS(d.jd)} ${Jalali.monthName(d.jm)}"
@@ -165,10 +171,11 @@ private fun buildTab(
 object NavMessages {
 
     fun home(ctx: Context): NavTab {
-        val txs = Repo.txs(ctx, 300)
+        val txs = Repo.txs(ctx, Int.MAX_VALUE)
         val todayStart = Jalali.todayStart()
+        val todayEnd = shiftLocalDays(todayStart, 1)
         val dayOfYear = dayOfYearShamsi(todayStart)
-        val todayTxs = txs.filter { it.status == "saved" && it.ts >= todayStart }
+        val todayTxs = txs.filter { it.status == "saved" && it.ts in todayStart until todayEnd }
         val pending = txs.count { it.status == "pending" }
 
         val defs = ArrayList<MsgDef>()
@@ -184,6 +191,10 @@ object NavMessages {
             val days = ((nextInst.firstDueTs - todayStart) / 86400000L).toInt()
             val prov = shortName(nextInst.provider)
             when {
+                days < 0 -> {
+                    val late = ((todayStart - nextInst.firstDueTs) / 86400000L).toInt().coerceAtLeast(1)
+                    defs.add(MsgDef("home_inst_overdue", "inst", 1, true, "قسط $prov ${faNumS(late)} روز معوقه", "قسط معوق", "معوق", true))
+                }
                 days == 0 -> defs.add(MsgDef("home_inst_today", "inst", 2, true, "قسط $prov امروز سررسیده", "قسط امروز", "قسط", true))
                 days == 1 -> defs.add(MsgDef("home_inst_tomorrow", "inst", 3, true, "قسط $prov فردا سررسیده", "قسط فردا", "قسط", true))
                 days in 2..3 -> {
@@ -270,7 +281,10 @@ object NavMessages {
     }
 
     fun report(ctx: Context): NavTab {
-        val txs = Repo.txs(ctx, 400).filter { it.status == "saved" }
+        val selectedAccountId = ReportState.accountId
+        val txs = Repo.txs(ctx, Int.MAX_VALUE).filter {
+            it.status == "saved" && (selectedAccountId == null || it.accountId == selectedAccountId)
+        }
         val todayStart = Jalali.todayStart()
         val dayOfYear = dayOfYearShamsi(todayStart)
         val jd = Jalali.fromMillis(todayStart)
@@ -279,14 +293,15 @@ object NavMessages {
 
         val monthRange = shamsiMonthRange(todayStart)
         val prevMonthRange = shamsiPrevMonthRange(todayStart)
-        val weekStart = todayStart - 7 * 86400000L
-        val prevWeekStart = weekStart - 7 * 86400000L
+        val weekStart = shiftLocalDays(todayStart, -6)
+        val weekEnd = shiftLocalDays(todayStart, 1)
+        val prevWeekStart = shiftLocalDays(weekStart, -7)
 
         val outTxs = txs.filter { it.type == "out" }
         val monthOutTxs = outTxs.filter { it.ts in monthRange.first until monthRange.second }
         val monthInTxs = txs.filter { it.type == "in" && it.ts in monthRange.first until monthRange.second }
         val prevMonthOutTxs = outTxs.filter { it.ts in prevMonthRange.first until prevMonthRange.second }
-        val weekOutTxs = outTxs.filter { it.ts >= weekStart }
+        val weekOutTxs = outTxs.filter { it.ts in weekStart until weekEnd }
         val prevWeekOutTxs = outTxs.filter { it.ts in prevWeekStart until weekStart }
 
         val monthOut = monthOutTxs.sumOf { it.amount }
@@ -383,31 +398,36 @@ object NavMessages {
             }
         }
 
-        val last7Start = todayStart - 7 * 86400000L
-        val last7 = outTxs.filter { it.ts >= last7Start }
-        val daysWithData = outTxs.map { it.ts / 86400000L }.toSet().size
-        if (daysWithData >= 7) {
-            val dailyAvg = if (daysWithData > 0) outTxs.sumOf { it.amount } / daysWithData else 0L
+        val last7 = weekOutTxs
+        val daysWithData = last7.map {
+            Jalali.fromMillis(it.ts).let { date -> Triple(date.jy, date.jm, date.jd) }
+        }.toSet().size
+        if (daysWithData >= 3) {
+            val dailyAvg = last7.sumOf { it.amount } / 7L
             if (dailyAvg > 0) {
                 val amt = compactToman(dailyAvg)
                 val v = pickVariant("report_daily_avg", dayOfYear, listOf("میانگین روزانه $amt", "روزی $amt میانگین"))
                 defs.add(MsgDef("report_daily_avg", "info", 10, false, v, "میانگین روزانه", "۷ روز", false))
             }
 
-            val byDay = last7.groupBy { Jalali.fromMillis(it.ts).jd }
+            val byDay = last7.groupBy {
+                Jalali.fromMillis(it.ts).let { date -> Triple(date.jy, date.jm, date.jd) }
+            }
             val heaviest = byDay.maxByOrNull { it.value.sumOf { t -> t.amount } }
             if (heaviest != null) {
-                val dayName = dayNameOfShamsiDate(heaviest.key, jd.jy, jd.jm)
+                val dayName = dayNameOfShamsiDate(heaviest.key.third, heaviest.key.first, heaviest.key.second)
                 val v = pickVariant("report_heaviest_day", dayOfYear, listOf("گران‌ترین روز: $dayName", "بیشترین خرج روی $dayName"))
                 defs.add(MsgDef("report_heaviest_day", "info", 11, false, v, "گران‌ترین روز", "۷ روز", false))
             }
 
             var gap = 0
             var d = todayStart
-            while (d >= todayStart - 7 * 86400000L) {
-                val has = outTxs.any { it.ts in d until d + 86400000L }
+            val oldestDay = shiftLocalDays(todayStart, -6)
+            while (d >= oldestDay) {
+                val nextDay = shiftLocalDays(d, 1)
+                val has = outTxs.any { it.ts in d until nextDay }
                 if (!has) gap++ else break
-                d -= 86400000L
+                d = shiftLocalDays(d, -1)
             }
             if (gap >= 3) {
                 val v = pickVariant("report_no_spend", dayOfYear, listOf("${faNumS(gap)} روزه خرجی نداشتی", "${faNumS(gap)} روز پشت‌سرهم بی‌خرج"))
@@ -519,7 +539,7 @@ object NavMessages {
 
         val monthRange = shamsiMonthRange(todayStart)
         val thisMonthInsts = sorted.filter { it.firstDueTs in monthRange.first until monthRange.second }
-        if (thisMonthInsts.isEmpty()) {
+        if (thisMonthInsts.isEmpty() && overdue.isEmpty()) {
             val v = pickVariant("loan_no_this_month", dayOfYear, listOf("این ماه قسط نداری", "این ماه بدون قسط"))
             defs.add(MsgDef("loan_no_this_month", "inst", 8, false, v, "این ماه آزاد", "آزاد", false))
         }
@@ -531,7 +551,9 @@ object NavMessages {
             defs.add(MsgDef("loan_month_total", "amount", 9, false, v, "قسط این ماه", "این ماه", false))
         }
 
-        val totalRemain = insts.sumOf { it.instAmount }
+        val totalRemain = insts.sumOf {
+            (it.totalCount - it.paidCount).coerceAtLeast(0).toLong() * it.instAmount
+        }
         if (totalRemain > 0) {
             val amt = compactToman(totalRemain)
             val v = pickVariant("loan_total_remain", dayOfYear, listOf("مانده کل $amt", "$amt مونده", "کل مانده: $amt"))
@@ -575,7 +597,7 @@ object NavMessages {
 
         val budget = ExtraDb.budget(ctx, jd.jy * 100 + jd.jm)
         val monthRange = shamsiMonthRange(todayStart)
-        val monthOut = Repo.txs(ctx, 400)
+        val monthOut = Repo.txs(ctx, Int.MAX_VALUE)
             .filter { it.status == "saved" && it.type == "out" && it.ts in monthRange.first until monthRange.second }
             .sumOf { it.amount }
 
