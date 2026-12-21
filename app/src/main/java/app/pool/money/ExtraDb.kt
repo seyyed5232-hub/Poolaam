@@ -356,13 +356,18 @@ object ExtraDb {
             val current = d.rawQuery("SELECT amount FROM people WHERE id = ?", arrayOf(id.toString())).use {
                 if (it.moveToFirst()) it.getLong(0) else null
             }
-            if (current != null) {
+            if (current == null) {
+                d.setTransactionSuccessful()
+            } else {
                 val next = settledPersonAmount(current, payment)
                 val values = ContentValues().apply { put("amount", next) }
-                d.update("people", values, "id = ?", arrayOf(id.toString()))
-                remaining = next
+                if (d.update("people", values, "id = ?", arrayOf(id.toString())) == 1) {
+                    remaining = next
+                    d.setTransactionSuccessful()
+                }
+                // If the row disappeared or was not updated, leave the transaction
+                // unsuccessful so callers never observe a settlement that did not persist.
             }
-            d.setTransactionSuccessful()
         } finally {
             d.endTransaction()
         }
@@ -377,13 +382,16 @@ object ExtraDb {
         return 4_250_000L
     }
 
-    fun setBudget(c: Context, ym: Int, amount: Long) {
+    fun setBudget(c: Context, ym: Int, amount: Long): Boolean {
+        require(ym > 0 && amount > 0L)
         ensure(c)
         val cv = ContentValues().apply {
             put("ym", ym)
             put("amount", amount)
         }
-        db(c).insertWithOnConflict("budgets", null, cv, android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE)
+        return db(c).insertWithOnConflict(
+            "budgets", null, cv, android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE
+        ) > 0L
     }
 
     fun people(c: Context): List<Person> {
@@ -395,13 +403,14 @@ object ExtraDb {
         return out
     }
 
-    fun addPerson(c: Context, name: String, amount: Long) {
+    fun addPerson(c: Context, name: String, amount: Long): Long {
+        require(name.isNotBlank() && amount != 0L)
         ensure(c)
         val cv = ContentValues().apply {
-            put("name", name)
+            put("name", name.trim())
             put("amount", amount)
         }
-        db(c).insert("people", null, cv)
+        return db(c).insert("people", null, cv)
     }
 
     fun assets(c: Context): List<Asset> {
@@ -413,13 +422,14 @@ object ExtraDb {
         return out
     }
 
-    fun addAsset(c: Context, kind: String, amount: Long) {
+    fun addAsset(c: Context, kind: String, amount: Long): Long {
+        require(kind.isNotBlank() && amount > 0L)
         ensure(c)
         val cv = ContentValues().apply {
-            put("kind", kind)
+            put("kind", kind.trim())
             put("amount", amount)
         }
-        db(c).insert("assets", null, cv)
+        return db(c).insert("assets", null, cv)
     }
 
     fun ensureTwoAccounts(c: Context): Pair<Account, Account> {
