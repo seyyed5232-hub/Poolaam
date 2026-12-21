@@ -28,7 +28,7 @@ class SqliteMigrationIntegrationTest {
             val keys = db.createStatement().executeQuery("SELECT id,sms_key FROM tx ORDER BY id")
             keys.use {
                 assertTrue(it.next()); assertEquals(1, it.getInt(1)); assertEquals("duplicate", it.getString(2))
-                assertTrue(it.next()); assertEquals(2, it.getInt(1)); assertEquals(null, it.getString(2))
+                assertTrue(it.next()); assertEquals(2, it.getInt(1)); assertEquals(null as String?, it.getString(2))
                 assertTrue(it.next()); assertEquals(3, it.getInt(1)); assertEquals("other", it.getString(2))
             }
 
@@ -77,7 +77,7 @@ class SqliteMigrationIntegrationTest {
             val names = HashSet<String>()
             columns.use { while (it.next()) names.add(it.getString("name")) }
             val migration = txMetaMemoMigrationSql(names)
-            assertTrue(migration != null)
+                ?: throw AssertionError("Legacy tx_meta schema must require memo migration")
             db.createStatement().use { it.execute(migration) }
 
             val row = db.createStatement().executeQuery(
