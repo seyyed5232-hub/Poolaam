@@ -15,8 +15,9 @@ object Jalali {
         1210, 1635, 2060, 2097, 2192, 2262, 2324, 2394, 2456, 3178
     )
 
-    private fun div(a: Int, b: Int): Int = Math.floorDiv(a, b)
-    private fun mod(a: Int, b: Int): Int = Math.floorMod(a, b)
+    // Borkowski's integer arithmetic uses truncation toward zero.
+    private fun div(a: Int, b: Int): Int = a / b
+    private fun mod(a: Int, b: Int): Int = a % b
 
     private data class JalCalResult(val leap: Int, val gy: Int, val march: Int)
 
