@@ -117,6 +117,53 @@ class SqliteMigrationIntegrationTest {
     }
 
     @Test
+    fun installment_payment_uses_real_schema_column_and_rejects_invalid_rows() {
+        DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->
+            db.createStatement().use { statement ->
+                statement.execute(
+                    "CREATE TABLE installments (" +
+                        "id INTEGER PRIMARY KEY, active INTEGER NOT NULL, total_count INTEGER NOT NULL, " +
+                        "paid_count INTEGER NOT NULL, first_due_ts INTEGER NOT NULL, interval_days INTEGER NOT NULL, " +
+                        "installment_amount INTEGER NOT NULL, total_amount INTEGER NOT NULL)"
+                )
+                statement.execute(
+                    "INSERT INTO installments VALUES " +
+                        "(1,1,6,0,1800000000000,30,250000,1500000)," +
+                        "(2,1,6,0,1800000000000,30,0,1500000)"
+                )
+            }
+
+            val eligible = db.prepareStatement(
+                "SELECT id,first_due_ts,interval_days FROM installments WHERE id=? AND $INSTALLMENT_PAYMENT_ELIGIBILITY"
+            )
+            eligible.use {
+                it.setLong(1, 1)
+                val row = it.executeQuery()
+                row.use { result -> assertTrue(result.next()); assertEquals(1, result.getInt(1)) }
+                it.setLong(1, 2)
+                val invalid = it.executeQuery()
+                invalid.use { result -> assertFalse(result.next()) }
+            }
+
+            val update = db.prepareStatement(
+                "UPDATE installments SET paid_count=paid_count+1 WHERE id=? AND $INSTALLMENT_PAYMENT_ELIGIBILITY"
+            )
+            update.use {
+                it.setLong(1, 1)
+                assertEquals(1, it.executeUpdate())
+                it.setLong(1, 2)
+                assertEquals(0, it.executeUpdate())
+            }
+
+            val counts = db.createStatement().executeQuery("SELECT id,paid_count FROM installments ORDER BY id")
+            counts.use {
+                assertTrue(it.next()); assertEquals(1, it.getInt(1)); assertEquals(1, it.getInt(2))
+                assertTrue(it.next()); assertEquals(2, it.getInt(1)); assertEquals(0, it.getInt(2))
+            }
+        }
+    }
+
+    @Test
     fun sms_key_migration_is_not_reapplied_after_schema_version_two() {
         assertTrue(smsKeyMigrationStatements(oldVersion = 2, hasSmsKey = true).isEmpty())
     }
