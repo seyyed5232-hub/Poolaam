@@ -1029,8 +1029,9 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             setPadding(dp(act, 16), dp(act, 7), dp(act, 16), dp(act, 7))
             setOnClickListener {
                 val categoryNote = if (!isTransfer && curPending.note.isBlank()) smsCatState else null
-                Repo.setSaved(act, curPending.id, categoryNote)
-                Notifier.cancel(act, curPending.id)
+                if (Repo.setSaved(act, curPending.id, categoryNote)) {
+                    Notifier.cancel(act, curPending.id)
+                }
                 pendingOrder.remove(curPending.id)
                 if (pendingOrder.isEmpty()) {
                     allSavedUntil = System.currentTimeMillis() + 1500
