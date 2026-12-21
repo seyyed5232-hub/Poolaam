@@ -224,7 +224,7 @@ object NavMessages {
             }
         }
 
-        val incomeToday = todayTxs.firstOrNull { it.type == "in" }
+        val incomeToday = todayTxs.firstOrNull { it.type == "in" && it.groupId == null }
         if (incomeToday != null) {
             val title = incomeToday.note.split("·").firstOrNull()?.trim().orEmpty()
             val cat = incomeToday.note.split("·").getOrNull(1)?.trim().orEmpty()
@@ -254,18 +254,27 @@ object NavMessages {
                 defs.add(MsgDef("home_tx_today", "tx", 8, false, v, "$nToday تراکنش امروز", "$nToday امروز", false))
             }
 
-            val outToday = todayTxs.filter { it.type == "out" }.sumOf { it.amount }
+            val outToday = todayTxs
+                .filter { it.type == "out" && (it.groupId == null || it.fee > 0L) }
+                .sumOf { if (it.groupId == null) it.amount else it.fee }
             if (outToday > 0) {
                 val amt = compactToman(outToday)
                 val v = pickVariant("home_tx_out", dayOfYear, listOf("خرج امروز $amt", "$amt خرج امروزت بود"))
                 defs.add(MsgDef("home_tx_out", "amount", 9, false, v, "خرج امروز", "$nToday امروز", false))
             }
 
-            val savedTxs = txs.filter { it.status == "saved" }
-            val lookback = savedTxs.filter { it.ts >= todayStart - 30 * 86400000L }
-            val daysWithData = lookback.map { it.ts / 86400000L }.toSet().size
+            val lookbackStart = shiftLocalDays(todayStart, -29)
+            val lookback = txs.filter {
+                it.status == "saved" && it.type == "out" &&
+                    (it.groupId == null || it.fee > 0L) && it.ts in lookbackStart until todayEnd
+            }.map {
+                if (it.groupId != null) it.copy(amount = it.fee) else it
+            }
+            val daysWithData = lookback.map {
+                Jalali.fromMillis(it.ts).let { date -> Triple(date.jy, date.jm, date.jd) }
+            }.toSet().size
             if (daysWithData >= 7) {
-                val dailyOutSum = lookback.filter { it.type == "out" }.sumOf { it.amount }
+                val dailyOutSum = lookback.sumOf { it.amount }
                 val avg = dailyOutSum / daysWithData
                 if (outToday > 0 && outToday >= 2 * avg) {
                     val v = pickVariant("home_big_out", dayOfYear, listOf("امروز خرج بزرگی داشتی", "خرج امروز بزرگ بود"))
@@ -282,7 +291,7 @@ object NavMessages {
             }
         } else if (txs.isNotEmpty()) {
             val lastTx = txs.maxByOrNull { it.ts }
-            val daysGap = if (lastTx != null) ((todayStart - lastTx.ts) / 86400000L).toInt() else 0
+            val daysGap = if (lastTx != null) daysBetweenLocal(lastTx.ts, todayStart).coerceAtLeast(0) else 0
             if (daysGap >= 3) {
                 val v = pickVariant("home_gap_days", dayOfYear, listOf("${faNumS(daysGap)} روزه تراکنشی نداری", "${faNumS(daysGap)} روز بدون تراکنش"))
                 defs.add(MsgDef("home_gap_days", "tx", 13, false, v, "${faNumS(daysGap)} روز بی‌تراکنش", "۰ امروز", false))
@@ -326,7 +335,7 @@ object NavMessages {
         }
         val inTxs = txs.filter { it.type == "in" }
         val monthOutTxs = outTxs.filter { it.ts in monthRange.first until monthRange.second }
-        val monthInTxs = inTxs.filter { it.ts in monthRange.first until monthRange.second }
+        val monthInTxs = inTxs.filter { it.groupId == null && it.ts in monthRange.first until monthRange.second }
         val prevMonthOutTxs = outTxs.filter { it.ts in prevMonthRange.first until prevMonthRange.second }
         val weekOutTxs = outTxs.filter { it.ts in weekStart until weekEnd }
         val prevWeekOutTxs = outTxs.filter { it.ts in prevWeekStart until weekStart }
