@@ -407,47 +407,67 @@ object ExtraDb {
         return Pair(first, second)
     }
 
+    @Synchronized
     fun addDemoTransfer(c: Context, ts: Long = System.currentTimeMillis()): Long {
         ensure(c)
         val (a1, a2) = ensureTwoAccounts(c)
-        val groupId = ts
-        val fee = 5_000L
-        val inAmt = 2_000_000L
-        val outAmt = inAmt + fee
+        val d = db(c)
+        d.beginTransaction()
+        try {
+            val fee = 2_000L
+            val inAmt = 2_000_000L
+            val outAmt = inAmt + fee
+            val outgoingId = Repo.insertTx(
+                c,
+                Tx(
+                    id = 0L,
+                    accountId = a1.id,
+                    ts = ts,
+                    type = "out",
+                    amount = outAmt,
+                    balance = null,
+                    fee = 0L,
+                    groupId = null,
+                    status = "pending",
+                    raw = "انتقال بین حساب‌ها",
+                    note = ""
+                )
+            )
+            if (outgoingId <= 0L) return -1L
 
-        Repo.insertTx(
-            c,
-            Tx(
-                id = 0L,
-                accountId = a1.id,
-                ts = ts,
-                type = "out",
-                amount = outAmt,
-                balance = null,
-                fee = fee,
-                groupId = groupId,
-                status = "pending",
-                raw = "انتقال بین حساب‌ها",
-                note = ""
+            val incomingId = Repo.insertTx(
+                c,
+                Tx(
+                    id = 0L,
+                    accountId = a2.id,
+                    ts = ts + 20_000L,
+                    type = "in",
+                    amount = inAmt,
+                    balance = null,
+                    fee = 0L,
+                    groupId = null,
+                    status = "pending",
+                    raw = "انتقال بین حساب‌ها",
+                    note = ""
+                )
             )
-        )
-        Repo.insertTx(
-            c,
-            Tx(
-                id = 0L,
-                accountId = a2.id,
-                ts = ts + 20_000L,
-                type = "in",
-                amount = inAmt,
-                balance = null,
-                fee = 0L,
-                groupId = groupId,
-                status = "pending",
-                raw = "انتقال بین حساب‌ها",
-                note = ""
+            if (incomingId <= 0L) return -1L
+
+            val outgoing = Tx(
+                outgoingId, a1.id, ts, "out", outAmt, null, 0L, null,
+                "pending", "انتقال بین حساب‌ها", ""
             )
-        )
-        return groupId
+            val incoming = Tx(
+                incomingId, a2.id, ts + 20_000L, "in", inAmt, null, 0L, null,
+                "pending", "انتقال بین حساب‌ها", ""
+            )
+            if (!Repo.link(c, outgoing, incoming)) return -1L
+
+            d.setTransactionSuccessful()
+            return outgoingId
+        } finally {
+            d.endTransaction()
+        }
     }
 
     fun seedDemo(c: Context) {
