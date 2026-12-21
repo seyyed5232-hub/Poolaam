@@ -136,13 +136,51 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             gravity = Gravity.CENTER_VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
         }
-        row1.addView(TextView(act).apply {
+        val providerTitleRow = LinearLayout(act).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+        }
+        providerTitleRow.addView(View(act).apply {
+            background = roundBg(ReportTokens.red, 0, 0)
+        }, LinearLayout.LayoutParams(iDp(act, 8f), iDp(act, 8f)).apply {
+            marginEnd = iDp(act, 8f)
+        })
+        providerTitleRow.addView(TextView(act).apply {
             text = providerName
             setTextColor(ReportTokens.text)
             textSize = 16f
             typeface = act.fontText(400)
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        })
+        val editProviderButton = FrameLayout(act).apply {
+            background = roundBg(NC.CHIP, 0, 10)
+            isClickable = true
+            isFocusable = true
+            contentDescription = "ویرایش قسط‌های $providerName"
+            addView(IconView(act).apply {
+                kind = "pencil"
+                color = Color.WHITE
+                boxed = false
+            }, FrameLayout.LayoutParams(iDp(act, 17f), iDp(act, 17f), Gravity.CENTER))
+            setOnClickListener {
+                performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                if (items.size == 1) {
+                    act.showInstallmentEditSheet(items.first())
+                } else {
+                    act.showNothingList(
+                        "ویرایش قسط · $providerName",
+                        items.map { (it.title ?: "").ifBlank { "قسط" } }
+                    ) { selected ->
+                        items.getOrNull(selected)?.let { act.showInstallmentEditSheet(it) }
+                    }
+                }
+            }
+        }
+        providerTitleRow.addView(editProviderButton, LinearLayout.LayoutParams(iDp(act, 32f), iDp(act, 32f)).apply {
+            marginStart = iDp(act, 8f)
+        })
+        row1.addView(providerTitleRow, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
         val totalRemain = items.sumOf { it.remainingAmount() }
         row1.addView(TextView(act).apply {
@@ -398,18 +436,40 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
                 for (i in host.childCount - 1 downTo 0) {
                     if (host.getChildAt(i).tag == "add_lever") host.removeViewAt(i)
                 }
-                lever.tag = "add_lever"
+                val railWrap = LinearLayout(act).apply {
+                    orientation = LinearLayout.VERTICAL
+                    layoutDirection = View.LAYOUT_DIRECTION_LTR
+                    setBackgroundColor(Color.TRANSPARENT)
+                    tag = "add_lever"
+                    clipChildren = false
+                    clipToPadding = false
+                    setPadding(iDp(act, 18f), 0, iDp(act, 18f), iDp(act, 12f))
+                }
+                val fade = View(act).apply {
+                    background = android.graphics.drawable.GradientDrawable(
+                        android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                        intArrayOf(
+                            Color.TRANSPARENT,
+                            Color.parseColor("#99111111"),
+                            Color.parseColor("#E6111111"),
+                            Color.parseColor("#FF111111")
+                        )
+                    )
+                }
+                railWrap.addView(fade, LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, iDp(act, 40f)
+                ))
                 lever.elevation = iDp(act, 8f).toFloat()
-                host.addView(lever, FrameLayout.LayoutParams(
+                railWrap.addView(lever, LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ))
+                host.addView(railWrap, FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT,
                     FrameLayout.LayoutParams.WRAP_CONTENT,
                     Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-                ).apply {
-                    leftMargin = iDp(act, 18f)
-                    rightMargin = iDp(act, 18f)
-                    bottomMargin = iDp(act, 12f)
-                })
-                lever.bringToFront()
+                ))
+                railWrap.bringToFront()
                 lever.performInitialNudge()
             }
         } catch (_: Throwable) {}
@@ -460,24 +520,6 @@ private fun buildInstallmentCard(
         typeface = act.fontSpaceMonoReport()
         layoutDirection = View.LAYOUT_DIRECTION_LTR
         gravity = Gravity.LEFT
-    })
-    val editButton = FrameLayout(act).apply {
-        background = roundBg(NC.CHIP, 0, 10)
-        isClickable = true
-        isFocusable = true
-        contentDescription = "ویرایش قسط"
-        addView(IconView(act).apply {
-            kind = "pencil"
-            color = ReportTokens.muted
-            boxed = false
-        }, FrameLayout.LayoutParams(iDp(act,17f), iDp(act,17f), Gravity.CENTER))
-        setOnClickListener {
-            performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-            act.showInstallmentEditSheet(inst)
-        }
-    }
-    row1.addView(editButton, LinearLayout.LayoutParams(iDp(act,36f), iDp(act,36f)).apply {
-        marginStart = iDp(act,8f)
     })
     card.addView(row1)
 
