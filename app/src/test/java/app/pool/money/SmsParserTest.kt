@@ -79,7 +79,9 @@ class SmsParserTest {
     fun rejects_standalone_english_otp_tokens_without_matching_inside_words() {
         assertNull(SmsParser.parse("otp: 123456"))
         assertNull(SmsParser.parse("CVV2: 1234"))
-        assertNull(SmsParser.parse("خرید myotpservice 50000 ریال"))
+        val embeddedLatin = SmsParser.parse("خرید myotpservice 50000 ریال")
+        assertEquals("out", embeddedLatin?.type)
+        assertEquals(5_000L, embeddedLatin?.amount)
         val adjacentPersian = SmsParser.parse("خرید کدotp 50000 ریال")
         assertEquals("out", adjacentPersian?.type)
         assertEquals(5_000L, adjacentPersian?.amount)
