@@ -169,7 +169,7 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
         intervalViews.forEach { p -> val selected=interval==p.first || (p.first==0 && interval !in listOf(7,14,30)); p.second.setTextColor(if(selected) Color.BLACK else white); p.second.background=esBg(if(selected) white else chip,esDp(act,9)) }
     }
     listOf("هفتگی" to 7,"ماهانه" to 30).forEach { pair ->
-        val v=esText(act,pair.first,11f,white).apply { gravity=Gravity.CENTER; setPadding(esDp(act,6),esDp(act,9),esDp(act,6),esDp(act,9)); setOnClickListener {
+        val v=esText(act,pair.first,12f,white).apply { gravity=Gravity.CENTER; setPadding(esDp(act,6),esDp(act,9),esDp(act,6),esDp(act,9)); setOnClickListener {
             if(pair.second==0) {
                 val input=EditText(act).apply { inputType=InputType.TYPE_CLASS_NUMBER; setText(interval.toString()) }
                 AlertDialog.Builder(act).setTitle("فاصله به روز").setView(input).setPositiveButton("تأیید") { _,_ -> interval=input.text.toString().toIntOrNull()?.coerceIn(1,365) ?: interval; updateIntervals() }.setNegativeButton("انصراف",null).show()
