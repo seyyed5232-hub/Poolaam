@@ -720,32 +720,36 @@ private fun buildInstallmentCard(
                 try {
                     performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                     val isFinalPayment = inst.paidCount + 1 >= inst.totalCount
-                    if (onPay(isFinalPayment)) {
-                        var scrollY = 0
-                        var parent: android.view.ViewParent? = card.parent
-                        while (parent != null) {
-                            if (parent is ScrollView) { scrollY = parent.scrollY; break }
-                            parent = parent.parent
+                    act.showInstallmentPaymentSheet(
+                        inst,
+                        confirmPayment = { onPay(isFinalPayment) },
+                        onPaid = {
+                            var scrollY = 0
+                            var parent: android.view.ViewParent? = card.parent
+                            while (parent != null) {
+                                if (parent is ScrollView) { scrollY = parent.scrollY; break }
+                                parent = parent.parent
+                            }
+                            if (isFinalPayment) {
+                                row2.removeView(this)
+                                card.addView(TextView(act).apply {
+                                    text = "این قسط کامل تسویه شد"
+                                    setTextColor(Color.parseColor("#999999"))
+                                    textSize = 12f
+                                    typeface = act.fontText(400)
+                                    layoutDirection = View.LAYOUT_DIRECTION_RTL
+                                    setPadding(0, iDp(act, 8f), 0, 0)
+                                })
+                                Handler(Looper.getMainLooper()).postDelayed({
+                                    card.animate().alpha(0f).setDuration(180).withEndAction {
+                                        act.refresh(true, scrollY)
+                                    }.start()
+                                }, 3000)
+                            } else {
+                                act.refresh(true, scrollY)
+                            }
                         }
-                        if (isFinalPayment) {
-                            row2.removeView(this)
-                            card.addView(TextView(act).apply {
-                                text = "این قسط کامل تسویه شد"
-                                setTextColor(Color.parseColor("#999999"))
-                                textSize = 12f
-                                typeface = act.fontText(400)
-                                layoutDirection = View.LAYOUT_DIRECTION_RTL
-                                setPadding(0, iDp(act, 8f), 0, 0)
-                            })
-                            Handler(Looper.getMainLooper()).postDelayed({
-                                card.animate().alpha(0f).setDuration(180).withEndAction {
-                                    act.refresh(true, scrollY)
-                                }.start()
-                            }, 3000)
-                        } else {
-                            act.refresh(true, scrollY)
-                        }
-                    }
+                    )
                 } catch (t: Throwable) {
                     android.util.Log.e("INST_CRASH", "payment click error", t)
                 }
