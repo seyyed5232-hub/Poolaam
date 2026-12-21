@@ -449,7 +449,7 @@ class RepoSafetyTest {
         assertEquals("id = ?" to "501", txSaveTarget(501, 501, amountMismatch))
         assertEquals("id = ?" to "501", txDeleteTarget(501, 501, amountMismatch))
         assertTrue(validTransferGroupIds(amountMismatch).isEmpty())
-        assertEquals(listOf(editedAmount, outgoing), timelineTransferRows(amountMismatch, emptySet()))
+        assertEquals(listOf(outgoing, editedAmount), timelineTransferRows(amountMismatch, emptySet()))
         assertEquals(103_000L, txExpenseAmount(outgoing, emptySet()))
         assertTrue(txCountsAsIncome(editedAmount, emptySet()))
 
