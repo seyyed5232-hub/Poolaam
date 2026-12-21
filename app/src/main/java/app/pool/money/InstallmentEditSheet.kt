@@ -73,7 +73,6 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
     root.addView(handleArea,LinearLayout.LayoutParams(-1,esDp(act,26)))
 
     var provider=inst.provider
-    val interval=30 // همه اقساط در این نسخه با دوره ماهانه ذخیره می‌شوند.
     var total=inst.totalCount.coerceIn(1,36)
     var paid=inst.paidCount.coerceIn(0,total)
     var saved=false
@@ -219,7 +218,7 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
     val save=esText(act,"ذخیره تغییرات",16f,Color.BLACK).apply { gravity=Gravity.CENTER; background=esBg(white,esDp(act,15)) }
     val delete=LinearLayout(act).apply {
         orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER; background=esBg(chip,esDp(act,15))
-        addView(esGlyph(act,"trash",red,16),LinearLayout.LayoutParams(esDp(act,16),esDp(act,16)))
+        addView(esGlyph(act,"trash",red,16),LinearLayout.LayoutParams(esDp(act,40),esDp(act,40)))
         addView(esText(act,"حذف قسط",12f,red).apply { gravity=Gravity.CENTER },LinearLayout.LayoutParams(-2,-2).apply { marginStart=esDp(act,8) })
     }
     footer.addView(save,LinearLayout.LayoutParams(0,esDp(act,50),1f).apply { marginEnd=esDp(act,6) })
