@@ -64,6 +64,12 @@ internal fun txMetaMemoMigrationSql(columns: Set<String>): String? =
 // Keep the eligibility predicate shared by both the read and guarded update in payInst.
 internal const val INSTALLMENT_PAYMENT_ELIGIBILITY = "active=1 AND total_count BETWEEN 1 AND 36 AND paid_count>=0 AND paid_count<total_count AND first_due_ts>0 AND interval_days>0 AND installment_amount>0 AND total_amount>0"
 
+internal fun isInstallmentScheduleValid(inst: ExtraDb.Inst): Boolean =
+    inst.totalCount in 1..36 && inst.paidCount in 0..inst.totalCount &&
+        inst.totalAmount > 0L && inst.instAmount > 0L &&
+        inst.firstDueTs > 0L && inst.intervalDays > 0 &&
+        try { Jalali.fromMillis(inst.firstDueTs); true } catch (_: IllegalArgumentException) { false }
+
 object ExtraDb {
     data class Inst(
         val id: Long, val provider: String, val title: String,
