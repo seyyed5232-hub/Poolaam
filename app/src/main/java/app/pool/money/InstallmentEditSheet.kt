@@ -63,7 +63,7 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
     val dlg=Dialog(this)
     dlg.requestWindowFeature(Window.FEATURE_NO_TITLE)
     val white=ReportTokens.text; val muted=ReportTokens.muted
-    val dark=ReportTokens.bg; val group=ReportTokens.card; val chip=NC.CHIP
+    val dark=Color.BLACK; val group=ReportTokens.card; val chip=NC.CHIP
     val red=ReportTokens.red
     val sheetBg=GradientDrawable().apply { setColor(dark); cornerRadii=floatArrayOf(esDp(act,28).toFloat(),esDp(act,28).toFloat(),esDp(act,28).toFloat(),esDp(act,28).toFloat(),0f,0f,0f,0f) }
     val root=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; background=sheetBg; setPadding(esDp(act,18),esDp(act,7),esDp(act,18),esDp(act,12)); clipToOutline=true }
