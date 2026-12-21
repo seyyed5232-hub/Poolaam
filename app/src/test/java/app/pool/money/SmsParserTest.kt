@@ -32,6 +32,35 @@ class SmsParserTest {
     }
 
     @Test
+    fun rejects_bank_dynamic_password_messages_even_when_they_contain_transaction_words_and_amounts() {
+        val messages = listOf(
+            """
+            پاسارگاد
+            خرید
+            دیجی کالا جت
+            مبلغ:220,000
+            رمز: 97913
+            17:38:47
+            """.trimIndent(),
+            """
+            انتقال به
+            502229*2319
+            مبلغ 17,030,000
+            رمز 650005
+            تاریخ 1405/09/27 12:42:52
+            """.trimIndent(),
+            """
+            بانک ملی ایران
+            انتقال به
+            502229*2319
+            مبلغ 10,000
+            رمز 2676278]
+            """.trimIndent()
+        )
+        messages.forEach { assertNull(SmsParser.parse(it)) }
+    }
+
+    @Test
     fun rejects_otp_and_promotional_messages_without_a_balance() {
         assertNull(SmsParser.parse("رمز پویا: ۱۲۳۴۵۶"))
         assertNull(SmsParser.parse("جشنواره تخفیف ویژه، برای خرید کلیک کنید"))
