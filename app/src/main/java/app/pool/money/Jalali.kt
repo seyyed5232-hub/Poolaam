@@ -140,9 +140,10 @@ object Jalali {
 
     fun daysInMonth(jy: Int, jm: Int): Int {
         if (jm !in 1..12) return 0
+        val leap = jalCal(jy).leap
         if (jm <= 6) return 31
         if (jm <= 11) return 30
-        return if (jalCal(jy).leap == 0) 30 else 29
+        return if (leap == 0) 30 else 29
     }
 
     fun formatShort(ts: Long): String {
@@ -185,8 +186,9 @@ object Jalali {
         val jy = p[0].toIntOrNull() ?: return null
         val jm = p[1].toIntOrNull() ?: return null
         val jd = p[2].toIntOrNull() ?: return null
+        if (jy !in breakYears.first() until breakYears.last()) return null
         if (jm !in 1..12 || jd !in 1..daysInMonth(jy, jm)) return null
-        return toMillis(jy, jm, jd)
+        return try { toMillis(jy, jm, jd) } catch (_: IllegalArgumentException) { null }
     }
 
 fun weekdayFa(ts: Long): String {
