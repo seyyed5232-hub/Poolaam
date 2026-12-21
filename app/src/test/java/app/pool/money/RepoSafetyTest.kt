@@ -223,4 +223,12 @@ class RepoSafetyTest {
             accountBalanceFromTransactions(listOf(savedIn, savedOut, pendingIn))
         )
     }
+
+    @Test
+    fun transfer_matching_rejects_rows_with_preexisting_fees() {
+        val outgoing = tx(1, 10, 1_000_000, "out", 103_000).copy(fee = 3_000)
+        val incoming = tx(2, 20, 1_020_000, "in", 100_000)
+        assertFalse(isTransferPair(outgoing, incoming))
+        assertFalse(isTransferPair(outgoing.copy(fee = 0), incoming.copy(fee = 1)))
+    }
 }
