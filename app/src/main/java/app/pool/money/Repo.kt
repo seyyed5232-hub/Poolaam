@@ -418,6 +418,15 @@ object Repo {
     }
 
     @Synchronized
+    fun txById(c: Context, id: Long): Tx? {
+        if (id <= 0L) return null
+        return w(c).rawQuery(
+            "SELECT $TCOLS FROM tx WHERE id=?",
+            arrayOf(id.toString())
+        ).use { if (it.moveToFirst()) toTx(it) else null }
+    }
+
+    @Synchronized
     fun validTransferGroupIdsForTransactions(c: Context, transactions: List<Tx>): Set<Long> =
         validTransferGroupsInDb(w(c), transactions.mapNotNull { it.groupId })
 
