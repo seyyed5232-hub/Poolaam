@@ -55,6 +55,19 @@ class JalaliCalendarTest {
     }
 
     @Test
+    fun from_millis_rejects_extreme_timestamps_before_calendar_arithmetic() {
+        for (timestamp in listOf(Long.MIN_VALUE, Long.MAX_VALUE)) {
+            var rejected = false
+            try {
+                Jalali.fromMillis(timestamp)
+            } catch (_: IllegalArgumentException) {
+                rejected = true
+            }
+            assertTrue("Timestamp $timestamp must be rejected", rejected)
+        }
+    }
+
+    @Test
     fun rejects_invalid_jalali_month_and_esfand_day() {
         var monthRejected = false
         var esfandRejected = false
