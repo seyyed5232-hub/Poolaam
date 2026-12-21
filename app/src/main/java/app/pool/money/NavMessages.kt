@@ -271,8 +271,9 @@ object NavMessages {
         }
 
         val insts = ExtraDb.insts(ctx)
+        val validInsts = insts.filter(::isInstallmentScheduleValid)
         val todayValidTransferGroups = Repo.validTransferGroupIdsForTransactions(ctx, todayTxs)
-        val overdueCount = insts.fold(0L) { total, inst ->
+        val overdueCount = validInsts.fold(0L) { total, inst ->
             saturatingAdd(total, overdueInstallmentCount(
                 inst.firstDueTs, inst.intervalDays,
                 (inst.totalCount.toLong() - inst.paidCount.toLong()).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(),
@@ -281,7 +282,7 @@ object NavMessages {
         }.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         if (overdueCount > 0) {
             if (overdueCount == 1) {
-                val overdueInst = insts.first { inst ->
+                val overdueInst = validInsts.first { inst ->
                     overdueInstallmentCount(
                         inst.firstDueTs, inst.intervalDays,
                         (inst.totalCount.toLong() - inst.paidCount.toLong()).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(),
@@ -297,7 +298,7 @@ object NavMessages {
             }
         }
 
-        val nextInst = insts.filter {
+        val nextInst = validInsts.filter {
             it.firstDueTs > 0L && it.intervalDays > 0 &&
                 it.totalCount in 1..36 && it.paidCount in 0 until it.totalCount &&
                 daysBetweenLocal(todayStart, it.firstDueTs) >= 0
@@ -390,7 +391,7 @@ object NavMessages {
                 val v = pickVariant("home_no_tx_today", dayOfYear, listOf("امروز هنوز تراکنشی نداری", "امروز خرجی ثبت نشده"))
                 defs.add(MsgDef("home_no_tx_today", "tx", 12, false, v, "امروز خالی", "۰ امروز", false))
             }
-        } else if (pending == 0 && insts.isEmpty()) {
+        } else if (pending == 0 && validInsts.isEmpty()) {
             val v1 = pickVariant("home_new_user", dayOfYear, listOf("هنوز تراکنشی نداری", "اولین تراکنشت رو ثبت کن", "با پیامک بانک شروع کن"))
             defs.add(MsgDef("home_new_user", "onboarding", 14, false, v1, "شروع کن", "شروع", false))
             val v2 = pickVariant("home_new_user2", dayOfYear, listOf("پیامک بانک رو فعال کن", "اول پیامک بانک رو وصل کن"))
@@ -604,12 +605,13 @@ object NavMessages {
 
     fun loan(ctx: Context): NavTab {
         val insts = ExtraDb.insts(ctx)
+        val validInsts = insts.filter(::isInstallmentScheduleValid)
         val todayStart = Jalali.todayStart()
         val dayOfYear = dayOfYearShamsi(todayStart)
 
         val defs = ArrayList<MsgDef>()
 
-        if (insts.isEmpty()) {
+        if (validInsts.isEmpty()) {
             val v = pickVariant("loan_none", dayOfYear, listOf("قسطی ثبت نشده", "هنوز قسطی نداریم", "قسطی نیست"))
             defs.add(MsgDef("loan_none", "inst", 16, false, v, "قسطی نیست", "خالی", false))
             val v2 = pickVariant("loan_none2", dayOfYear, listOf("از همین‌جا اضافه کن", "قسط جدید اضافه کن"))
@@ -617,10 +619,8 @@ object NavMessages {
             return buildTab("loan", "", "loan", "loan", defs, dayOfYear, "خالی")
         }
 
-        val sorted = insts.filter {
-            it.firstDueTs > 0L && it.intervalDays > 0 &&
-                it.totalCount in 1..36 && it.paidCount in 0 until it.totalCount
-        }.sortedBy { it.firstDueTs }
+        val sorted = validInsts.filter { it.paidCount < it.totalCount }
+            .sortedBy { it.firstDueTs }
         val overdue = sorted.filter { daysBetweenLocal(it.firstDueTs, todayStart) > 0 }
         val todayInsts = sorted.filter { daysBetweenLocal(todayStart, it.firstDueTs) == 0 }
         val tomorrowInsts = sorted.filter { daysBetweenLocal(todayStart, it.firstDueTs) == 1 }
@@ -680,7 +680,7 @@ object NavMessages {
         }
 
         val monthRange = shamsiMonthRange(todayStart)
-        val thisMonthDueCount = insts.fold(0L) { total, inst ->
+        val thisMonthDueCount = validInsts.fold(0L) { total, inst ->
             saturatingAdd(total, installmentDueCountInRange(
                 inst.firstDueTs,
                 inst.intervalDays,
@@ -696,7 +696,7 @@ object NavMessages {
         }
 
         if (thisMonthDueCount > 0L) {
-            val totalMonth = insts.fold(0L) { total, inst ->
+            val totalMonth = validInsts.fold(0L) { total, inst ->
                 val dueCount = installmentDueCountInRange(
                     inst.firstDueTs,
                     inst.intervalDays,
