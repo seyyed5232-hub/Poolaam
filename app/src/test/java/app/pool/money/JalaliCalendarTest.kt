@@ -49,6 +49,16 @@ class JalaliCalendarTest {
     }
 
     @Test
+    fun rejects_invalid_jalali_month_and_esfand_day() {
+        var monthRejected = false
+        var esfandRejected = false
+        try { Jalali.toGregorian(1404, 13, 1) } catch (_: IllegalArgumentException) { monthRejected = true }
+        try { Jalali.toGregorian(1404, 12, 30) } catch (_: IllegalArgumentException) { esfandRejected = true }
+        assertTrue(monthRejected)
+        assertTrue(esfandRejected)
+    }
+
+    @Test
     fun rejects_years_outside_documented_borkowski_range() {
         var lowerRejected = false
         var upperRejected = false
