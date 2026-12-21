@@ -24,6 +24,18 @@ data class Tx(
     val smsKey: String? = null
 )
 
+internal fun matchAccountForSms(accounts: List<Account>, sender: String, hint: String?): Account? {
+    val matches = accounts.filter { it.sender == sender }
+    if (matches.isEmpty()) return null
+    if (!hint.isNullOrBlank()) {
+        val hinted = matches.filter { it.hint.isNotEmpty() && hint.endsWith(it.hint) }
+        if (hinted.size == 1) return hinted.first()
+        if (hinted.size > 1) return null
+        if (matches.size > 1 || matches.singleOrNull()?.hint?.isNotEmpty() == true) return null
+    }
+    return matches.singleOrNull()
+}
+
 internal fun smsKeyMigrationStatements(oldVersion: Int, hasSmsKey: Boolean): List<String> {
     if (oldVersion >= 2) return emptyList()
     val statements = ArrayList<String>()
@@ -306,17 +318,8 @@ object Repo {
     }
 
     @Synchronized
-    fun accountFor(c: Context, sender: String, hint: String?): Account? {
-        val matches = accounts(c).filter { it.sender == sender }
-        if (matches.isEmpty()) return null
-        if (!hint.isNullOrBlank()) {
-            val hinted = matches.filter { it.hint.isNotEmpty() && hint.endsWith(it.hint) }
-            if (hinted.size == 1) return hinted.first()
-            if (hinted.size > 1) return null
-            if (matches.size > 1 || matches.singleOrNull()?.hint?.isNotEmpty() == true) return null
-        }
-        return matches.singleOrNull()
-    }
+    fun accountFor(c: Context, sender: String, hint: String?): Account? =
+        matchAccountForSms(accounts(c), sender, hint)
 
     @Synchronized
     fun insertTx(c: Context, t: Tx): Long {
