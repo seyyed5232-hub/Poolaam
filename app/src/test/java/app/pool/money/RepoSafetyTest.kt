@@ -242,6 +242,20 @@ class RepoSafetyTest {
     }
 
     @Test
+    fun saved_timeline_collapses_only_valid_transfer_pairs() {
+        val validOut = tx(10, 1, 1_000_000, "out", 103_000, "saved", 10).copy(fee = 3_000)
+        val validIn = tx(11, 2, 1_020_000, "in", 100_000, "saved", 10)
+        val malformedOut = tx(20, 1, 2_000_000, "out", 80_000, "saved", 20)
+        val malformedIn = tx(21, 2, 2_020_000, "in", 80_000, "saved", 20)
+        val extra = tx(22, 3, 2_030_000, "in", 80_000, "saved", 20)
+        val rows = listOf(validOut, validIn, malformedOut, malformedIn, extra)
+        assertEquals(
+            listOf(validOut, malformedOut, malformedIn, extra),
+            timelineTransferRows(rows, validTransferGroupIds(rows))
+        )
+    }
+
+    @Test
     fun last_installment_due_date_uses_remaining_schedule_not_latest_first_due() {
         val longPlanLastDue = lastInstallmentDueTs(
             Jalali.toMillis(1405, 1, 1), 30, 36, 1
