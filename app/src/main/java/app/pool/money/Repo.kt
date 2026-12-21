@@ -74,16 +74,26 @@ internal fun isTransferPair(a: Tx, b: Tx): Boolean {
     return outgoing.amount - incoming.amount in 0L..3000L
 }
 
+internal fun saturatingAdd(a: Long, b: Long): Long = when {
+    b > 0L && a > Long.MAX_VALUE - b -> Long.MAX_VALUE
+    b < 0L && a < Long.MIN_VALUE - b -> Long.MIN_VALUE
+    else -> a + b
+}
+
 internal fun accountBalanceFromTransactions(transactions: List<Tx>): Long {
     val saved = transactions.filter { it.status == "saved" }
     val latest = saved.filter { it.balance != null }
         .maxWithOrNull(compareBy<Tx> { it.ts }.thenBy { it.id })
-        ?: return saved.sumOf { if (it.type == "in") it.amount else -it.amount }
+        ?: return saved.fold(0L) { total, tx ->
+            saturatingAdd(total, if (tx.type == "in") tx.amount else -tx.amount)
+        }
 
     val delta = saved.asSequence()
         .filter { it.ts > latest.ts || (it.ts == latest.ts && it.id > latest.id) }
-        .sumOf { if (it.type == "in") it.amount else -it.amount }
-    return (latest.balance ?: 0L) + delta
+        .fold(0L) { total, tx ->
+            saturatingAdd(total, if (tx.type == "in") tx.amount else -tx.amount)
+        }
+    return saturatingAdd(latest.balance ?: 0L, delta)
 }
 
 internal fun txDeleteTarget(id: Long, groupId: Long?): Pair<String, String> =
@@ -367,18 +377,26 @@ object Repo {
 
     @Synchronized
     fun totals(c: Context, lo: Long, hi: Long, accountIds: List<Long>?): Pair<Long, Long> {
-        val acc = if (accountIds.isNullOrEmpty()) "" else
-            " AND account_id IN (" + accountIds.joinToString(",") { it.toString() } + ")"
-        val d = w(c)
-        fun one(sql: String): Long = d.rawQuery(sql, null).use { if (it.moveToFirst()) it.getLong(0) else 0L }
-        val inc = one(
-            "SELECT COALESCE(SUM(amount),0) FROM tx WHERE status='saved' AND type='in' " +
-                "AND group_id IS NULL AND ts BETWEEN $lo AND $hi$acc"
-        )
-        val exp = one(
-            "SELECT COALESCE(SUM(CASE WHEN group_id IS NULL THEN amount ELSE fee END),0) FROM tx " +
-                "WHERE status='saved' AND type='out' AND ts BETWEEN $lo AND $hi$acc"
-        )
-        return Pair(inc, exp)
+        val ids = accountIds.orEmpty()
+        val accountFilter = if (ids.isEmpty()) "" else
+            " AND account_id IN (" + ids.joinToString(",") { "?" } + ")"
+        val args = arrayOf(lo.toString(), hi.toString()) + ids.map { it.toString() }.toTypedArray()
+        var income = 0L
+        var expense = 0L
+        w(c).rawQuery(
+            "SELECT type,amount,fee,group_id FROM tx WHERE status='saved' " +
+                "AND ts BETWEEN ? AND ?$accountFilter",
+            args
+        ).use { cur ->
+            while (cur.moveToNext()) {
+                val type = cur.getString(0)
+                val amount = cur.getLong(1)
+                val fee = cur.getLong(2)
+                val hasGroup = !cur.isNull(3)
+                if (type == "in" && !hasGroup) income = saturatingAdd(income, amount)
+                if (type == "out") expense = saturatingAdd(expense, if (hasGroup) fee else amount)
+            }
+        }
+        return Pair(income, expense)
     }
 }
