@@ -577,6 +577,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         it.name.startsWith("تست A") || it.name.startsWith("تست B")
     }
     val allTxs = Repo.txs(this, 400)
+    val validTransferGroupsForHome = Repo.validTransferGroupIdsForTransactions(this, allTxs)
     val validRailIds = railAccounts.map { it.id }.toSet()
     if (selectedAccId != null && railAccounts.none { it.id == selectedAccId }) selectedAccId = null
 
@@ -661,13 +662,13 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         }
         return when {
             t.type == "in" -> "درآمد"
-            t.groupId != null -> "انتقال"
+            t.groupId != null && t.groupId in validTransferGroupsForHome -> "انتقال"
             else -> ""
         }
     }
 
     fun titleOf(t: Tx): String {
-        if (t.groupId != null) return "انتقال"
+        if (t.groupId != null && t.groupId in validTransferGroupsForHome) return "انتقال"
         val parts = t.note.split("·").map { it.trim() }
         if (parts.isNotEmpty() && parts[0].isNotBlank()) return parts[0]
         return when {
@@ -688,8 +689,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         }
 
         if (accId == null) {
-            val validTransferGroups = Repo.validTransferGroupIdsForTransactions(act, saved)
-            saved = timelineTransferRows(saved, validTransferGroups)
+            saved = timelineTransferRows(saved, validTransferGroupsForHome)
         }
 
         val todayStart = Jalali.todayStart()
