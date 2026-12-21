@@ -38,7 +38,7 @@ internal fun remainingInstallmentAmount(totalCount: Int, paidCount: Int, install
 }
 
 internal fun overdueInstallmentCount(firstDueTs: Long, intervalDays: Int, remainingCount: Int, todayStart: Long, anchorDay: Int = 0): Int {
-    if (intervalDays <= 0 || remainingCount <= 0) return 0
+    if (firstDueTs <= 0L || todayStart <= 0L || intervalDays <= 0 || remainingCount <= 0) return 0
     val effectiveAnchor = if (anchorDay in 1..32) anchorDay else {
         val firstDate = Jalali.fromMillis(firstDueTs)
         if (firstDate.jd == Jalali.daysInMonth(firstDate.jy, firstDate.jm)) 32 else firstDate.jd
@@ -276,8 +276,10 @@ object NavMessages {
             }
         }
 
-        val nextInst = insts.filter { daysBetweenLocal(todayStart, it.firstDueTs) >= 0 }
-            .minByOrNull { it.firstDueTs }
+        val nextInst = insts.filter {
+            it.firstDueTs > 0L && it.paidCount < it.totalCount &&
+                daysBetweenLocal(todayStart, it.firstDueTs) >= 0
+        }.minByOrNull { it.firstDueTs }
         if (nextInst != null) {
             val days = daysBetweenLocal(todayStart, nextInst.firstDueTs)
             val prov = shortName(nextInst.provider)
@@ -587,7 +589,9 @@ object NavMessages {
             return buildTab("loan", "", "loan", "loan", defs, dayOfYear, "خالی")
         }
 
-        val sorted = insts.sortedBy { it.firstDueTs }
+        val sorted = insts.filter {
+            it.firstDueTs > 0L && it.paidCount < it.totalCount
+        }.sortedBy { it.firstDueTs }
         val overdue = sorted.filter { daysBetweenLocal(it.firstDueTs, todayStart) > 0 }
         val todayInsts = sorted.filter { daysBetweenLocal(todayStart, it.firstDueTs) == 0 }
         val tomorrowInsts = sorted.filter { daysBetweenLocal(todayStart, it.firstDueTs) == 1 }
