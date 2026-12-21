@@ -47,4 +47,26 @@ class RepoSafetyTest {
         assertEquals(first, smsDedupeKey("BANK", 123456L, "برداشت ۱۰۰۰۰ تومان"))
         assertTrue(first != smsDedupeKey("BANK", 123457L, "برداشت ۱۰۰۰۰ تومان"))
     }
+
+    @Test
+    fun account_balance_uses_only_saved_rows_after_latest_saved_balance_anchor() {
+        val savedAnchor = tx(1, 10, 100, "in", 1_000, status = "saved").copy(balance = 1_000)
+        val pendingWithNewerBalance = tx(2, 10, 200, "out", 500).copy(balance = 500)
+        val savedAfterAnchor = tx(3, 10, 300, "in", 100, status = "saved")
+        assertEquals(
+            1_100L,
+            accountBalanceFromTransactions(listOf(savedAnchor, pendingWithNewerBalance, savedAfterAnchor))
+        )
+    }
+
+    @Test
+    fun account_balance_fallback_ignores_pending_transactions() {
+        val savedIn = tx(1, 10, 100, "in", 1_000, status = "saved")
+        val savedOut = tx(2, 10, 200, "out", 250, status = "saved")
+        val pendingIn = tx(3, 10, 300, "in", 9_000)
+        assertEquals(
+            750L,
+            accountBalanceFromTransactions(listOf(savedIn, savedOut, pendingIn))
+        )
+    }
 }
