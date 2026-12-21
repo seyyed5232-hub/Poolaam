@@ -49,6 +49,12 @@ class JalaliCalendarTest {
     }
 
     @Test
+    fun parsing_rejects_jalali_years_outside_supported_range() {
+        assertEquals(null, Jalali.parseIso("9999/01/01"))
+        assertEquals(null, Jalali.parseIso("-62/01/01"))
+    }
+
+    @Test
     fun rejects_invalid_jalali_month_and_esfand_day() {
         var monthRejected = false
         var esfandRejected = false
