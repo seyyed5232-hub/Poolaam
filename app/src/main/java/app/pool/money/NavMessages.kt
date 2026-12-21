@@ -619,8 +619,8 @@ object NavMessages {
         val lastInst = sorted.lastOrNull()
         if (lastInst != null) {
             val prov = shortName(lastInst.provider)
-            val v = pickVariant("loan_last_remain", dayOfYear, listOf("آخرین قسط $prov مونده", "آخرین قسط: $prov"))
-            defs.add(MsgDef("loan_last_remain", "inst", 13, false, v, "آخرین قسط", "این ماه", false))
+            val v = pickVariant("loan_last_remain", dayOfYear, listOf("آخرین سررسید: $prov", "سررسید دورتر: $prov"))
+            defs.add(MsgDef("loan_last_remain", "inst", 13, false, v, "آخرین سررسید", "آزاد", false))
         }
 
         val defaultChip = when {
