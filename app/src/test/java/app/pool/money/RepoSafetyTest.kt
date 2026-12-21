@@ -46,6 +46,7 @@ class RepoSafetyTest {
     fun transaction_search_pattern_normalizes_persian_letters_and_escapes_wildcards() {
         assertEquals("%کارت\\%\\_%", txSearchPattern(" كارت %_ "))
         assertEquals("%بانکملت%", txSearchPattern("بانک ملت"))
+        assertEquals("%1000000%", txSearchPattern("1,000٬000"))
         assertEquals("%علی%", txSearchPattern("علي"))
     }
 
