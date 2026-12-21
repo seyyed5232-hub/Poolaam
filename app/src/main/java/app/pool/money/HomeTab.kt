@@ -1064,12 +1064,9 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
                 message = "این مورد حذف بشه؟",
                 positive = "بله"
             ) {
-                val db = Db.get(act).writableDatabase
-                if (curPending.groupId != null) {
-                    db.delete("tx", "group_id=?", arrayOf(curPending.groupId.toString()))
-                } else {
-                    db.delete("tx", "id=?", arrayOf(curPending.id.toString()))
-                }
+                // Delete through Repo so linked transfer rows and their tx_meta
+                // records are removed atomically in one database transaction.
+                Repo.deleteTx(act, curPending.id)
                 Notifier.cancel(act, curPending.id)
                 pendingOrder.remove(curPending.id)
                 if (pendingOrder.isEmpty()) {
