@@ -86,6 +86,10 @@ internal fun accountBalanceFromTransactions(transactions: List<Tx>): Long {
     return (latest.balance ?: 0L) + delta
 }
 
+internal fun txDeleteTarget(id: Long, groupId: Long?): Pair<String, String> =
+    if (groupId != null) "group_id = ?" to groupId.toString()
+    else "id = ?" to id.toString()
+
 object Repo {
     private const val WINDOW = 5 * 60 * 1000L
     private const val TCOLS = "id,account_id,ts,type,amount,balance,fee,group_id,status,raw,note,sms_key"
@@ -238,6 +242,26 @@ object Repo {
     @Synchronized
     fun deleteAllTx(c: Context) {
         w(c).execSQL("DELETE FROM tx")
+    }
+
+    @Synchronized
+    fun deleteTx(c: Context, id: Long): Boolean {
+        val d = w(c)
+        d.beginTransaction()
+        return try {
+            val groupId = d.rawQuery(
+                "SELECT group_id FROM tx WHERE id = ?",
+                arrayOf(id.toString())
+            ).use { cur ->
+                if (cur.moveToFirst() && !cur.isNull(0)) cur.getLong(0) else null
+            }
+            val (where, arg) = txDeleteTarget(id, groupId)
+            val deleted = d.delete("tx", where, arrayOf(arg)) > 0
+            if (deleted) d.setTransactionSuccessful()
+            deleted
+        } finally {
+            d.endTransaction()
+        }
     }
 
     @Synchronized
