@@ -25,6 +25,15 @@ class RepoSafetyTest {
     }
 
     @Test
+    fun amount_helpers_saturate_large_products_and_minimum_magnitude() {
+        assertEquals(Long.MAX_VALUE, saturatingMultiplyNonNegative(Long.MAX_VALUE, 2L))
+        assertEquals(0L, saturatingMultiplyNonNegative(0L, Long.MAX_VALUE))
+        assertEquals(42L, saturatingMultiplyNonNegative(6L, 7L))
+        assertEquals(Long.MAX_VALUE, safeMagnitude(Long.MIN_VALUE))
+        assertEquals(10L, safeMagnitude(-10L))
+    }
+
+    @Test
     fun person_settlement_handles_long_min_value_without_overflow() {
         assertEquals(-1L, settledPersonAmount(Long.MIN_VALUE, Long.MAX_VALUE))
         assertEquals(0L, settledPersonAmount(-500L, 500L))
