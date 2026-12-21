@@ -250,6 +250,7 @@ private class AccountsRailView(c: Context) : View(c) {
     private var pulseIndex = -1
     private var pulseT = 1f
     private var lastDetent = -1
+    private var lastHapticTick = Int.MIN_VALUE
     private var initialized = false
     private var velocityTracker: VelocityTracker? = null
     private val lineY = dpf(c, 14f)
@@ -316,10 +317,24 @@ private class AccountsRailView(c: Context) : View(c) {
         if (Math.abs(clamped - currentPos) < 0.0002f) return
         currentPos = clamped
         val nearest = Math.round(currentPos).coerceIn(0, maxIdx)
+        var crossedMajor = false
         if (nearest != lastDetent && Math.abs(currentPos - nearest) < 0.22f) {
             lastDetent = nearest
             triggerPulse(nearest)
-            if (fromTouch) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            crossedMajor = true
+        }
+        if (fromTouch) {
+            val tickStep = dpf(context, 8f).coerceAtLeast(6f)
+            val tickIndex = (xFromPos(currentPos) / tickStep).roundToInt()
+            if (tickIndex != lastHapticTick) {
+                performHapticFeedback(
+                    if (crossedMajor) HapticFeedbackConstants.LONG_PRESS
+                    else HapticFeedbackConstants.CLOCK_TICK
+                )
+                lastHapticTick = tickIndex
+            } else if (crossedMajor) {
+                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            }
         }
         invalidate()
     }
@@ -457,6 +472,7 @@ private class AccountsRailView(c: Context) : View(c) {
                 committed = false
                 startSelected = Math.round(currentPos)
                 lastDetent = Math.round(currentPos)
+                lastHapticTick = (xFromPos(currentPos) / dpf(context, 8f).coerceAtLeast(6f)).roundToInt()
                 overscrollAnim?.cancel()
                 overscroll = 0f
                 velocityTracker?.recycle()
