@@ -137,7 +137,7 @@ object ReportCalc {
         prevTxs: List<Tx>
     ): Triple<List<ReportCategory>, LongArray, LongArray> {
         val currentByCat = currentTxs.groupBy { categoryNameOf(it) }
-            .mapValues { (_, list) -> list.sumOf { it.amount } }
+            .mapValues { (_, list) -> list.fold(0L) { total, tx -> saturatingAdd(total, tx.amount) } }
         val prevByCat = prevTxs.groupBy { categoryNameOf(it) }
             .mapValues { (_, list) -> list.sumOf { it.amount } }
 
@@ -163,8 +163,8 @@ object ReportCalc {
                 prevTotals.add(prevByCat[entry.key] ?: 0L)
             }
             val top3Names = top3.map { it.key }.toSet()
-            val otherCur = sortedCurrent.drop(3).sumOf { it.value }
-            val otherPrev = prevByCat.filterKeys { it !in top3Names }.values.sum()
+            val otherCur = sortedCurrent.drop(3).fold(0L) { total, entry -> saturatingAdd(total, entry.value) }
+            val otherPrev = prevByCat.filterKeys { it !in top3Names }.values.fold(0L, ::saturatingAdd)
             cats.add(ReportCategory("سایر", ReportTokens.catColors[3], otherCur, true))
             curTotals.add(otherCur)
             prevTotals.add(otherPrev)
@@ -247,7 +247,7 @@ object ReportCalc {
             curTxs.filter { it.ts in rs until re }.forEach { tx ->
                 val ci = mapToCategoryIndex(tx, cats)
                 if (ci >= 0) {
-                    rowAmounts[ci] += tx.amount
+                    rowAmounts[ci] = saturatingAdd(rowAmounts[ci], tx.amount)
                     txByCat[ci].add(tx)
                 }
             }
@@ -257,7 +257,7 @@ object ReportCalc {
                 val pre = pSlice.third
                 prevTxs.filter { it.ts in prs until pre }.forEach { tx ->
                     val ci = mapToCategoryIndex(tx, cats)
-                    if (ci >= 0) rowPrev[ci] += tx.amount
+                    if (ci >= 0) rowPrev[ci] = saturatingAdd(rowPrev[ci], tx.amount)
                 }
             }
             for (c in txByCat.indices) txByCat[c].sortByDescending { it.amount }
@@ -265,8 +265,8 @@ object ReportCalc {
             rows.add(ReportRow(label, rs, re, rowAmounts, rowPrev, txByCat))
         }
 
-        val total = curTotals.sum()
-        val prevTotal = prevCatsTotals.sum()
+        val total = curTotals.fold(0L, ::saturatingAdd)
+        val prevTotal = prevCatsTotals.fold(0L, ::saturatingAdd)
 
         val heroLabel = when (period) {
             ReportPeriod.DAY -> "خرج امروز"
