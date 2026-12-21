@@ -142,7 +142,10 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             layoutDirection = View.LAYOUT_DIRECTION_RTL
         }
         providerTitleRow.addView(View(act).apply {
-            background = roundBg(ReportTokens.red, 0, 0)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(ReportTokens.red)
+            }
         }, LinearLayout.LayoutParams(iDp(act, 8f), iDp(act, 8f)).apply {
             marginEnd = iDp(act, 8f)
         })
