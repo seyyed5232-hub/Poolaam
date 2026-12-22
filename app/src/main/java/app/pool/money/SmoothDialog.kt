@@ -37,3 +37,41 @@ internal fun Dialog.showSmoothSheet() {
     }
     show()
 }
+
+
+/** Smoothly dismiss a shared dialog before continuing its action. */
+internal fun Dialog.dismissSmoothSheet(onDismiss: (() -> Unit)? = null) {
+    val dialogWindow = window
+    val content = dialogWindow?.decorView
+    if (dialogWindow == null || content == null || !isShowing) {
+        dismiss()
+        onDismiss?.invoke()
+        return
+    }
+    val density = context.resources.displayMetrics.density
+    val startDim = dialogWindow.attributes.dimAmount
+    val exitCurve = PathInterpolator(0.4f, 0f, 1f, 1f)
+    content.animate().cancel()
+    content.animate()
+        .alpha(0f)
+        .translationY(18f * density)
+        .setDuration(240L)
+        .setInterpolator(exitCurve)
+        .withEndAction {
+            if (isShowing) dismiss()
+            onDismiss?.invoke()
+        }
+        .start()
+    ValueAnimator.ofFloat(startDim, 0f).apply {
+        duration = 240L
+        setInterpolator(exitCurve)
+        addUpdateListener { animator ->
+            if (isShowing) {
+                dialogWindow.attributes = dialogWindow.attributes.apply {
+                    dimAmount = animator.animatedValue as Float
+                }
+            }
+        }
+        start()
+    }
+}
