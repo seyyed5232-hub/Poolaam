@@ -671,7 +671,7 @@ class BottomNavBar(c: Context) : LinearLayout(c) {
         val to = IntArray(4) { i -> if (i == idx) activeW else inactW }
         ValueAnimator.ofFloat(0f, 1f).apply {
             duration = NavTokens.expandDuration.toLong()
-            interpolator = PathInterpolator(0.3f, 0.8f, 0.2f, 1f)
+            interpolator = PathInterpolator(0.18f, 0.88f, 0.24f, 1f)
             addUpdateListener { anim ->
                 val p = anim.animatedValue as Float
                 for (i in 0..3) {
