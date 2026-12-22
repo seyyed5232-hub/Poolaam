@@ -93,7 +93,7 @@ internal fun MainActivity.buildInstallmentHistory(c: LinearLayout) {
             val isDebt = entry.direction == "debt"
             val title = if (isDebt) "تسویه بدهی با ${entry.personName}" else "دریافت از ${entry.personName}"
             val typeLabel = if (isDebt) "بدهی" else "طلب"
-            val stateLabel = if (isFinal) "تسویه کامل" else "تسویه ثبت شد"
+            val stateLabel = if (isFinal) "تسویه کامل" else "تسویه جزئی"
             events.add(
                 PoolaamHistoryEvent(
                     settlement.id,
