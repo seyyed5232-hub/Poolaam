@@ -474,12 +474,75 @@ private fun MainActivity.ledgerAction(label: String, primary: Boolean, action: (
 }
 
 private fun MainActivity.confirmPersonSettlement(id: Long, amount: Long, claim: Boolean, person: String) {
-    showNothingConfirm(if(claim) "تأیید دریافت" else "تأیید پرداخت",
-        "مبلغ "+Money.fmt(amount)+" تومان برای «"+person+"» تسویه شود؟\nاین کار تراکنش درآمد یا هزینه ایجاد نمی‌کند.",
-        positive=if(claim) "بله، دریافت شد" else "بله، پرداخت کردم",negative="انصراف") {
-        if(ExtraDb.settlePersonEntry(this,id,amount)==0L) { toast("تسویه ثبت شد"); refresh(true) }
-        else toast("ثبت تسویه انجام نشد")
+    val e=ExtraDb.personEntries(this).firstOrNull { it.id==id } ?: return
+    val dlg=Dialog(this)
+    dlg.requestWindowFeature(Window.FEATURE_NO_TITLE)
+    val root=SwipeDismissSheetLayout(this).apply {
+        orientation=LinearLayout.VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL
+        background=GradientDrawable().apply {
+            setColor(0xFF0E0E0E.toInt())
+            val r=ledgerDp(this@confirmPersonSettlement,24f).toFloat()
+            cornerRadii=floatArrayOf(r,r,r,r,0f,0f,0f,0f)
+        }
+        setPadding(ledgerDp(this@confirmPersonSettlement,18f),ledgerDp(this@confirmPersonSettlement,10f),ledgerDp(this@confirmPersonSettlement,18f),ledgerDp(this@confirmPersonSettlement,18f))
     }
+    root.addView(View(this).apply { background=ledgerRound(this@confirmPersonSettlement,0xFF333333.toInt(),2f) },
+        LinearLayout.LayoutParams(ledgerDp(this,36f),ledgerDp(this,3f)).apply { gravity=Gravity.CENTER; bottomMargin=ledgerDp(this@confirmPersonSettlement,22f) })
+    val head=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; gravity=Gravity.CENTER_VERTICAL }
+    head.addView(ledgerText(person,23f,Color.WHITE,700),LinearLayout.LayoutParams(0,-2,1f))
+    head.addView(ledgerText(if(claim) "دریافت طلب" else "پرداخت بدهی",13f,LEDGER_MUTED))
+    root.addView(head)
+    val money=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; gravity=Gravity.CENTER_VERTICAL; setPadding(0,ledgerDp(this@confirmPersonSettlement,22f),0,ledgerDp(this@confirmPersonSettlement,4f)) }
+    money.addView(ledgerMoney(amount,46f).apply {
+        text=(if(claim) "+" else "−")+String.format(Locale.US,"%,d",amount)
+        typeface=android.graphics.Typeface.create(fontMono(),android.graphics.Typeface.BOLD); paint.isFakeBoldText=true
+    })
+    money.addView(ledgerText("تومان",14f,LEDGER_MUTED).apply { setPadding(ledgerDp(this@confirmPersonSettlement,8f),0,0,0) })
+    root.addView(money)
+    val late=e.dueAt?.let { ledgerStart(it)<ledgerStart(System.currentTimeMillis()) } ?: false
+    val meta=ledgerText(e.note.ifBlank { "بدون توضیح" }+(e.dueAt?.let { " · سررسید "+ledgerDate(it) } ?: "")+(if(late) " · معوق" else ""),14f,if(late) LEDGER_RED else LEDGER_MUTED)
+    meta.setPadding(0,0,0,ledgerDp(this,18f)); root.addView(meta)
+    val card=LinearLayout(this).apply {
+        orientation=LinearLayout.VERTICAL; background=ledgerRound(this@confirmPersonSettlement,0xFF161616.toInt(),24f)
+        setPadding(ledgerDp(this@confirmPersonSettlement,18f),ledgerDp(this@confirmPersonSettlement,4f),ledgerDp(this@confirmPersonSettlement,18f),ledgerDp(this@confirmPersonSettlement,4f))
+    }
+    fun row(label:String,value:String) {
+        if(card.childCount>0) card.addView(View(this).apply { setBackgroundColor(0xFF222222.toInt()) },LinearLayout.LayoutParams(-1,ledgerDp(this@confirmPersonSettlement,1f)))
+        val line=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; gravity=Gravity.CENTER_VERTICAL; setPadding(0,ledgerDp(this@confirmPersonSettlement,14f),0,ledgerDp(this@confirmPersonSettlement,14f)) }
+        line.addView(ledgerText(label,14f,LEDGER_MUTED),LinearLayout.LayoutParams(0,-2,1f))
+        line.addView(ledgerText(value,15f,Color.WHITE,500)); card.addView(line)
+    }
+    row("بابت",e.note.ifBlank { "—" })
+    row("ثبت‌شده",ledgerDate(e.createdAt))
+    row(if(claim) "بعد از دریافت" else "بعد از پرداخت","تسویه می‌شه")
+    root.addView(card)
+    val actions=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; setPadding(0,ledgerDp(this@confirmPersonSettlement,16f),0,0) }
+    var busy=false
+    val ok=ledgerText(if(claim) "دریافت شد" else "پرداخت شد",15f,Color.BLACK,700).apply {
+        gravity=Gravity.CENTER; background=ledgerRound(this@confirmPersonSettlement,Color.WHITE,20f)
+        setOnClickListener {
+            if(!busy) {
+                busy=true
+                if(ExtraDb.settlePersonEntry(this@confirmPersonSettlement,id,amount)==0L) dlg.dismissSmoothSheet { toast("تسویه ثبت شد"); refresh(true) }
+                else { busy=false; toast("ثبت تسویه انجام نشد") }
+            }
+        }
+    }
+    val cancel=ledgerText("انصراف",15f,Color.WHITE).apply {
+        gravity=Gravity.CENTER; background=ledgerRound(this@confirmPersonSettlement,0xFF1A1A1A.toInt(),20f)
+        setOnClickListener { dlg.dismissSmoothSheet() }
+    }
+    actions.addView(ok,LinearLayout.LayoutParams(0,ledgerDp(this,56f),1f).apply { marginEnd=ledgerDp(this@confirmPersonSettlement,5f) })
+    actions.addView(cancel,LinearLayout.LayoutParams(0,ledgerDp(this,56f),1f).apply { marginStart=ledgerDp(this@confirmPersonSettlement,5f) })
+    root.addView(actions); root.onDismissRequest={ dlg.dismissSmoothSheet() }
+    dlg.setContentView(root)
+    dlg.window?.apply {
+        setBackgroundDrawableResource(android.R.color.transparent)
+        setLayout(WindowManager.LayoutParams.MATCH_PARENT,WindowManager.LayoutParams.WRAP_CONTENT)
+        setGravity(Gravity.BOTTOM); addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        attributes=attributes.apply { dimAmount=.65f }
+    }
+    dlg.showSmoothSheet()
 }
 
 private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.PersonEntry? = null) {
