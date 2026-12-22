@@ -148,7 +148,7 @@ internal fun MainActivity.showInstallmentEditSheet(
     val amountInputArea=LinearLayout(act).apply {
         orientation=LinearLayout.VERTICAL
         gravity=Gravity.CENTER_VERTICAL
-        addView(amount,LinearLayout.LayoutParams(-1,0,1f))
+        // Width is content-driven so the currency label can sit directly beside the value.
         if(!isNew) addView(View(act).apply { setBackgroundColor(Color.rgb(82,82,82)) },LinearLayout.LayoutParams(-1,esDp(act,1)))
         isClickable=true
         setOnClickListener {
@@ -157,8 +157,13 @@ internal fun MainActivity.showInstallmentEditSheet(
             imm.showSoftInput(amount,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
         }
     }
+    // Keep the currency adjacent to the amount, matching the inline HTML composition.
+    currencyLabel.setPadding(0,0,esDp(act,7),0)
+    amount.minWidth=esDp(act,88)
+    amountInputArea.minimumWidth=esDp(act,88)
+    amountInputArea.addView(amount,LinearLayout.LayoutParams(-2,0,1f))
     amountRow.addView(currencyLabel,LinearLayout.LayoutParams(-2,esDp(act,if(isNew) 64 else 78)))
-    amountRow.addView(amountInputArea,LinearLayout.LayoutParams(0,esDp(act,if(isNew) 64 else 78),1f))
+    amountRow.addView(amountInputArea,LinearLayout.LayoutParams(-2,esDp(act,if(isNew) 64 else 78)))
     // Match actual text baselines rather than relying on bottom gravity or visual offsets.
     amountRow.addOnLayoutChangeListener { _,_,_,_,_,_,_,_,_ ->
         if (amount.baseline >= 0 && currencyLabel.baseline >= 0) {
@@ -220,7 +225,7 @@ internal fun MainActivity.showInstallmentEditSheet(
             setPadding(esDp(act,9),esDp(act,10),esDp(act,9),esDp(act,10))
             isClickable=true
             isFocusable=true
-            addView(esText(act,category.name,12f,white,true).apply { gravity=Gravity.CENTER })
+            addView(esText(act,category.name,14f,white,true).apply { gravity=Gravity.CENTER })
             setOnClickListener {
                 categoryId=category.id
                 provider=category.name
@@ -228,8 +233,8 @@ internal fun MainActivity.showInstallmentEditSheet(
             }
         }
         providerViews.add(category to v)
-        providerRow.addView(v,LinearLayout.LayoutParams(-2,esDp(act,40)).apply {
-            if(providerViews.size>1) marginStart=esDp(act,6)
+        providerRow.addView(v,LinearLayout.LayoutParams(-2,esDp(act,44)).apply {
+            if(providerViews.size>1) marginStart=esDp(act,8)
         })
     }
     availableCategories.forEach { addCategoryChip(it) }
@@ -366,7 +371,7 @@ internal fun MainActivity.showInstallmentEditSheet(
         }
         due.background=null
         due.setPadding(0,0,0,0)
-        addView(dateButton,LinearLayout.LayoutParams(-2,esDp(act,42)))
+        addView(dateButton,LinearLayout.LayoutParams(-2,esDp(act,44)))
     }
     fields.addView(dueRow)
     divider()
