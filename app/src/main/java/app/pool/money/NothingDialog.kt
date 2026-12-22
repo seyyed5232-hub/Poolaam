@@ -17,8 +17,8 @@ data class DialogField(val hint: String, val initial: String = "", val numeric: 
 private fun dialogBg(c: Context): GradientDrawable {
     val g = GradientDrawable()
     g.shape = GradientDrawable.RECTANGLE
-    g.setColor(Color.parseColor("#141414"))
-    g.cornerRadius = dpf(c, 20f)
+    g.setColor(Color.parseColor("#0E0E0E"))
+    g.cornerRadius = dpf(c, 22f)
     return g
 }
 
@@ -121,7 +121,23 @@ private fun Context.buildNothingDialog(title: String): Triple<Dialog, LinearLayo
     root.orientation = LinearLayout.VERTICAL
     root.layoutDirection = android.view.View.LAYOUT_DIRECTION_RTL
     root.background = dialogBg(ctx)
-    root.setPadding(dp(ctx, 18), dp(ctx, 16), dp(ctx, 18), dp(ctx, 16))
+    root.background = GradientDrawable().apply {
+        shape = GradientDrawable.RECTANGLE
+        setColor(Color.parseColor("#0E0E0E"))
+        val r = dpf(ctx, 22f)
+        cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+    }
+    root.setPadding(dp(ctx, 18), dp(ctx, 10), dp(ctx, 18), dp(ctx, 18))
+
+    root.addView(android.widget.FrameLayout(ctx).apply {
+        addView(android.view.View(ctx).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                setColor(Color.parseColor("#333333"))
+                cornerRadius = dpf(ctx, 2f)
+            }
+        }, android.widget.FrameLayout.LayoutParams(dp(ctx, 36), dp(ctx, 3), Gravity.CENTER))
+    }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(ctx, 20)))
 
     root.addView(ctx.txt(title, 16f, NC.WHITE, 500).apply { gravity = Gravity.RIGHT })
 
@@ -147,12 +163,12 @@ private fun Context.buildNothingDialog(title: String): Triple<Dialog, LinearLayo
     dlg.window?.apply {
         setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         setLayout(
-            (ctx.resources.displayMetrics.widthPixels * 0.9f).toInt(),
+            WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.WRAP_CONTENT
         )
-        setGravity(Gravity.CENTER)
+        setGravity(Gravity.BOTTOM)
         addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-        attributes = attributes.apply { dimAmount = 0.7f }
+        attributes = attributes.apply { dimAmount = 0.65f }
     }
     return Triple(dlg, fields, buttons)
 }
