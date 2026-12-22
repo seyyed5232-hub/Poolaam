@@ -167,7 +167,10 @@ internal fun MainActivity.showInstallmentEditSheet(
     // Match actual text baselines rather than relying on bottom gravity or visual offsets.
     amountRow.addOnLayoutChangeListener { _,_,_,_,_,_,_,_,_ ->
         if (amount.baseline >= 0 && currencyLabel.baseline >= 0) {
-            currencyLabel.translationY=(amount.top+amount.baseline-currencyLabel.top-currencyLabel.baseline).toFloat()
+            // The HTML reference places the smaller currency label slightly below center;
+            // lift it from the strict baseline position so it doesn't sit too low on Android.
+            val referenceBaseline=(amount.top+amount.baseline-currencyLabel.top-currencyLabel.baseline).toFloat()
+            currencyLabel.translationY=referenceBaseline-(if(isNew) esDp(act,7).toFloat() else 0f)
         }
     }
     val amountLabel=esText(act,"مبلغ هر قسط",12f,muted).apply {
