@@ -315,9 +315,15 @@ internal fun MainActivity.showInstallmentEditSheet(
         gravity=Gravity.CENTER_VERTICAL
         layoutDirection=View.LAYOUT_DIRECTION_RTL
         addView(label(if(isNew) "تعداد قسط" else "تعداد اقساط","layers"),LinearLayout.LayoutParams(0,-2,1f))
-        addView(stepper(totalVal,
-            { total=(total-1).coerceAtLeast(1); paid=paid.coerceAtMost(total); totalVal.text=total.toString(); paidVal.text=paid.toString(); updateProgress() },
-            { total=(total+1).coerceAtMost(36); totalVal.text=total.toString(); updateProgress() }))
+        val totalStepper=LinearLayout(act).apply {
+            orientation=LinearLayout.HORIZONTAL
+            gravity=Gravity.LEFT or Gravity.CENTER_VERTICAL
+            layoutDirection=View.LAYOUT_DIRECTION_LTR
+            addView(stepper(totalVal,
+                { total=(total-1).coerceAtLeast(1); paid=paid.coerceAtMost(total); totalVal.text=total.toString(); paidVal.text=paid.toString(); updateProgress() },
+                { total=(total+1).coerceAtMost(36); totalVal.text=total.toString(); updateProgress() }))
+        }
+        addView(totalStepper,LinearLayout.LayoutParams(esDp(act,120),-2))
         setPadding(0,esDp(act,14),0,esDp(act,14))
     }
     fields.addView(totalRow); divider()
@@ -374,7 +380,13 @@ internal fun MainActivity.showInstallmentEditSheet(
         }
         due.background=null
         due.setPadding(0,0,0,0)
-        addView(dateButton,LinearLayout.LayoutParams(-2,esDp(act,44)))
+        val dateSlot=LinearLayout(act).apply {
+            orientation=LinearLayout.HORIZONTAL
+            gravity=Gravity.LEFT or Gravity.CENTER_VERTICAL
+            layoutDirection=View.LAYOUT_DIRECTION_LTR
+            addView(dateButton,LinearLayout.LayoutParams(-2,esDp(act,44)))
+        }
+        addView(dateSlot,LinearLayout.LayoutParams(esDp(act,120),esDp(act,44)))
     }
     fields.addView(dueRow)
     divider()
