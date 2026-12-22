@@ -230,7 +230,7 @@ private fun MainActivity.personEntryCard(e: ExtraDb.PersonEntry, isClaim: Boolea
     }
     card.addView(top)
     val amountRow=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_LTR; gravity=Gravity.CENTER_VERTICAL; setPadding(0,ledgerDp(this@personEntryCard,11f),0,ledgerDp(this@personEntryCard,10f)) }
-    amountRow.addView(ledgerMoney(e.remainingAmount,22f,if(settled) LEDGER_MUTED else Color.WHITE))
+    amountRow.addView(ledgerMoney(e.remainingAmount,22f,if(settled) LEDGER_MUTED else Color.WHITE).apply { text=(if(isClaim) "+" else "−")+String.format(Locale.US,"%,d",e.remainingAmount) })
     amountRow.addView(ledgerText("تومان",11f,LEDGER_MUTED).apply { setPadding(ledgerDp(this@personEntryCard,6f),0,0,0) })
     card.addView(amountRow)
     card.addView(LedgerTimeline(this,e.createdAt,if(settled) null else e.dueAt),LinearLayout.LayoutParams(-1,ledgerDp(this,4f)).apply { bottomMargin=ledgerDp(this@personEntryCard,10f) })
@@ -444,7 +444,8 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
                     if(id>0L) { dlg.dismiss(); toast("ثبت شد"); refresh(true) } else toast("ثبت انجام نشد")
                 }
                 else -> {
-                    val ok=ExtraDb.updatePersonEntry(this,entry.id,selectedPersonId ?: entry.personId,name,amountValue,due,note.text.toString())
+                    val chosenId=selectedPersonId?.takeIf { id -> ExtraDb.people(this).firstOrNull { it.id==id }?.name?.equals(name,true)==true } ?: if(entry.personName.equals(name,true)) entry.personId else null
+                    val ok=ExtraDb.updatePersonEntry(this,entry.id,chosenId,name,amountValue,due,note.text.toString())
                     if(ok) { dlg.dismiss(); toast("تغییرات ذخیره شد"); refresh(true) }
                     else toast("مبلغ جدید نمی‌تواند از مجموع تسویه‌های قبلی کمتر باشد")
                 }
