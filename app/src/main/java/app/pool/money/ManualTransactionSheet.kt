@@ -89,7 +89,7 @@ internal object ManualTransactionSheet {
             }
             root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
 
-            fun addChoice(text: String, selected: Boolean, onClick: () -> Unit) {
+            fun addChoice(text: String, selected: Boolean, onClick: () -> Unit, textOffsetY: Int = 0) {
                 val row = LinearLayout(act).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
@@ -102,7 +102,10 @@ internal object ManualTransactionSheet {
                 }
                 row.addView(label(text, 20f,
                     if (selected) Color.parseColor("#F2F2F2") else Color.parseColor("#9A9A9A")
-                ), LinearLayout.LayoutParams(0, dp(act,60), 1f).apply {
+                ).apply {
+                    gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
+                    if (textOffsetY != 0) translationY = dp(act, textOffsetY).toFloat()
+                }, LinearLayout.LayoutParams(0, dp(act,60), 1f).apply {
                     gravity = Gravity.CENTER_VERTICAL
                 })
                 val marker = View(act).apply {
@@ -123,11 +126,11 @@ internal object ManualTransactionSheet {
             when (stage) {
                 0 -> accounts.forEachIndexed { index, account ->
                     val detail = account.hint.takeLast(4).takeIf { it.isNotBlank() } ?: account.sender
-                    addChoice("${account.name} · $detail", index == accountIndex) {
+                    addChoice("${account.name} · $detail", index == accountIndex, {
                         accountIndex = index
                         stage = 1
                         render()
-                    }
+                    }, textOffsetY = 3)
                 }
                 1 -> listOf("هزینه / برداشت", "درآمد / واریز").forEachIndexed { index, text ->
                     addChoice(text, (index == 0 && type == "out") || (index == 1 && type == "in")) {
