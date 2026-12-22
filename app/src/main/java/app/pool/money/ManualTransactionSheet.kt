@@ -126,11 +126,11 @@ internal object ManualTransactionSheet {
             when (stage) {
                 0 -> accounts.forEachIndexed { index, account ->
                     val detail = account.hint.takeLast(4).takeIf { it.isNotBlank() } ?: account.sender
-                    addChoice("${account.name} · $detail", index == accountIndex, {
+                    addChoice("${account.name} · $detail", index == accountIndex, textOffsetY = 3) {
                         accountIndex = index
                         stage = 1
                         render()
-                    }, textOffsetY = 3)
+                    }
                 }
                 1 -> listOf("هزینه / برداشت", "درآمد / واریز").forEachIndexed { index, text ->
                     addChoice(text, (index == 0 && type == "out") || (index == 1 && type == "in")) {
