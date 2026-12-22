@@ -45,6 +45,7 @@ private class HistoryTimelineFrame(context: android.content.Context) : FrameLayo
         color = Color.rgb(48, 48, 48)
         strokeWidth = historyDp(context, 1f).toFloat()
     }
+    var showLine = true
 
     init {
         setWillNotDraw(false)
@@ -54,6 +55,7 @@ private class HistoryTimelineFrame(context: android.content.Context) : FrameLayo
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        if (!showLine) return
         val x = width - historyDp(context, 4f).toFloat()
         canvas.drawLine(x, historyDp(context, 7f).toFloat(), x, height.toFloat() - historyDp(context, 10f).toFloat(), linePaint)
     }
@@ -224,6 +226,7 @@ internal fun MainActivity.buildInstallmentHistory(c: LinearLayout) {
         }
 
         val visible = if (selected == "همه") sortedEvents else sortedEvents.filter { it.type == selected }
+        timeline.showLine = visible.isNotEmpty()
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
@@ -271,6 +274,7 @@ internal fun MainActivity.buildInstallmentHistory(c: LinearLayout) {
                 }
                 dayRow.addView(View(this).apply {
                     background = historyBackground(Color.rgb(102, 102, 102), 100f)
+                    translationX = historyDp(this@buildInstallmentHistory, 14f).toFloat()
                 }, LinearLayout.LayoutParams(historyDp(this@buildInstallmentHistory, 7f), historyDp(this@buildInstallmentHistory, 7f)).apply {
                     marginEnd = historyDp(this@buildInstallmentHistory, 8f)
                 })
