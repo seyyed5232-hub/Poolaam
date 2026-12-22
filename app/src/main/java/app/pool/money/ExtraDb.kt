@@ -83,6 +83,11 @@ object ExtraDb {
         val categoryId: Long? = null
     )
     data class InstallmentCategory(val id: Long, val name: String)
+    data class InstallmentPayment(
+        val id: Long, val installmentId: Long, val provider: String, val title: String,
+        val installmentNumber: Int, val totalCount: Int, val amount: Long,
+        val paidAt: Long?, val isLegacy: Boolean
+    )
     data class Person(val id: Long, val name: String, val amount: Long)
     data class PersonEntry(
         val id: Long, val personId: Long, val personName: String, val direction: String,
@@ -132,6 +137,25 @@ object ExtraDb {
                     "remind_before INTEGER NOT NULL DEFAULT 1, remind_due INTEGER NOT NULL DEFAULT 1, " +
                     "remind_after INTEGER NOT NULL DEFAULT 1)"
             )
+            d.execSQL(
+                "CREATE TABLE IF NOT EXISTS installment_payments (" +
+                    "id INTEGER PRIMARY KEY AUTOINCREMENT, installment_id INTEGER NOT NULL, " +
+                    "provider TEXT NOT NULL, title TEXT NOT NULL, installment_number INTEGER NOT NULL, " +
+                    "total_count INTEGER NOT NULL, amount INTEGER NOT NULL CHECK(amount>0), " +
+                    "paid_at INTEGER, is_legacy INTEGER NOT NULL DEFAULT 0)"
+            )
+            d.execSQL("CREATE INDEX IF NOT EXISTS installment_payments_date ON installment_payments(paid_at,id)")
+            // Older versions kept only paid_count, not the actual payment dates.
+            // Preserve those totals as undated legacy events instead of inventing dates.
+            if (!migrationApplied("installment_history_legacy_v1", "installment_history_legacy_v1")) {
+                d.execSQL(
+                    "INSERT INTO installment_payments(installment_id,provider,title,installment_number,total_count,amount,paid_at,is_legacy) " +
+                        "SELECT id,provider,title,paid_count,total_count,installment_amount*paid_count,NULL,1 " +
+                        "FROM installments WHERE paid_count>0 AND paid_count<=total_count " +
+                        "AND installment_amount>0 AND installment_amount<=9223372036854775807/paid_count"
+                )
+                markMigration("installment_history_legacy_v1")
+            }
             fun ensureColumn(name: String, declaration: String) {
                 val exists = d.rawQuery("PRAGMA table_info(installments)", null).use { cur ->
                     var found = false
@@ -465,21 +489,29 @@ object ExtraDb {
         val d = db(c)
         d.beginTransaction()
         val changed = try {
-            val currentDue = d.rawQuery(
-                "SELECT first_due_ts,interval_days,anchor_day FROM installments " +
-                    "WHERE id=? AND $INSTALLMENT_PAYMENT_ELIGIBILITY",
+            data class DueInfo(
+                val due: Long, val interval: Int, val anchor: Int,
+                val provider: String, val title: String, val amount: Long,
+                val totalCount: Int, val paidCount: Int
+            )
+            val current = d.rawQuery(
+                "SELECT first_due_ts,interval_days,anchor_day,provider,title,installment_amount,total_count,paid_count " +
+                    "FROM installments WHERE id=? AND $INSTALLMENT_PAYMENT_ELIGIBILITY",
                 arrayOf(id.toString())
             ).use { cur ->
-                if (cur.moveToFirst()) Triple(cur.getLong(0), cur.getInt(1), cur.getInt(2)) else null
+                if (cur.moveToFirst()) DueInfo(
+                    cur.getLong(0),cur.getInt(1),cur.getInt(2),cur.getString(3),cur.getString(4),
+                    cur.getLong(5),cur.getInt(6),cur.getInt(7)
+                ) else null
             }
-            if (currentDue == null) {
+            if (current == null) {
                 d.setTransactionSuccessful()
                 false
             } else {
                 // Reject legacy dates outside the supported Jalali range instead of crashing payment.
                 // The next due date must also remain representable by the app's calendar.
                 val nextDue = try {
-                    advanceInstallmentDue(currentDue.first, currentDue.second, currentDue.third)
+                    advanceInstallmentDue(current.due, current.interval, current.anchor)
                         .also { Jalali.fromMillis(it) }
                 } catch (_: IllegalArgumentException) {
                     null
@@ -488,18 +520,32 @@ object ExtraDb {
                     d.setTransactionSuccessful()
                     false
                 } else {
-                val stmt = d.compileStatement(
-                    "UPDATE installments SET " +
-                        "paid_count = paid_count + 1, " +
-                        "first_due_ts = ?, " +
-                        "active = CASE WHEN paid_count + 1 >= total_count THEN 0 ELSE 1 END " +
-                        "WHERE id = ? AND $INSTALLMENT_PAYMENT_ELIGIBILITY"
-                )
-                stmt.bindLong(1, nextDue)
-                stmt.bindLong(2, id)
-                val updated = stmt.executeUpdateDelete() == 1
-                d.setTransactionSuccessful()
-                updated
+                    val stmt = d.compileStatement(
+                        "UPDATE installments SET " +
+                            "paid_count = paid_count + 1, " +
+                            "first_due_ts = ?, " +
+                            "active = CASE WHEN paid_count + 1 >= total_count THEN 0 ELSE 1 END " +
+                            "WHERE id = ? AND $INSTALLMENT_PAYMENT_ELIGIBILITY"
+                    )
+                    stmt.bindLong(1, nextDue)
+                    stmt.bindLong(2, id)
+                    val updated = stmt.executeUpdateDelete() == 1
+                    if (updated) {
+                        val eventId = d.insert("installment_payments", null, ContentValues().apply {
+                            put("installment_id", id)
+                            put("provider", current.provider)
+                            put("title", current.title)
+                            put("installment_number", current.paidCount + 1)
+                            put("total_count", current.totalCount)
+                            put("amount", current.amount)
+                            put("paid_at", System.currentTimeMillis())
+                            put("is_legacy", 0)
+                        })
+                        if (eventId > 0L) d.setTransactionSuccessful()
+                    } else {
+                        d.setTransactionSuccessful()
+                    }
+                    updated
                 }
             }
         } finally {
@@ -507,6 +553,23 @@ object ExtraDb {
         }
         if (changed) InstallmentReminderScheduler.scheduleFor(c, id)
         return changed
+    }
+
+    fun installmentPayments(c: Context): List<InstallmentPayment> {
+        ensure(c)
+        val out = ArrayList<InstallmentPayment>()
+        db(c).rawQuery(
+            "SELECT id,installment_id,provider,title,installment_number,total_count,amount,paid_at,is_legacy " +
+                "FROM installment_payments ORDER BY CASE WHEN paid_at IS NULL THEN 1 ELSE 0 END,paid_at DESC,id DESC",
+            null
+        ).use { cur ->
+            while (cur.moveToNext()) out.add(InstallmentPayment(
+                cur.getLong(0),cur.getLong(1),cur.getString(2),cur.getString(3),
+                cur.getInt(4),cur.getInt(5),cur.getLong(6),
+                if(cur.isNull(7)) null else cur.getLong(7),cur.getInt(8)==1
+            ))
+        }
+        return out
     }
     fun markPaid(c: Context, id: Long): Boolean = payInst(c, id)
 
