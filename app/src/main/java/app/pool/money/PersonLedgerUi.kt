@@ -147,7 +147,7 @@ internal fun MainActivity.buildDebtClaimSection(target: LinearLayout, isClaim: B
         setPadding(0,ledgerDp(this@buildDebtClaimSection,18f),0,ledgerDp(this@buildDebtClaimSection,15f))
     }
     heroBlock.addView(ledgerText(if (isClaim) "جمع طلب‌هات" else "جمع بدهی‌هات",13f,LEDGER_MUTED))
-    heroBlock.addView(hero(String.format(Locale.US,"%,d",total),64f,Color.WHITE).apply {
+    heroBlock.addView(hero(String.format(Locale.US,"%,d",total),50f,Color.WHITE).apply {
         gravity = Gravity.RIGHT
         setPadding(0,ledgerDp(this@buildDebtClaimSection,3f),0,0)
     })
