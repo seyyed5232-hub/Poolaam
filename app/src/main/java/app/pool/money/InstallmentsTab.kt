@@ -60,6 +60,30 @@ private fun iFa(n: Number): String {
 private fun ExtraDb.Inst.remainingAmount(): Long =
     saturatingMultiplyNonNegative((totalCount - paidCount).coerceAtLeast(0).toLong(), instAmount)
 
+private fun normalizeInstallmentCategoryName(value: String): String =
+    value.trim().replace("\u200c", "").replace("\u200f", "").replace("\u200e", "")
+        .filterNot { it.isWhitespace() }.lowercase(Locale.ROOT)
+
+private fun installmentMatchesCategory(inst: ExtraDb.Inst, categoryId: Long, categoryName: String): Boolean =
+    inst.categoryId == categoryId ||
+        normalizeInstallmentCategoryName(inst.provider) == normalizeInstallmentCategoryName(categoryName)
+
+private fun installmentHasUnpaidDueInMonth(inst: ExtraDb.Inst, year: Int, month: Int): Boolean {
+    if (!isInstallmentScheduleValid(inst) || inst.paidCount >= inst.totalCount) return false
+    val current = Jalali.fromMillis(System.currentTimeMillis()) ?: return false
+    val currentIndex = current.jy * 12 + current.jm - 1
+    val targetIndex = year * 12 + month - 1
+    var dueTs = inst.firstDueTs
+    repeat((inst.totalCount - inst.paidCount).coerceAtLeast(0)) {
+        val date = installmentDueDate(dueTs) ?: return false
+        val dueIndex = date.jy * 12 + date.jm - 1
+        if (maxOf(currentIndex, dueIndex) == targetIndex) return true
+        dueTs = try { advanceInstallmentDue(dueTs, inst.intervalDays, inst.anchorDay) }
+        catch (_: IllegalArgumentException) { return false }
+    }
+    return false
+}
+
 internal fun installmentDueDate(ts: Long): Jalali.JDate? {
     if (ts <= 0L) return null
     return try { Jalali.fromMillis(ts) } catch (_: IllegalArgumentException) { null }
@@ -358,6 +382,8 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     val monthFilterers = ArrayList<((Int?, Int?) -> Boolean)>()
     var selectedMonth: Int? = null
     var selectedCategoryId: Long? = null
+    var selectedCategoryName: String? = null
+    val categories = ExtraDb.installmentCategories(act)
 
     for ((providerName, items) in providerMap) {
         val card = LinearLayout(act).apply {
@@ -462,7 +488,9 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         itemViews.forEachIndexed { index, (inst, item) ->
             val name = (inst.provider ?: "").ifBlank { "قسط" }
             val monthMatches = monthFilterers.getOrNull(index)?.invoke(selected?.year, selected?.month) ?: (selected == null)
-            item.visibility = if ((selectedCategoryId == null || inst.categoryId == selectedCategoryId) &&
+            val categoryMatches = selectedCategoryId == null ||
+                (selectedCategoryName?.let { installmentMatchesCategory(inst, selectedCategoryId!!, it) } == true)
+            item.visibility = if (categoryMatches &&
                 (q.isBlank() || name.contains(q, true) || inst.title.contains(q, true)) && monthMatches) View.VISIBLE else View.GONE
         }
         providerCards.forEach { (name, view) ->
@@ -475,6 +503,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         selectedMonth = if (selectedMonth == index) null else index
         forecastView.selected = selectedMonth
         forecastView.invalidate()
+        refreshCategoryCounts()
         applyPlanFilters()
     }
     applyPlanFilters()
@@ -516,10 +545,22 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         orientation = LinearLayout.HORIZONTAL
         layoutDirection = View.LAYOUT_DIRECTION_RTL
     }
-    val categoryViews = ArrayList<Pair<Long?, TextView>>()
+    val categoryViews = ArrayList<Triple<Long?, String, TextView>>()
+    fun refreshCategoryCounts() {
+        categoryViews.forEach { (id, name, view) ->
+            val count = all.count { inst ->
+                val inCategory = id == null || installmentMatchesCategory(inst, id, name)
+                val inMonth = selectedMonth?.let { monthIndex ->
+                    forecast.getOrNull(monthIndex)?.let { installmentHasUnpaidDueInMonth(inst, it.year, it.month) } ?: false
+                } ?: true
+                inCategory && inMonth
+            }
+            view.text = if (id == null) "■  همه  ${iFa(count)}" else "$name  ${iFa(count)}"
+        }
+    }
     fun addCategoryChip(id: Long?, name: String) {
         val chip = TextView(act).apply {
-            text = if (id == null) "■  همه  ${iFa(all.size)}" else "$name  ${iFa(all.count { it.categoryId == id })}"
+            text = if (id == null) "■  همه  ${iFa(all.size)}" else "$name  ${iFa(all.count { installmentMatchesCategory(it, id, name) })}"
             textSize = 12f
             typeface = act.fontText(400)
             gravity = Gravity.CENTER
@@ -531,7 +572,8 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             isFocusable = true
             setOnClickListener {
                 selectedCategoryId = id
-                categoryViews.forEach { (chipId, view) ->
+                selectedCategoryName = if (id == null) null else name
+                categoryViews.forEach { (chipId, _, view) ->
                     val selected = chipId == id
                     view.background = roundBg(if (selected) Color.WHITE else Color.TRANSPARENT,
                         if (selected) Color.WHITE else Color.rgb(55,55,55), 20)
@@ -540,13 +582,14 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
                 applyPlanFilters()
             }
         }
-        categoryViews.add(id to chip)
+        categoryViews.add(Triple(id, name, chip))
         categoryRow.addView(chip, LinearLayout.LayoutParams(-2, iDp(act, 38f)).apply {
             marginEnd = iDp(act, 7f)
         })
     }
     addCategoryChip(null, "همه")
-    ExtraDb.installmentCategories(act).forEach { addCategoryChip(it.id, it.name) }
+    categories.forEach { addCategoryChip(it.id, it.name) }
+    refreshCategoryCounts()
     categoryScroll.addView(categoryRow)
     c.addView(categoryScroll, LinearLayout.LayoutParams(-1, -2).apply {
         bottomMargin = iDp(act, 14f)
@@ -739,7 +782,7 @@ private fun buildInstallmentCard(
         gravity = Gravity.CENTER_VERTICAL
         layoutDirection = View.LAYOUT_DIRECTION_RTL
     }
-    if (urgent) {
+    run {
         titleGroup.addView(FrameLayout(act).apply {
             addView(View(act).apply {
                 background = android.graphics.drawable.GradientDrawable().apply {
