@@ -81,14 +81,12 @@ internal fun Dialog.dismissSmoothSheet(onDismiss: (() -> Unit)? = null) {
 
 
 /**
- * Downward swipe-to-dismiss for compact bottom sheets without vertical scrolling.
- * Mirrors the transaction-details gesture: vertical intent only, a short
- * distance threshold, live fade, and a soft return when the gesture is cancelled.
+ * Downward swipe-to-dismiss for compact sheets without vertical scrolling.
+ * Uses the same dispatchTouchEvent strategy already proven by TxDetailsSheet.
+ * A child with a dedicated drag gesture can be excluded for the full gesture.
  */
 internal class SwipeDismissSheetLayout(context: android.content.Context) : LinearLayout(context) {
     var onDismissRequest: (() -> Unit)? = null
-
-    /** A child with its own drag gesture (for example swipe-to-pay) can be excluded. */
     var gestureExclusionView: android.view.View? = null
 
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
@@ -99,7 +97,6 @@ internal class SwipeDismissSheetLayout(context: android.content.Context) : Linea
     private var gestureExcluded = false
 
     init {
-        // Ensures blank/padded areas of the sheet also receive the initial touch.
         isClickable = true
     }
 
@@ -112,42 +109,29 @@ internal class SwipeDismissSheetLayout(context: android.content.Context) : Linea
             rawY >= location[1] && rawY < location[1] + excluded.height
     }
 
-    override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                downX = event.rawX
                 downY = event.rawY
+                downX = event.rawX
                 dragDy = 0f
                 dragging = false
                 gestureExcluded = isInsideExcludedView(event.rawX, event.rawY)
             }
             MotionEvent.ACTION_MOVE -> {
-                if (!gestureExcluded && !dragging) {
+                if (!gestureExcluded) {
                     val dy = event.rawY - downY
                     val dx = event.rawX - downX
-                    if (dy > touchSlop && dy > kotlin.math.abs(dx)) {
+                    if (!dragging && dy > touchSlop && dy > kotlin.math.abs(dx)) {
                         dragging = true
+                    }
+                    if (dragging) {
+                        dragDy = dy.coerceAtLeast(0f)
+                        val h = height.coerceAtLeast(1).toFloat()
+                        translationY = dragDy
+                        alpha = (1f - dragDy / (h * 0.5f)).coerceIn(0.2f, 1f)
                         return true
                     }
-                }
-            }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                if (!dragging) gestureExcluded = false
-            }
-        }
-        return dragging || super.onInterceptTouchEvent(event)
-    }
-
-    override fun onTouchEvent(event: MotionEvent): Boolean {
-        when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> return true
-            MotionEvent.ACTION_MOVE -> {
-                if (dragging) {
-                    dragDy = (event.rawY - downY).coerceAtLeast(0f)
-                    val h = height.coerceAtLeast(1).toFloat()
-                    translationY = dragDy
-                    alpha = (1f - dragDy / (h * 0.5f)).coerceIn(0.2f, 1f)
-                    return true
                 }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
@@ -171,8 +155,9 @@ internal class SwipeDismissSheetLayout(context: android.content.Context) : Linea
                     }
                     return true
                 }
+                gestureExcluded = false
             }
         }
-        return super.onTouchEvent(event)
+        return super.dispatchTouchEvent(event)
     }
 }
