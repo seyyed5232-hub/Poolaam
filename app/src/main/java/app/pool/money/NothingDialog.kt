@@ -118,7 +118,8 @@ private fun Context.buildNothingDialog(title: String): Triple<Dialog, LinearLayo
     val ctx = this
     val dlg = Dialog(ctx)
     dlg.requestWindowFeature(Window.FEATURE_NO_TITLE)
-    val root = LinearLayout(ctx)
+    val root = SwipeDismissSheetLayout(ctx)
+    root.onDismissRequest = { dlg.dismissSmoothSheet() }
     root.orientation = LinearLayout.VERTICAL
     root.layoutDirection = android.view.View.LAYOUT_DIRECTION_RTL
     root.background = dialogBg(ctx)
