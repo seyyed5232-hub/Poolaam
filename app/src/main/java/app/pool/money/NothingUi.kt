@@ -196,6 +196,20 @@ fun Context.tv(text: String, sp: Float, color: Int = NC.WHITE, bold: Boolean = f
     return t
 }
 
+/** Text styled like the app's Persian UI font, excluded from the global Space Mono digit overlay. */
+fun Context.nativeTxt(text: String, sp: Float, color: Int = NC.WHITE, weight: Int = 400): TextView {
+    val t = object : TextView(this), NativeHeroDigits {}
+    t.text = text
+    t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
+    t.setTextColor(color)
+    val custom = Fonts.vazir(this, weight)
+    t.typeface = if (custom != null) custom else {
+        val base = fontText(weight)
+        if (weight >= 600) Typeface.create(base, Typeface.BOLD) else base
+    }
+    return t
+}
+
 fun Context.txt(text: String, sp: Float, color: Int = NC.WHITE, weight: Int = 400): TextView {
     val t = TextView(this)
     t.text = text
