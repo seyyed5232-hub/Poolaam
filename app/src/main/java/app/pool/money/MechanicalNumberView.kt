@@ -34,6 +34,7 @@ internal class MechanicalNumberView(
     }
     private var currentValue = 0L
     private var initialized = false
+    private var displayedText = ""
     private var activeAnimators = ArrayList<ValueAnimator>()
     private val wheelHeight: Int
     private val wheelWidth: Int
@@ -56,9 +57,17 @@ internal class MechanicalNumberView(
         if (animateOnFirstDisplay && initialValue != 0L && !motionDisabled()) {
             val paddedZero = format(0L).padStart(format(initialValue).length, '0')
             buildStatic(paddedZero)
+            displayedText = paddedZero
             currentValue = 0L
             initialized = true
-            setNumber(initialValue, animate = true)
+            addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
+                override fun onLayoutChange(v: View, left: Int, top: Int, right: Int, bottom: Int, oldLeft: Int, oldTop: Int, oldRight: Int, oldBottom: Int) {
+                    if (right > left) {
+                        removeOnLayoutChangeListener(this)
+                        setNumber(initialValue, animate = true)
+                    }
+                }
+            })
         }
     }
 
@@ -66,7 +75,7 @@ internal class MechanicalNumberView(
         val target = value.coerceAtLeast(0L)
         if (initialized && target == currentValue) return
         val oldValue = currentValue
-        val oldText = format(oldValue)
+        val oldText = displayedText.ifEmpty { format(oldValue) }
         val newText = format(target)
         val canAnimate = animate && initialized && oldText.length == newText.length &&
             width > 0 && !motionDisabled()
@@ -74,6 +83,7 @@ internal class MechanicalNumberView(
         activeAnimators.clear()
         if (!canAnimate) {
             buildStatic(newText)
+            displayedText = newText
             currentValue = target
             initialized = true
             return
@@ -111,6 +121,7 @@ internal class MechanicalNumberView(
                 start()
             }
         }
+        displayedText = newText
         currentValue = target
         initialized = true
     }
