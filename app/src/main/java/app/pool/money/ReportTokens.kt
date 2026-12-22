@@ -128,6 +128,6 @@ object ReportTokens {
     const val hapticMinMoveDp = 6
 
     // ===== منحنی‌ها =====
-    val curve: PathInterpolator = PathInterpolator(0.3f, 0.8f, 0.2f, 1f)
+    val curve: PathInterpolator = PathInterpolator(0.18f, 0.88f, 0.24f, 1f)
     val easeOutCubic: PathInterpolator = PathInterpolator(0.33f, 1f, 0.68f, 1f)
 }
