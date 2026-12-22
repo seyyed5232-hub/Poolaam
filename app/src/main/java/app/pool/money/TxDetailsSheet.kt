@@ -247,10 +247,10 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
     headerRow.gravity = Gravity.CENTER_VERTICAL
     headerRow.layoutDirection = View.LAYOUT_DIRECTION_RTL
     headerRow.addView(
-        txt(title, 18f, NC.WHITE, 500).apply { gravity = Gravity.RIGHT },
+        txt(title, PoolTypography.TITLE, NC.WHITE, 500).apply { gravity = Gravity.RIGHT },
         LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
     )
-    headerRow.addView(txt(typeLabel, 12f, NC.MUTED, 400))
+    headerRow.addView(txt(typeLabel, PoolTypography.CAPTION, NC.MUTED, 400))
     body.addView(headerRow, LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT,
         LinearLayout.LayoutParams.WRAP_CONTENT
@@ -266,7 +266,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
         layoutDirection = View.LAYOUT_DIRECTION_LTR
         textDirection = View.TEXT_DIRECTION_LTR
     })
-    amtRow.addView(txt("تومان", 13f, NC.MUTED, 400).apply {
+    amtRow.addView(txt("تومان", PoolTypography.BODY, NC.MUTED, 400).apply {
         setPadding(dp(act, 8), dp(act, 6), 0, 0)
     })
     body.addView(amtRow)
@@ -277,7 +277,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
     dtRow.orientation = LinearLayout.HORIZONTAL
     dtRow.gravity = Gravity.CENTER_VERTICAL
     dtRow.layoutDirection = View.LAYOUT_DIRECTION_RTL
-    dtRow.addView(txt(dtText, 13f, NC.MUTED, 400).apply { gravity = Gravity.RIGHT })
+    dtRow.addView(txt(dtText, PoolTypography.BODY, NC.MUTED, 400).apply { gravity = Gravity.RIGHT })
     body.addView(dtRow, LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT,
         LinearLayout.LayoutParams.WRAP_CONTENT
@@ -302,7 +302,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
         }
 
         for (cat in quickCats) {
-            val chip = txt(cat, 12f, NC.WHITE, 500).apply {
+            val chip = txt(cat, PoolTypography.CAPTION, NC.WHITE, 500).apply {
                 isSingleLine = true
                 gravity = Gravity.CENTER
                 setPadding(dp(act, 12), dp(act, 6), dp(act, 12), dp(act, 6))
@@ -358,7 +358,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
         r.gravity = Gravity.CENTER_VERTICAL
         r.layoutDirection = View.LAYOUT_DIRECTION_RTL
         r.setPadding(0, dp(act, 9), 0, dp(act, 9))
-        r.addView(txt(label, 13f, NC.MUTED, 400))
+        r.addView(txt(label, PoolTypography.BODY, NC.MUTED, 400))
         r.addView(View(act), LinearLayout.LayoutParams(0, dp(act, 1), 1f))
         if (chip) {
             val chipWrap = LinearLayout(act)
@@ -368,7 +368,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
             chipWrap.background = roundBg(Color.parseColor("#1A1A1A"), 0, 10)
             chipWrap.setPadding(dp(act, 10), dp(act, 5), dp(act, 10), dp(act, 5))
             chipWrap.addView(CardIconView(act), LinearLayout.LayoutParams(dp(act, 18), dp(act, 14)))
-            chipWrap.addView(txt(valueText, 12f, NC.WHITE, 500).apply {
+            chipWrap.addView(txt(valueText, PoolTypography.CAPTION, NC.WHITE, 500).apply {
                 setPadding(dp(act, 6), 0, 0, 0)
             })
             r.addView(chipWrap)
@@ -378,7 +378,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
             valueWrap.gravity = Gravity.CENTER_VERTICAL
             valueWrap.layoutDirection = View.LAYOUT_DIRECTION_LTR
             val tv = if (monoValue) mono(valueText, 13f, NC.WHITE, false)
-            else txt(valueText, 13f, NC.WHITE, 500)
+            else txt(valueText, PoolTypography.BODY, NC.WHITE, 500)
             valueWrap.addView(tv)
             r.addView(valueWrap)
         }
@@ -418,14 +418,14 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
         catRow.gravity = Gravity.CENTER_VERTICAL
         catRow.layoutDirection = View.LAYOUT_DIRECTION_RTL
         catRow.setPadding(0, dp(act, 9), 0, dp(act, 9))
-        catRow.addView(txt("دسته‌بندی", 13f, NC.MUTED, 400))
+        catRow.addView(txt("دسته‌بندی", PoolTypography.BODY, NC.MUTED, 400))
         catRow.addView(View(act), LinearLayout.LayoutParams(0, dp(act, 1), 1f))
 
         val valueWrap = LinearLayout(this)
         valueWrap.orientation = LinearLayout.HORIZONTAL
         valueWrap.gravity = Gravity.CENTER_VERTICAL
         valueWrap.layoutDirection = View.LAYOUT_DIRECTION_LTR
-        val tv = txt(initialCat, 13f, NC.WHITE, 500).apply { gravity = Gravity.CENTER_VERTICAL }
+        val tv = txt(initialCat, PoolTypography.BODY, NC.WHITE, 500).apply { gravity = Gravity.CENTER_VERTICAL }
         val ic = IconView(this).apply {
             kind = catIconKind(initialCat)
             color = NC.WHITE
@@ -446,7 +446,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
             subCol.orientation = LinearLayout.VERTICAL
             subCol.layoutDirection = View.LAYOUT_DIRECTION_RTL
             subCol.setPadding(0, dp(act, 9), 0, dp(act, 9))
-            subCol.addView(txt("جزئیات خرید", 13f, NC.MUTED, 400))
+            subCol.addView(txt("جزئیات خرید", PoolTypography.BODY, NC.MUTED, 400))
 
             val hs = HorizontalScrollView(this)
             hs.isHorizontalScrollBarEnabled = false
@@ -457,7 +457,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
             chips.setPadding(0, dp(act, 8), 0, 0)
             val arr = itemsRaw.split(Regex("[،,]|\\s+و\\s+")).map { it.trim() }.filter { it.isNotEmpty() }
             for (item in arr) {
-                val c = txt(item, 12f, NC.WHITE, 400).apply {
+                val c = txt(item, PoolTypography.CAPTION, NC.WHITE, 400).apply {
                     isSingleLine = true
                     background = roundBg(Color.parseColor("#1A1A1A"), 0, 8)
                     setPadding(dp(act, 10), dp(act, 5), dp(act, 10), dp(act, 5))
@@ -482,7 +482,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
     ).apply { bottomMargin = dp(act, 14) })
 
     var savedMemo = getMemo(act, t.id)
-    body.addView(txt("توضیحات", 12f, NC.MUTED, 400).apply {
+    body.addView(txt("توضیحات", PoolTypography.CAPTION, NC.MUTED, 400).apply {
         setPadding(0, 0, 0, dp(act, 6))
     })
 
@@ -499,7 +499,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
     memoEdit.setTextColor(NC.WHITE)
     memoEdit.setHintTextColor(NC.MUTED)
     memoEdit.hint = "افزودن توضیحات..."
-    memoEdit.textSize = 13f
+    memoEdit.textSize = PoolTypography.BODY
     memoEdit.typeface = fontText(400)
     memoEdit.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
     memoEdit.gravity = Gravity.TOP or Gravity.RIGHT
@@ -508,7 +508,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
     memoEdit.setPadding(0, dp(act, 8), 0, dp(act, 4))
     memoEdit.layoutParams = LinearLayout.LayoutParams(0, dp(act, 36), 1f)
 
-    val confirmMemoBtn = txt("تایید", 12f, Color.BLACK, 500).apply {
+    val confirmMemoBtn = txt("تایید", PoolTypography.CAPTION, Color.BLACK, 500).apply {
         isSingleLine = true
         gravity = Gravity.CENTER
         background = roundBg(NC.WHITE, 0, 10)
@@ -517,7 +517,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
         alpha = 0f
     }
 
-    val editHint = txt("ویرایش", 12f, NC.WHITE, 500).apply {
+    val editHint = txt("ویرایش", PoolTypography.CAPTION, NC.WHITE, 500).apply {
         isSingleLine = true
         gravity = Gravity.CENTER
         background = roundBg(Color.parseColor("#1A1A1A"), 0, 10)
@@ -669,7 +669,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
         val dot = View(act)
         dot.background = roundBg(NC.RED, 0, 1)
         pendingRow.addView(dot, LinearLayout.LayoutParams(dp(act, 6), dp(act, 6)))
-        pendingRow.addView(txt("ثبت‌نشده", 12f, NC.MUTED, 400), LinearLayout.LayoutParams(
+        pendingRow.addView(txt("ثبت‌نشده", PoolTypography.CAPTION, NC.MUTED, 400), LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply { rightMargin = dp(act, 8) })
@@ -684,7 +684,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
     actionsRow.gravity = Gravity.CENTER_VERTICAL
     actionsRow.layoutDirection = View.LAYOUT_DIRECTION_RTL
 
-    val editBtn = txt("ویرایش دسته", 13f, NC.WHITE, 500).apply {
+    val editBtn = txt("ویرایش دسته", PoolTypography.BODY, NC.WHITE, 500).apply {
         isSingleLine = true
         gravity = Gravity.CENTER
         background = roundBg(Color.parseColor("#1A1A1A"), 0, 12)
@@ -710,7 +710,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
         })
     }
 
-    val delBtn = txt("حذف تراکنش", 13f, NC.RED, 500).apply {
+    val delBtn = txt("حذف تراکنش", PoolTypography.BODY, NC.RED, 500).apply {
         isSingleLine = true
         gravity = Gravity.CENTER
         background = roundBg(Color.parseColor("#1A1A1A"), 0, 12)
@@ -747,7 +747,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
     ).apply { bottomMargin = dp(act, if (t.status == "pending") 10 else 4) })
 
     if (t.status == "pending") {
-        val regBtn = txt("ثبت تراکنش", 14f, Color.BLACK, 500).apply {
+        val regBtn = txt("ثبت تراکنش", PoolTypography.BODY, Color.BLACK, 500).apply {
             isSingleLine = true
             gravity = Gravity.CENTER
             background = roundBg(NC.WHITE, 0, 12)
