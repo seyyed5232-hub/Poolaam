@@ -18,6 +18,8 @@ class MainActivity : Activity() {
 
     internal var tab = 0
     internal var installmentsMode = "قسط"
+    internal var installmentsHistoryOpen = false
+    internal var installmentsHistoryFilter = "همه"
     internal var reportMode = "ماه"
     internal var reportAccFilter: Long? = null
     internal var searchQuery = ""
@@ -52,6 +54,16 @@ class MainActivity : Activity() {
         handleIntent(intent)
         refresh(false)
         requestNotificationPermissionIfNeeded()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (tab == 2 && installmentsHistoryOpen) {
+            installmentsHistoryOpen = false
+            refresh(true)
+        } else {
+            super.onBackPressed()
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -116,6 +128,7 @@ class MainActivity : Activity() {
         val navTabs = BottomNavHelper.buildTabs(this)
         navBar.populate(navTabs, tab.coerceIn(0, 3))
         navBar.onTabSelected = { idx ->
+            if (idx != 2) installmentsHistoryOpen = false
             tab = idx
             refresh(true)
         }
