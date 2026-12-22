@@ -68,6 +68,17 @@ private fun installmentMatchesCategory(inst: ExtraDb.Inst, categoryId: Long, cat
     inst.categoryId == categoryId ||
         normalizeInstallmentCategoryName(inst.provider) == normalizeInstallmentCategoryName(categoryName)
 
+/**
+ * A plan participates in chronological ordering only when it is structurally
+ * valid, still has unpaid installments, and its next due timestamp can be
+ * converted to a supported calendar date. Invalid/finished plans are kept,
+ * but placed after plans with a usable upcoming due date.
+ */
+private fun installmentNextDueSortKey(inst: ExtraDb.Inst): Long? {
+    if (!inst.active || inst.paidCount >= inst.totalCount || !isInstallmentScheduleValid(inst)) return null
+    return installmentDueDate(inst.firstDueTs)?.let { inst.firstDueTs }
+}
+
 internal fun installmentDueDate(ts: Long): Jalali.JDate? {
     if (ts <= 0L) return null
     return try { Jalali.fromMillis(ts) } catch (_: IllegalArgumentException) { null }
@@ -369,7 +380,14 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     var selectedCategoryName: String? = null
     val categories = ExtraDb.installmentCategories(act)
 
-    for ((providerName, items) in providerMap) {
+    // Sort service groups by the earliest valid unpaid due date in each group.
+    // sortedBy is stable: groups with no usable due date, or equal due dates,
+    // retain their original database/insertion order.
+    val orderedProviderGroups = providerMap.entries.sortedBy { (_, items) ->
+        items.mapNotNull(::installmentNextDueSortKey).minOrNull() ?: Long.MAX_VALUE
+    }
+
+    for ((providerName, items) in orderedProviderGroups.map { it.key to it.value }) {
         val card = LinearLayout(act).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
@@ -434,7 +452,14 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             setPadding(iDp(act, 14f), iDp(act, 22f), iDp(act, 14f), iDp(act, 4f))
         }
-        for (inst in items.sortedBy { it.firstDueTs }) {
+        // Within each service, overdue/nearest unpaid installments come first.
+        // Invalid or finished schedules remain visible at the end and cannot
+        // jump ahead because of a zero/negative/corrupt timestamp.
+        val orderedItems = items.sortedWith(
+            compareBy<ExtraDb.Inst> { installmentNextDueSortKey(it) ?: Long.MAX_VALUE }
+                .thenBy { it.id }
+        )
+        for (inst in orderedItems) {
             val itemView = buildInstallmentCard(inst, providerName, act, onMonthFilterReady = { filter ->
                 monthFilterers.add(filter)
             }) { _ ->
