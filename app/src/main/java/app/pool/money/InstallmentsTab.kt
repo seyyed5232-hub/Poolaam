@@ -100,6 +100,8 @@ internal fun MainActivity.buildInstallments(c: LinearLayout) {
 
 private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     val act = this
+    var selectedMode = "قسط"
+    var searchExpanded = false
     c.setBackgroundColor(Color.BLACK)
     val all = ExtraDb.insts(act)
     val people = ExtraDb.people(act)
@@ -152,7 +154,10 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     }
     top.addView(add, LinearLayout.LayoutParams(iDp(act, 46f), iDp(act, 46f)).apply { marginEnd = iDp(act, 8f) })
     top.addView(search, LinearLayout.LayoutParams(iDp(act, 46f), iDp(act, 46f)))
-    add.setOnClickListener { act.addInstDialog() }
+    add.setOnClickListener {
+        if (selectedMode == "قسط") act.addInstDialog()
+        else act.showPersonEntryForm(selectedMode == "طلب")
+    }
     c.addView(top)
 
     val searchInput = android.widget.EditText(act).apply {
@@ -167,8 +172,9 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     }
     c.addView(searchInput, LinearLayout.LayoutParams(-1, iDp(act, 44f)).apply { bottomMargin = iDp(act, 12f) })
     search.setOnClickListener {
-        searchInput.visibility = if (searchInput.visibility == View.VISIBLE) View.GONE else View.VISIBLE
-        if (searchInput.visibility == View.VISIBLE) searchInput.requestFocus()
+        searchExpanded = !searchExpanded
+        searchInput.visibility = if (searchExpanded) View.VISIBLE else View.GONE
+        if (searchExpanded) searchInput.requestFocus()
     }
 
     // ===== Upcoming six-month summary and forecast =====
@@ -554,6 +560,13 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         layoutDirection = View.LAYOUT_DIRECTION_RTL
         visibility = View.GONE
     }
+    searchInput.addTextChangedListener(object : android.text.TextWatcher {
+        override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+            if (selectedMode != "قسط") buildDebtClaimSection(personalSection, selectedMode == "طلب", s?.toString().orEmpty())
+        }
+        override fun afterTextChanged(s: android.text.Editable?) = Unit
+    })
     val modeBar = LinearLayout(act).apply {
         orientation = LinearLayout.HORIZONTAL
         layoutDirection = View.LAYOUT_DIRECTION_RTL
@@ -567,17 +580,20 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             button.background = roundBg(if (selected) Color.WHITE else Color.TRANSPARENT, 0, 11)
             button.setTextColor(if (selected) Color.BLACK else ReportTokens.muted)
         }
+        selectedMode = mode
         val installmentsMode = mode == "قسط"
         installmentSection.visibility = if (installmentsMode) View.VISIBLE else View.GONE
         personalSection.visibility = if (installmentsMode) View.GONE else View.VISIBLE
         summaryCard.visibility = if (installmentsMode) View.VISIBLE else View.GONE
-        searchInput.visibility = if (installmentsMode && searchInput.text.isNotBlank()) View.VISIBLE else View.GONE
-        header.visibility = if (installmentsMode) View.VISIBLE else View.GONE
+        searchInput.hint = if (installmentsMode) "جست‌وجوی عنوان یا دسته‌بندی" else "جست‌وجوی نام شخص یا بابت"
+        searchInput.visibility = if (searchExpanded) View.VISIBLE else View.GONE
+        header.visibility = View.VISIBLE
         categoryTitle.visibility = if (installmentsMode) View.VISIBLE else View.GONE
         categoryScroll.visibility = if (installmentsMode) View.VISIBLE else View.GONE
         nextDueCard?.visibility = if (installmentsMode) View.VISIBLE else View.GONE
+        if (!installmentsMode) buildDebtClaimSection(personalSection, mode == "طلب", searchInput.text.toString())
     }
-    listOf("قسط", "اشخاص").forEach { mode ->
+    listOf("قسط", "بدهی", "طلب").forEach { mode ->
         val button = TextView(act).apply {
             text = mode
             gravity = Gravity.CENTER
@@ -643,8 +659,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     installmentSection.setPadding(0, 0, 0, iDp(act, 100f))
     c.addView(installmentSection)
 
-    // ===== دفتر حساب اشخاص =====
-    buildPeopleLedgerSection(personalSection)
+    // ===== صفحه‌های مستقل بدهی و طلب =====
     c.addView(personalSection)
     selectMode("قسط")
 
