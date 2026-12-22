@@ -67,11 +67,11 @@ internal object ManualTransactionSheet {
                 layoutDirection = View.LAYOUT_DIRECTION_RTL
                 setPadding(0, dp(act,10), 0, dp(act,4))
             }
-            titleRow.addView(label(headings[stage], 14f, Color.parseColor(MUTED)).apply {
+            titleRow.addView(label(headings[stage], PoolTypography.BODY, Color.parseColor(MUTED)).apply {
                 typeface = act.fontText(400)
             }, LinearLayout.LayoutParams(0, -2, 1f))
             if (stage > 0) {
-                titleRow.addView(label("بازگشت", 12f, Color.parseColor("#9A9A9A"), 500).apply {
+                titleRow.addView(label("بازگشت", PoolTypography.CAPTION, Color.parseColor("#9A9A9A"), 500).apply {
                     setPadding(dp(act,12), dp(act,8), dp(act,4), dp(act,8))
                     setOnClickListener { stage--; render() }
                 })
@@ -100,7 +100,7 @@ internal object ManualTransactionSheet {
                         onClick()
                     }
                 }
-                row.addView(label(text, 20f,
+                row.addView(label(text, PoolTypography.TITLE,
                     if (selected) Color.parseColor("#F2F2F2") else Color.parseColor("#9A9A9A")
                 ).apply {
                     gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
@@ -166,7 +166,7 @@ internal object ManualTransactionSheet {
                             if (index > 0) topMargin = dp(act,8)
                         })
                     }
-                    val submit = label("ثبت تراکنش", 14f, Color.BLACK, 500).apply {
+                    val submit = label("ثبت تراکنش", PoolTypography.BODY, Color.BLACK, 500).apply {
                         gravity = Gravity.CENTER
                         background = bg(Color.WHITE, 12f)
                         setPadding(0, dp(act,13), 0, dp(act,13))
@@ -228,7 +228,7 @@ internal object ManualTransactionSheet {
                 setTextColor(Color.WHITE)
                 setHintTextColor(Color.parseColor(MUTED))
                 this.hint = hint
-                textSize = 14f
+                textSize = PoolTypography.BODY
                 typeface = if (numeric) act.fontMono() else act.fontText(400)
                 gravity = Gravity.CENTER_VERTICAL or Gravity.RIGHT
                 setPadding(dp(act,12), dp(act,10), dp(act,12), dp(act,10))
@@ -260,7 +260,7 @@ internal object ManualTransactionSheet {
             setTextColor(Color.WHITE)
             setHintTextColor(Color.parseColor(MUTED))
             this.hint = hint
-            textSize = 14f
+            textSize = PoolTypography.BODY
             typeface = if (numeric) act.fontMono() else act.fontText(400)
             gravity = Gravity.CENTER_VERTICAL or Gravity.RIGHT
             setPadding(dp(act,12), dp(act,10), dp(act,12), dp(act,10))
