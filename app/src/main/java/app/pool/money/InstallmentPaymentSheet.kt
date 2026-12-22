@@ -94,7 +94,7 @@ internal fun MainActivity.showInstallmentPaymentSheet(
         gravity = Gravity.CENTER
     }
     swipe.addView(prompt, android.widget.FrameLayout.LayoutParams(-1,-1))
-    val thumb = label("‹", 32, Color.BLACK, true).apply {
+    val thumb = label("‹", 32f, Color.BLACK, true).apply {
         gravity = Gravity.CENTER
         background = ipsBackground(Color.WHITE, 17f, this@showInstallmentPaymentSheet)
     }
