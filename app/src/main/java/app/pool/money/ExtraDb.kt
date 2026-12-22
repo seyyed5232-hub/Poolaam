@@ -154,7 +154,7 @@ object ExtraDb {
                 }
                 if (categoryCount == 0) {
                     val createdAt = System.currentTimeMillis()
-                    listOf("اسنپ‌پی", "دیجی‌پی", "تارا", "سایر").forEach { name ->
+                    listOf("اسنپ‌پی", "دیجی‌پی", "ترب پی", "سایر").forEach { name ->
                         d.execSQL(
                             "INSERT OR IGNORE INTO installment_categories(name,created_at) VALUES(?,?)",
                             arrayOf(name, createdAt)
@@ -688,7 +688,7 @@ object ExtraDb {
         if (insts(c).isEmpty()) {
             addInst(c, "اسنپ پی", "لپ‌تاپ", 1_200_000, 6, advanceInstallmentDue(base, 3))
             addInst(c, "دیجی‌پی", "هدفون", 650_000, 6, advanceInstallmentDue(base, 6))
-            addInst(c, "تارا", "لباس", 400_000, 4, advanceInstallmentDue(base, 11))
+            addInst(c, "ترب پی", "لباس", 400_000, 4, advanceInstallmentDue(base, 11))
         }
         if (people(c).isEmpty()) {
             addPerson(c, "علی", 500_000)
