@@ -8,16 +8,10 @@ import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
-import android.view.MotionEvent
 import android.view.View
-import android.view.ViewConfiguration
-import android.view.ViewGroup
-import android.widget.EditText
 import android.widget.FrameLayout
-import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.SeekBar
 import android.widget.Toast
 
 class MainActivity : Activity() {
@@ -34,7 +28,6 @@ class MainActivity : Activity() {
     private lateinit var contentHost: FrameLayout
     private var bottomNav: BottomNavBar? = null
     private var lastRenderedTab: Int? = null
-    private val savedTabScrollY = mutableMapOf<Int, Int>()
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -135,7 +128,11 @@ class MainActivity : Activity() {
         val navBar = BottomNavBar(this)
         val navTabs = BottomNavHelper.buildTabs(this)
         navBar.populate(navTabs, tab.coerceIn(0, 3))
-        navBar.onTabSelected = { idx -> selectTab(idx, true) }
+        navBar.onTabSelected = { idx ->
+            if (idx != 2) installmentsHistoryOpen = false
+            tab = idx
+            refresh(true)
+        }
         root.addView(
             navBar,
             LinearLayout.LayoutParams(
@@ -156,109 +153,15 @@ class MainActivity : Activity() {
 
     internal fun toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_SHORT).show()
 
-    private fun selectTab(index: Int, animate: Boolean) {
-        val next = index.coerceIn(0, 3)
-        if (next == tab) return
-        if (next != 2) installmentsHistoryOpen = false
-        tab = next
-        refresh(animate)
-    }
-
-    private fun handleHorizontalSwipe(deltaX: Float) {
-        // The navigation row is RTL: dragging left advances to the next tab.
-        if (deltaX < 0f) selectTab(tab + 1, true)
-        else selectTab(tab - 1, true)
-    }
-
-    private inner class TabSwipeScrollView : ScrollView {
-        private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
-        private var downX = 0f
-        private var downY = 0f
-        private var gestureTarget: View? = null
-        private var trackingSwipe = false
-
-        constructor(context: android.content.Context) : super(context)
-
-        override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
-            when (ev.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    downX = ev.x
-                    downY = ev.y
-                    gestureTarget = findTouchTarget(this, ev.x, ev.y)
-                    trackingSwipe = !isTouchTargetInteractive(gestureTarget)
-                    // Let ScrollView and its children establish their normal touch handling.
-                    super.onInterceptTouchEvent(ev)
-                    return false
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    if (trackingSwipe) {
-                        val dx = ev.x - downX
-                        val dy = ev.y - downY
-                        if (kotlin.math.abs(dx) > touchSlop && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.25f) {
-                            parent?.requestDisallowInterceptTouchEvent(true)
-                            return true
-                        }
-                    }
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    trackingSwipe = false
-                    gestureTarget = null
-                }
-            }
-            return super.onInterceptTouchEvent(ev)
-        }
-
-        override fun onTouchEvent(ev: MotionEvent): Boolean {
-            if (ev.actionMasked == MotionEvent.ACTION_UP) {
-                val dx = ev.x - downX
-                if (trackingSwipe && kotlin.math.abs(dx) > touchSlop * 1.5f) {
-                    trackingSwipe = false
-                    handleHorizontalSwipe(dx)
-                    return true
-                }
-            }
-            if (ev.actionMasked == MotionEvent.ACTION_CANCEL) trackingSwipe = false
-            return super.onTouchEvent(ev)
-        }
-
-        private fun findTouchTarget(view: View, x: Float, y: Float): View? {
-            if (view !is ViewGroup) return view
-            for (i in view.childCount - 1 downTo 0) {
-                val child = view.getChildAt(i)
-                val cx = x + view.scrollX - child.left
-                val cy = y + view.scrollY - child.top
-                if (cx >= 0f && cy >= 0f && cx < child.width && cy < child.height) {
-                    return findTouchTarget(child, cx, cy) ?: child
-                }
-            }
-            return view
-        }
-
-        private fun isTouchTargetInteractive(target: View?): Boolean {
-            var current = target
-            while (current != null && current !== this) {
-                if (current is HorizontalScrollView || current is EditText || current is SeekBar ||
-                    current.isClickable || current.isLongClickable || current.canScrollHorizontally(-1) || current.canScrollHorizontally(1)) {
-                    return true
-                }
-                current = current.parent as? View
-            }
-            return false
-        }
-    }
-
     internal fun refresh(animate: Boolean = false, preserveScrollY: Int? = null) {
         // Rebuilding a tab replaces its ScrollView. Keep the current vertical
         // position for same-tab data updates (payments, edits, settlements),
         // but start at the top when the user actually switches tabs.
         val sameTabRefresh = lastRenderedTab == tab
         val previousScroll = contentHost.getChildAt(0) as? ScrollView
-        if (previousScroll != null && lastRenderedTab != null) {
-            savedTabScrollY[lastRenderedTab!!] = previousScroll.scrollY
-        }
         val targetScrollY = preserveScrollY
-            ?: if (sameTabRefresh) previousScroll?.scrollY else savedTabScrollY[tab] ?: 0
-        val scroll = TabSwipeScrollView(this).apply {
+            ?: if (sameTabRefresh) previousScroll?.scrollY else 0
+        val scroll = ScrollView(this).apply {
             setBackgroundColor(NC.BG)
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             isSmoothScrollingEnabled = false
