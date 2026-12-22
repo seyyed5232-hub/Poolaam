@@ -254,6 +254,10 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             }
             kotlin.math.round((midnight(dueCal) - midnight(nowCal)) / 86400000.0).toInt()
         }
+        // The next-due indicator is neutral by default and turns red only
+        // during the five days leading up to (and including) the due date.
+        val isUrgent = days != null && days in 0..5
+        val indicatorColor = if (isUrgent) Color.parseColor("#D71921") else Color.WHITE
         nextRow.addView(LinearLayout(act).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.LEFT
@@ -261,14 +265,14 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
                 text = days?.let { iFa(kotlin.math.abs(it.toLong())) } ?: "—"
                 textSize = 46f
                 typeface = act.fontText(600)
-                setTextColor(Color.parseColor("#FF2D3A"))
+                setTextColor(indicatorColor)
                 includeFontPadding = false
                 setLineSpacing(0f, 1f)
                 gravity = Gravity.LEFT
             }, LinearLayout.LayoutParams(-1, -2))
             addView(TextView(act).apply {
                 text = when { days == null -> "سررسید"; days < 0 -> "روز گذشته"; days == 0 -> "امروز"; else -> "روز دیگر" }
-                textSize = 16f; setTextColor(Color.parseColor("#D71921")); typeface = act.fontText(400)
+                textSize = 16f; setTextColor(indicatorColor); typeface = act.fontText(400)
                 gravity = Gravity.LEFT
             }, LinearLayout.LayoutParams(-1, -2))
         })
@@ -281,7 +285,12 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         val count = 5
         repeat(count) { index ->
             amountRow.addView(View(act).apply {
-                background = roundBg(if (index < (days ?: 0).coerceIn(0, 5)) Color.parseColor("#D71921") else Color.rgb(68,68,68), 0, 2)
+                background = roundBg(
+                    if (isUrgent && index < (days ?: 0).coerceIn(0, 5))
+                        Color.parseColor("#D71921")
+                    else Color.WHITE,
+                    0, 2
+                )
             }, LinearLayout.LayoutParams(iDp(act, 9f), iDp(act, 9f)).apply { marginEnd = iDp(act, 4f) })
         }
         amountRow.addView(TextView(act).apply {
