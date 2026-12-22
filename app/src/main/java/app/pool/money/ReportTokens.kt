@@ -97,9 +97,9 @@ object ReportTokens {
     const val legendSize = PoolTypography.CAPTION
     const val legendPctSize = PoolTypography.CAPTION
     const val chipSize = PoolTypography.CAPTION
-    const val rowLabelSize = 12.5
+    const val rowLabelSize = 12.5f
     const val rowAmountSize = PoolTypography.CAPTION
-    const val txTitleSize = 12.5
+    const val txTitleSize = 12.5f
     const val txAmountSize = PoolTypography.CAPTION
     const val sheetTitleSize = PoolTypography.BODY
     const val sheetRowSize = PoolTypography.CARD
