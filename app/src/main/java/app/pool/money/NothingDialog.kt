@@ -94,8 +94,7 @@ private fun addDialogButtons(
         background = btnPrimaryBg(ctx)
         setPadding(0, dp(ctx, 11), 0, dp(ctx, 11))
         setOnClickListener {
-            dlg.dismiss()
-            onPositive()
+            dlg.dismissSmoothSheet { onPositive() }
         }
     }
     buttons.addView(pos, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
@@ -107,7 +106,7 @@ private fun addDialogButtons(
             gravity = Gravity.CENTER
             background = btnSecondaryBg(ctx)
             setPadding(0, dp(ctx, 11), 0, dp(ctx, 11))
-            setOnClickListener { dlg.dismiss(); onNegative?.invoke() }
+            setOnClickListener { dlg.dismissSmoothSheet { onNegative?.invoke() } }
         }
         buttons.addView(neg, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
             rightMargin = dp(ctx, 5)
@@ -254,8 +253,7 @@ fun Context.showNothingList(
             setPadding(dp(ctx, 12), dp(ctx, 12), dp(ctx, 12), dp(ctx, 12))
             background = fieldBg(ctx)
             setOnClickListener {
-                dlg.dismiss()
-                onSelect(idx)
+                dlg.dismissSmoothSheet { onSelect(idx) }
             }
         }
         col.addView(row, LinearLayout.LayoutParams(
@@ -269,7 +267,7 @@ fun Context.showNothingList(
         gravity = Gravity.CENTER
         background = btnSecondaryBg(ctx)
         setPadding(0, dp(ctx, 11), 0, dp(ctx, 11))
-        setOnClickListener { dlg.dismiss() }
+        setOnClickListener { dlg.dismissSmoothSheet() }
     }
     buttons.addView(close, LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT,
