@@ -192,7 +192,7 @@ internal fun MainActivity.showInstallmentEditSheet(
         val remainingValue=saturatingMultiplyNonNegative(currentAmount,remaining.toLong())
         var lastDue=dueTs
         try { repeat((total-1).coerceAtLeast(0)) { lastDue=advanceInstallmentDue(lastDue,30,inst?.anchorDay ?: 0) } } catch (_: Throwable) { lastDue=dueTs }
-        summaryLabel.text=if(isNew) "جمع خرید · تا "+Jalali.formatShort(lastDue) else "مانده"
+        summaryLabel.text=if(isNew) "آخرین قسط · تا "+Jalali.formatShort(lastDue) else "مانده"
         summaryValue.text=esNumericText(act,String.format("%,d",if(isNew) totalValue else remainingValue))
         paidRowCaption?.text="از "+total+" قسط"
         editProgressLabel?.text="قسط "+(paid+1).coerceAtMost(total).toString()+" از "+total.toString()
