@@ -139,8 +139,10 @@ private fun applySpaceMonoDigitSpans(view: TextView, text: Spannable) {
 }
 
 /** Applies the shared timeline Space Mono to English digits only, preserving all other fonts and sizes. */
+internal interface NativeHeroDigits
+
 internal fun applySpaceMonoDigits(root: View) {
-    if (root is TextView) {
+    if (root is TextView && root !is NativeHeroDigits) {
         val shouldAttach = synchronized(spaceMonoDigitWatchers) {
             if (spaceMonoDigitWatchers.containsKey(root)) false
             else { spaceMonoDigitWatchers[root] = true; true }
