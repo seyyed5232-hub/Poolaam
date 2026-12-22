@@ -201,7 +201,8 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         typeface = act.fontText(400)
         setPadding(0, iDp(act, 8f), 0, 0)
     })
-    summaryCard.addView(InstallmentForecastView(act, forecast), LinearLayout.LayoutParams(-1, iDp(act, 112f)))
+    val forecastView = InstallmentForecastView(act, forecast)
+    summaryCard.addView(forecastView, LinearLayout.LayoutParams(-1, iDp(act, 112f)))
     c.addView(summaryCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = iDp(act, 14f) })
 
     val nextInstallment = all.filter { it.active && isInstallmentScheduleValid(it) && it.paidCount < it.totalCount }
@@ -460,20 +461,47 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         ).apply { bottomMargin = iDp(act, 10f) })
         providerCards.add(providerName to card)
     }
+    var selectedMonth: Int? = null
+    fun matchesMonth(inst: ExtraDb.Inst): Boolean {
+        val target = selectedMonth ?: return true
+        if (!inst.active || !isInstallmentScheduleValid(inst)) return false
+        var due = inst.firstDueTs
+        val current = forecast.firstOrNull() ?: return false
+        val start = current.year * 12 + current.month - 1
+        val remaining = (inst.totalCount - inst.paidCount).coerceAtLeast(0)
+        for (i in 0 until remaining) {
+            val date = installmentDueDate(due) ?: return false
+            val index = maxOf(start, date.jy * 12 + date.jm - 1)
+            if (index == start + target) return true
+            if (index > start + target) return false
+            if (i < remaining - 1) due = try { advanceInstallmentDue(due, inst.intervalDays, inst.anchorDay) }
+                catch (_: IllegalArgumentException) { return false }
+        }
+        return false
+    }
+    fun applyPlanFilters() {
+        val q = searchInput.text?.toString()?.trim().orEmpty()
+        itemViews.forEach { (inst, item) ->
+            val name = (inst.provider ?: "").ifBlank { "قسط" }
+            item.visibility = if ((selectedCategoryId == null || inst.categoryId == selectedCategoryId) &&
+                (q.isBlank() || name.contains(q, true) || inst.title.contains(q, true)) && matchesMonth(inst)) View.VISIBLE else View.GONE
+        }
+        providerCards.forEach { (name, view) ->
+            view.visibility = if (itemViews.any { (inst, item) ->
+                (inst.provider ?: "").ifBlank { "قسط" } == name && item.visibility == View.VISIBLE
+            }) View.VISIBLE else View.GONE
+        }
+    }
+    forecastView.onMonth = { index ->
+        selectedMonth = if (selectedMonth == index) null else index
+        forecastView.selected = selectedMonth
+        forecastView.invalidate()
+        applyPlanFilters()
+    }
     searchInput.addTextChangedListener(object : android.text.TextWatcher {
         override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
         override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-            val q = s?.toString()?.trim().orEmpty()
-            providerCards.forEach { (name, view) ->
-                val match = q.isBlank() || name.contains(q, true) ||
-                    all.filter { it.provider == name }.any { it.title.contains(q, true) }
-                val categoryMatch = selectedCategoryId == null ||
-                    all.filter { it.provider == name }.any { it.categoryId == selectedCategoryId }
-                view.visibility = if (match && categoryMatch) View.VISIBLE else View.GONE
-                itemViews.filter { (inst, _) -> (inst.provider ?: "").ifBlank { "قسط" } == name }.forEach { (inst, item) ->
-                    item.visibility = if ((selectedCategoryId == null || inst.categoryId == selectedCategoryId) && (q.isBlank() || name.contains(q, true) || inst.title.contains(q, true))) View.VISIBLE else View.GONE
-                }
-            }
+            applyPlanFilters()
         }
         override fun afterTextChanged(s: android.text.Editable?) = Unit
     })
@@ -529,17 +557,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
                         if (selected) Color.WHITE else Color.rgb(55,55,55), 20)
                     view.setTextColor(if (selected) Color.BLACK else ReportTokens.text)
                 }
-                providerCards.forEach { (nameKey, view) ->
-                    val categoryMatch = id == null ||
-                        all.filter { it.provider == nameKey }.any { it.categoryId == id }
-                    val q = searchInput.text?.toString()?.trim().orEmpty()
-                    val searchMatch = q.isBlank() || nameKey.contains(q, true) ||
-                        all.filter { it.provider == nameKey }.any { it.title.contains(q, true) }
-                    view.visibility = if (categoryMatch && searchMatch) View.VISIBLE else View.GONE
-                    itemViews.filter { (inst, _) -> (inst.provider ?: "").ifBlank { "قسط" } == nameKey }.forEach { (inst, item) ->
-                        item.visibility = if ((id == null || inst.categoryId == id) && (q.isBlank() || nameKey.contains(q, true) || inst.title.contains(q, true))) View.VISIBLE else View.GONE
-                    }
-                }
+                applyPlanFilters()
             }
         }
         categoryViews.add(id to chip)
@@ -1066,6 +1084,17 @@ private class InstallmentForecastView(
     context: android.content.Context,
     private val months: List<InstallmentForecastMonth>
 ) : View(context) {
+    var onMonth: ((Int) -> Unit)? = null
+    var selected: Int? = null
+    override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
+        if (months.isEmpty() || width <= 0) return false
+        if (event.actionMasked == android.view.MotionEvent.ACTION_UP) {
+            val index = ((width - event.x) / (width.toFloat() / months.size)).toInt().coerceIn(0, months.lastIndex)
+            performClick(); onMonth?.invoke(index)
+        }
+        return true
+    }
+    override fun performClick(): Boolean { super.performClick(); return true }
     private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = iDpf(context, 1.5f) }
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = iDpf(context, 10f)
@@ -1088,7 +1117,7 @@ private class InstallmentForecastView(
             val x = w - slot * (index + 0.5f)
             val ratio = (month.amount.toDouble() / maxAmount.toDouble()).toFloat().coerceIn(0f, 1f)
             val y = bottom - (bottom - top) * ratio
-            val active = index == 0
+            val active = index == (selected ?: 0)
             linePaint.color = if (active) ReportTokens.red else Color.rgb(115, 115, 115)
             canvas.drawLine(x, bottom, x, y, linePaint)
             linePaint.style = Paint.Style.FILL
