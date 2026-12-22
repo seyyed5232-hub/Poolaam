@@ -1282,7 +1282,9 @@ private class InstallmentForecastView(
         val plotTop = iDpf(context, 35f)
         val labelBase = h - iDpf(context, 17f)
         val bottom = labelBase - iDpf(context, 20f)
-        val plotHeight = (bottom - plotTop).coerceAtLeast(iDpf(context, 35f))
+        // Keep a little breathing room above the tallest marker so endpoint circles
+        // remain fully visible, while scaling every column down consistently.
+        val plotHeight = ((bottom - plotTop) - iDpf(context, 16f)).coerceAtLeast(iDpf(context, 35f))
         val selectedIndex = (selected ?: 0).coerceIn(0, months.lastIndex)
         val chosen = months[selectedIndex]
         headerPaint.textAlign = Paint.Align.RIGHT
@@ -1308,7 +1310,7 @@ private class InstallmentForecastView(
         val maxAmount = months.maxOfOrNull { it.amount }?.coerceAtLeast(1L) ?: 1L
         val slot = if (months.size > 6) monthStep else (w - pad * 2f) / months.size
         canvas.save()
-        canvas.clipRect(0f, plotTop - iDpf(context, 2f), w, h)
+        canvas.clipRect(0f, plotTop - iDpf(context, 8f), w, h)
         canvas.translate(-scrollOffset, 0f)
         months.forEachIndexed { index, month ->
             val x = contentWidth - pad - slot * (index + 0.5f)
