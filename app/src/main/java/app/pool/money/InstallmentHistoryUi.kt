@@ -3,7 +3,6 @@ package app.pool.money
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
@@ -32,11 +31,7 @@ private fun historyFa(value: Int): String = value.toString().map { ch ->
 
 private fun historyAmount(value: Long): String = String.format(Locale.US, "%,d", value)
 
-private fun MainActivity.historyGrotesk(): Typeface = try {
-    Typeface.createFromAsset(assets, "space_grotesk_light.ttf")
-} catch (_: Throwable) {
-    Typeface.create("sans-serif-light", Typeface.NORMAL)
-}
+private fun MainActivity.historyGrotesk(): Typeface = hero("0", 36f, Color.WHITE).typeface
 
 private fun historyBackground(color: Int, radius: Float, stroke: Int? = null): GradientDrawable =
     GradientDrawable().apply {
@@ -178,15 +173,9 @@ internal fun MainActivity.buildInstallmentHistory(c: LinearLayout) {
         )
     }
     summary.addView(label("مجموع پرداخت‌شده در تاریخچه", 11f, Color.rgb(136, 136, 136)))
-    summary.addView(TextView(this).apply {
-        text = historyAmount(total)
-        textSize = 36f
-        setTextColor(Color.rgb(238, 238, 238))
-        typeface = historyGrotesk()
-        letterSpacing = -0.035f
+    summary.addView(hero(historyAmount(total), 36f, Color.rgb(238, 238, 238)).apply {
         layoutDirection = View.LAYOUT_DIRECTION_LTR
         gravity = Gravity.LEFT
-        includeFontPadding = false
         setPadding(0, historyDp(this@buildInstallmentHistory, 4f), 0, 0)
     })
     summary.addView(label("تومان · ${historyFa(events.size)} رویداد ثبت‌شده", 11f, Color.rgb(119, 119, 119)).apply {
