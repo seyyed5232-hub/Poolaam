@@ -51,8 +51,8 @@ internal fun MainActivity.showInstallmentPaymentSheet(
             typeface = this@showInstallmentPaymentSheet.fontText(if (bold) 700 else 400)
             includeFontPadding = false
         }
-    root.addView(label("پرداخت قسط ${installment.paidCount + 1} از ${installment.totalCount}", 13f, Color.rgb(145,145,145)))
-    root.addView(label("${installment.provider} · ${installment.title}", 22f, Color.WHITE, true).apply {
+    root.addView(label("پرداخت قسط ${installment.paidCount + 1} از ${installment.totalCount}", PoolTypography.BODY, Color.rgb(145,145,145)))
+    root.addView(label("${installment.provider} · ${installment.title}", PoolTypography.LARGE_TITLE, Color.WHITE, true).apply {
         setPadding(0, ipsDp(this@showInstallmentPaymentSheet, 12f), 0, ipsDp(this@showInstallmentPaymentSheet, 24f))
     })
     root.addView(label(String.format(Locale.US, "%,d", installment.instAmount), 48f, Color.WHITE).apply {
@@ -60,7 +60,7 @@ internal fun MainActivity.showInstallmentPaymentSheet(
         gravity = Gravity.RIGHT
         layoutDirection = View.LAYOUT_DIRECTION_LTR
     })
-    root.addView(label("تومان", 16f, Color.WHITE).apply {
+    root.addView(label("تومان", PoolTypography.CARD, Color.WHITE).apply {
         gravity = Gravity.RIGHT
         setPadding(0, ipsDp(this@showInstallmentPaymentSheet, 4f), 0, ipsDp(this@showInstallmentPaymentSheet, 22f))
     })
@@ -73,15 +73,15 @@ internal fun MainActivity.showInstallmentPaymentSheet(
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             setPadding(0, ipsDp(this@showInstallmentPaymentSheet, 17f), 0, ipsDp(this@showInstallmentPaymentSheet, 17f))
         }
-        row.addView(label(title, 14f, Color.rgb(135,135,135)), LinearLayout.LayoutParams(0, -2, 1f))
-        row.addView(label(value, 15f, Color.WHITE))
+        row.addView(label(title, PoolTypography.BODY, Color.rgb(135,135,135)), LinearLayout.LayoutParams(0, -2, 1f))
+        row.addView(label(value, PoolTypography.CARD, Color.WHITE))
         root.addView(row)
     }
     detail("سررسید", Jalali.formatIso(installment.firstDueTs).substringBefore(" "))
     detail("باقی‌مانده بعد از پرداخت", "${installment.totalCount - installment.paidCount - 1} قسط")
     root.addView(View(this).apply { setBackgroundColor(Color.rgb(42,42,42)) },
         LinearLayout.LayoutParams(-1, ipsDp(this, 1f)))
-    root.addView(label("□  این پرداخت در دفتر تراکنش‌ها ثبت نمی‌شود", 12f, Color.rgb(145,145,145)).apply {
+    root.addView(label("□  این پرداخت در دفتر تراکنش‌ها ثبت نمی‌شود", PoolTypography.CAPTION, Color.rgb(145,145,145)).apply {
         setPadding(0, ipsDp(this@showInstallmentPaymentSheet, 18f), 0, ipsDp(this@showInstallmentPaymentSheet, 22f))
     })
     // Swipe right-to-left to confirm; accessibility services can activate directly.
@@ -90,11 +90,11 @@ internal fun MainActivity.showInstallmentPaymentSheet(
         contentDescription = "بکش برای تأیید پرداخت"
         isFocusable = true
     }
-    val prompt = label("بکش برای تأیید پرداخت", 15f, Color.rgb(145,145,145)).apply {
+    val prompt = label("بکش برای تأیید پرداخت", PoolTypography.CARD, Color.rgb(145,145,145)).apply {
         gravity = Gravity.CENTER
     }
     swipe.addView(prompt, android.widget.FrameLayout.LayoutParams(-1,-1))
-    val thumb = label("‹", 32f, Color.BLACK, true).apply {
+    val thumb = label("‹", 32, Color.BLACK, true).apply {
         gravity = Gravity.CENTER
         background = ipsBackground(Color.WHITE, 17f, this@showInstallmentPaymentSheet)
     }
@@ -132,7 +132,7 @@ internal fun MainActivity.showInstallmentPaymentSheet(
         }
     }
     root.addView(swipe, LinearLayout.LayoutParams(-1, ipsDp(this,64f)))
-    root.addView(label("انصراف", 14f, Color.rgb(145,145,145)).apply {
+    root.addView(label("انصراف", PoolTypography.BODY, Color.rgb(145,145,145)).apply {
         gravity = Gravity.CENTER
         setPadding(0, ipsDp(this@showInstallmentPaymentSheet, 18f), 0, ipsDp(this@showInstallmentPaymentSheet, 8f))
         isClickable = true
