@@ -84,20 +84,54 @@ internal fun MainActivity.showInstallmentPaymentSheet(
     root.addView(label("□  این پرداخت در دفتر تراکنش‌ها ثبت نمی‌شود", 12f, Color.rgb(145,145,145)).apply {
         setPadding(0, ipsDp(this@showInstallmentPaymentSheet, 18f), 0, ipsDp(this@showInstallmentPaymentSheet, 22f))
     })
-    val confirm = label("تأیید پرداخت", 16f, Color.BLACK, true).apply {
-        gravity = Gravity.CENTER
-        background = ipsBackground(Color.WHITE, 18f, this@showInstallmentPaymentSheet)
-        isClickable = true
+    // Swipe right-to-left to confirm; accessibility services can activate directly.
+    val swipe = android.widget.FrameLayout(this).apply {
+        background = ipsBackground(Color.rgb(27,27,27), 22f, this@showInstallmentPaymentSheet)
+        contentDescription = "بکش برای تأیید پرداخت"
         isFocusable = true
-        setPadding(0, ipsDp(this@showInstallmentPaymentSheet, 19f), 0, ipsDp(this@showInstallmentPaymentSheet, 19f))
-        setOnClickListener {
-            if (confirmPayment()) {
-                dialog.dismiss()
-                onPaid()
-            }
+    }
+    val prompt = label("بکش برای تأیید پرداخت", 15f, Color.rgb(145,145,145)).apply {
+        gravity = Gravity.CENTER
+    }
+    swipe.addView(prompt, android.widget.FrameLayout.LayoutParams(-1,-1))
+    val thumb = label("‹", 32f, Color.BLACK, true).apply {
+        gravity = Gravity.CENTER
+        background = ipsBackground(Color.WHITE, 17f, this@showInstallmentPaymentSheet)
+    }
+    val inset = ipsDp(this, 6f)
+    swipe.addView(thumb, android.widget.FrameLayout.LayoutParams(ipsDp(this,52f), ipsDp(this,52f), Gravity.RIGHT or Gravity.CENTER_VERTICAL).apply { rightMargin = inset })
+    var submitted = false
+    fun finishPayment() {
+        if (submitted) return
+        submitted = true
+        if (confirmPayment()) { dialog.dismiss(); onPaid() }
+        else { submitted = false; thumb.animate().translationX(0f).setDuration(180).start() }
+    }
+    swipe.setOnClickListener {
+        // Explicit accessibility activation is supported without requiring a drag.
+        run {
+            val manager = getSystemService(android.content.Context.ACCESSIBILITY_SERVICE) as android.view.accessibility.AccessibilityManager
+            if (manager.isTouchExplorationEnabled) finishPayment()
         }
     }
-    root.addView(confirm, LinearLayout.LayoutParams(-1, -2))
+    var downX = 0f
+    swipe.setOnTouchListener { _, event ->
+        val distance = (swipe.width - thumb.width - 2 * inset).coerceAtLeast(1).toFloat()
+        when (event.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> { downX = event.rawX; true }
+            android.view.MotionEvent.ACTION_MOVE -> {
+                thumb.translationX = (event.rawX - downX).coerceIn(-distance, 0f); true
+            }
+            android.view.MotionEvent.ACTION_UP -> {
+                if (-thumb.translationX >= distance * 0.8f) finishPayment()
+                else thumb.animate().translationX(0f).setDuration(180).start()
+                true
+            }
+            android.view.MotionEvent.ACTION_CANCEL -> { thumb.animate().translationX(0f).setDuration(180).start(); true }
+            else -> false
+        }
+    }
+    root.addView(swipe, LinearLayout.LayoutParams(-1, ipsDp(this,64f)))
     root.addView(label("انصراف", 14f, Color.rgb(145,145,145)).apply {
         gravity = Gravity.CENTER
         setPadding(0, ipsDp(this@showInstallmentPaymentSheet, 18f), 0, ipsDp(this@showInstallmentPaymentSheet, 8f))
