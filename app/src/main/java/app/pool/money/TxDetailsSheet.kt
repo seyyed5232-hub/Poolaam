@@ -278,7 +278,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
     dtRow.orientation = LinearLayout.HORIZONTAL
     dtRow.gravity = Gravity.CENTER_VERTICAL
     dtRow.layoutDirection = View.LAYOUT_DIRECTION_RTL
-    dtRow.addView(txt(dtText, PoolTypography.BODY, NC.MUTED, 400).apply { gravity = Gravity.RIGHT })
+    dtRow.addView(nativeTxt(dtText, PoolTypography.BODY, NC.MUTED, 400).apply { gravity = Gravity.RIGHT })
     body.addView(dtRow, LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT,
         LinearLayout.LayoutParams.WRAP_CONTENT
