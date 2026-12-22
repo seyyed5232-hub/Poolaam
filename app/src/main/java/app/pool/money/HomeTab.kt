@@ -586,13 +586,17 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         accBal[a.id] = Repo.accountBalance(this, a.id)
     }
 
+    fun persianDigits(value: String): String = value.map { ch ->
+        if (ch in '0'..'9') ('۰'.code + (ch.code - '0'.code)).toChar() else ch
+    }.joinToString("")
+
     val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = fontText(500)
         textSize = spf(act, 13f)
     }
     var maxDueW = 0f
     for (d in 1..7) {
-        val w = labelPaint.measureText("$d روز دیگر")
+        val w = labelPaint.measureText("${persianDigits(d.toString())} روز دیگر")
         if (w > maxDueW) maxDueW = w
     }
     val todayW = labelPaint.measureText("امروز")
@@ -601,7 +605,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
 
     fun formatDueLabel(days: Int): String {
         if (days <= 0) return "امروز"
-        val prefix = "$days روز دیگ"
+        val prefix = "${persianDigits(days.toString())} روز دیگ"
         var best = prefix + "ر"
         var bestDiff = kotlin.math.abs(labelPaint.measureText(best) - maxDueW)
         var count = 0
