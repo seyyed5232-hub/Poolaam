@@ -54,7 +54,10 @@ internal class MechanicalNumberView(
         addView(row, LayoutParams(LayoutParams.MATCH_PARENT, wheelHeight, Gravity.RIGHT or Gravity.CENTER_VERTICAL))
         setNumber(initialValue, animate = false)
         if (animateOnFirstDisplay && initialValue != 0L && !motionDisabled()) {
+            val paddedZero = format(0L).padStart(format(initialValue).length, '0')
+            buildStatic(paddedZero)
             currentValue = 0L
+            initialized = true
             setNumber(initialValue, animate = true)
         }
     }
