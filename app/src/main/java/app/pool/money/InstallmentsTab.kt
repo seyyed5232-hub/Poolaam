@@ -461,18 +461,23 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     var selectedMonth: Int? = 0
     fun matchesMonth(inst: ExtraDb.Inst): Boolean {
         val target = selectedMonth ?: return true
-        if (!inst.active || !isInstallmentScheduleValid(inst)) return false
-        var due = inst.firstDueTs
+        val month = forecast.getOrNull(target) ?: return false
+        if (!inst.active || !isInstallmentScheduleValid(inst) || inst.paidCount >= inst.totalCount) return false
+        val targetIndex = month.year * 12 + month.month - 1
         val current = forecast.firstOrNull() ?: return false
-        val start = current.year * 12 + current.month - 1
+        val currentIndex = current.year * 12 + current.month - 1
+        var due = inst.firstDueTs
         val remaining = (inst.totalCount - inst.paidCount).coerceAtLeast(0)
         for (i in 0 until remaining) {
-            val date = installmentDueDate(due) ?: return false
-            val index = maxOf(start, date.jy * 12 + date.jm - 1)
-            if (index == start + target) return true
-            if (index > start + target) return false
-            if (i < remaining - 1) due = try { advanceInstallmentDue(due, inst.intervalDays, inst.anchorDay) }
-                catch (_: IllegalArgumentException) { return false }
+            val date = installmentDueDate(due) ?: break
+            val dueIndex = date.jy * 12 + date.jm - 1
+            // Forecast groups overdue installments into the current month.
+            val projectedIndex = maxOf(currentIndex, dueIndex)
+            if (projectedIndex == targetIndex) return true
+            if (projectedIndex > targetIndex) return false
+            if (i < remaining - 1) due = try {
+                advanceInstallmentDue(due, inst.intervalDays, inst.anchorDay)
+            } catch (_: IllegalArgumentException) { break }
         }
         return false
     }
@@ -491,7 +496,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     }
     forecastView.onMonth = { index ->
         selectedMonth = if (selectedMonth == index) null else index
-        forecastView.selected = selectedMonth ?: 0
+        forecastView.selected = selectedMonth
         forecastView.invalidate()
         applyPlanFilters()
     }
@@ -1178,6 +1183,10 @@ private class InstallmentForecastView(
 ) : View(context) {
     var onMonth: ((Int) -> Unit)? = null
     var selected: Int? = 0
+    init {
+        isClickable = true
+        isFocusable = true
+    }
     private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
