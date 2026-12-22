@@ -144,6 +144,7 @@ internal fun MainActivity.showInstallmentPaymentSheet(
         isClickable = true
         setOnClickListener { dialog.dismissSmoothSheet() }
     })
+    root.gestureExclusionView = swipe
     root.onDismissRequest = { dialog.dismissSmoothSheet() }
     dialog.setContentView(root)
     dialog.window?.apply {
