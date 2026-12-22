@@ -523,7 +523,8 @@ internal fun MainActivity.showInstallmentEditSheet(
         body.addView(header)
         amountLabel.textSize=13f
         amountLabel.setTextColor(Color.rgb(190,190,190))
-        amountLabel.setPadding(0,0,0,0)
+        // Keep the label-to-value spacing consistent with the title label and input below.
+        amountLabel.setPadding(0,0,0,esDp(act,6))
         body.addView(amountLabel,LinearLayout.LayoutParams(-1,-2).apply { topMargin=esDp(act,16) })
         amount.textSize=44f
         amount.setHintTextColor(Color.rgb(90,90,90))
