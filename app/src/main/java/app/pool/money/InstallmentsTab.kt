@@ -99,6 +99,10 @@ private fun installmentDaysUntil(ts: Long): Int {
 
 internal fun MainActivity.buildInstallments(c: LinearLayout) {
     try {
+        if (installmentsHistoryOpen) {
+            buildInstallmentHistory(c)
+            return
+        }
         buildInstallmentsInner(c)
     } catch (t: Throwable) {
         android.util.Log.e("INST_BUILD", "Failed to build installments tab", t)
@@ -185,11 +189,9 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     top.addView(search, LinearLayout.LayoutParams(iDp(act, 46f), iDp(act, 46f)).apply { marginEnd = iDp(act, 8f) })
     top.addView(history, LinearLayout.LayoutParams(iDp(act, 46f), iDp(act, 46f)))
     history.setOnClickListener {
-        android.app.AlertDialog.Builder(act)
-            .setTitle("History")
-            .setMessage("صفحه‌ی تاریخچه آماده‌ی طراحی نهایی است. بعد از انتخاب یکی از طرح‌ها، آن را به این بخش متصل می‌کنیم.")
-            .setPositiveButton("متوجه شدم", null)
-            .show()
+        act.installmentsHistoryOpen = true
+        act.installmentsHistoryFilter = "همه"
+        act.refresh(true)
     }
     add.setOnClickListener {
         if (selectedMode == "قسط") act.addInstDialog()
