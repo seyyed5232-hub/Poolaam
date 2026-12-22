@@ -115,11 +115,7 @@ internal fun MainActivity.buildInstallmentHistory(c: LinearLayout) {
         }
     }
 
-    val sortedEvents = events.sortedWith(
-        compareBy<PoolaamHistoryEvent> { it.timestamp == null }
-            .thenByDescending { it.timestamp ?: 0L }
-            .thenByDescending { it.id }
-    )
+    var newestFirst = true
     val total = events.fold(0L) { sum, event ->
         if (event.amount > Long.MAX_VALUE - sum) Long.MAX_VALUE else sum + event.amount
     }
@@ -142,13 +138,12 @@ internal fun MainActivity.buildInstallmentHistory(c: LinearLayout) {
     val heading = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         layoutDirection = View.LAYOUT_DIRECTION_RTL
-        addView(label("بخش جدید", 11f, Color.rgb(119, 119, 119)))
         addView(TextView(this@buildInstallmentHistory).apply {
-            text = "HISTORY"
+            text = "سوابق"
             textSize = 19f
             setTextColor(Color.rgb(238, 238, 238))
-            typeface = historyGrotesk()
-            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            typeface = this@buildInstallmentHistory.fontText(500)
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
             includeFontPadding = false
         })
     }
@@ -185,7 +180,8 @@ internal fun MainActivity.buildInstallmentHistory(c: LinearLayout) {
     summary.addView(label("مجموع پرداخت‌شده در تاریخچه", 11f, Color.rgb(136, 136, 136)))
     summary.addView(hero(historyAmount(total), 36f, Color.rgb(238, 238, 238)).apply {
         layoutDirection = View.LAYOUT_DIRECTION_LTR
-        gravity = Gravity.LEFT
+        gravity = Gravity.RIGHT
+        textAlignment = View.TEXT_ALIGNMENT_GRAVITY
         setPadding(0, historyDp(this@buildInstallmentHistory, 4f), 0, 0)
     })
     summary.addView(label("تومان · ${historyFa(events.size)} رویداد ثبت‌شده", 11f, Color.rgb(119, 119, 119)).apply {
@@ -209,7 +205,7 @@ internal fun MainActivity.buildInstallmentHistory(c: LinearLayout) {
             val active = selected == name
             val chip = TextView(this).apply {
                 text = name
-                textSize = 10f
+                textSize = 12f
                 typeface = this@buildInstallmentHistory.fontText(500)
                 setTextColor(if (active) Color.BLACK else Color.rgb(153, 153, 153))
                 gravity = Gravity.CENTER
@@ -233,6 +229,11 @@ internal fun MainActivity.buildInstallmentHistory(c: LinearLayout) {
             })
         }
 
+        val sortedEvents = events.sortedWith(
+            compareBy<PoolaamHistoryEvent> { it.timestamp == null }
+                .thenBy { if (newestFirst) -(it.timestamp ?: 0L) else (it.timestamp ?: 0L) }
+                .thenBy { if (newestFirst) -it.id else it.id }
+        )
         val visible = if (selected == "همه") sortedEvents else sortedEvents.filter { it.type == selected }
         timeline.showLine = visible.isNotEmpty()
         val content = LinearLayout(this).apply {
@@ -288,7 +289,7 @@ internal fun MainActivity.buildInstallmentHistory(c: LinearLayout) {
                 }, LinearLayout.LayoutParams(historyDp(this@buildInstallmentHistory, 7f), historyDp(this@buildInstallmentHistory, 7f)).apply {
                     marginEnd = historyDp(this@buildInstallmentHistory, 8f)
                 })
-                dayRow.addView(label(dateTitle, 10f, Color.rgb(136, 136, 136)))
+                dayRow.addView(label(dateTitle, 12f, Color.rgb(136, 136, 136)))
                 content.addView(dayRow)
 
                 dayEvents.forEach { event ->
@@ -311,14 +312,14 @@ internal fun MainActivity.buildInstallmentHistory(c: LinearLayout) {
                         orientation = LinearLayout.VERTICAL
                         layoutDirection = View.LAYOUT_DIRECTION_RTL
                     }
-                    main.addView(label(event.title, 12f, Color.rgb(238, 238, 238), 500))
-                    main.addView(label(event.subtitle, 10f, Color.rgb(119, 119, 119)).apply {
+                    main.addView(label(event.title, 14f, Color.rgb(238, 238, 238), 500))
+                    main.addView(label(event.subtitle, 12f, Color.rgb(119, 119, 119)).apply {
                         setPadding(0, historyDp(this@buildInstallmentHistory, 3f), 0, 0)
                     })
                     card.addView(main, LinearLayout.LayoutParams(0, -2, 1f))
                     card.addView(TextView(this).apply {
                         text = historyAmount(event.amount)
-                        textSize = 13f
+                        textSize = 15f
                         typeface = this@buildInstallmentHistory.fontMono()
                         setTextColor(Color.rgb(238, 238, 238))
                         layoutDirection = View.LAYOUT_DIRECTION_LTR
@@ -341,13 +342,29 @@ internal fun MainActivity.buildInstallmentHistory(c: LinearLayout) {
     c.addView(filterRow, LinearLayout.LayoutParams(-1, -2).apply {
         bottomMargin = historyDp(this@buildInstallmentHistory, 2f)
     })
+    val sortButton = TextView(this).apply {
+        text = "↓"
+        textSize = 22f
+        gravity = Gravity.CENTER
+        setTextColor(Color.rgb(221, 221, 221))
+        background = historyBackground(Color.rgb(21, 21, 21), historyDp(this@buildInstallmentHistory, 9f).toFloat())
+        contentDescription = "جدیدترین ابتدا؛ تغییر به قدیمی‌ترین ابتدا"
+        isClickable = true
+        isFocusable = true
+        setOnClickListener {
+            newestFirst = !newestFirst
+            text = if (newestFirst) "↓" else "↑"
+            contentDescription = if (newestFirst) "جدیدترین ابتدا؛ تغییر به قدیمی‌ترین ابتدا" else "قدیمی‌ترین ابتدا؛ تغییر به جدیدترین ابتدا"
+            renderTimeline()
+        }
+    }
     val sectionHead = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         layoutDirection = View.LAYOUT_DIRECTION_RTL
         setPadding(historyDp(this@buildInstallmentHistory, 1f), historyDp(this@buildInstallmentHistory, 18f), 0, historyDp(this@buildInstallmentHistory, 2f))
-        addView(label("رویدادها", 12f, Color.rgb(238, 238, 238), 500), LinearLayout.LayoutParams(0, -2, 1f))
-        addView(label("جدیدترین ابتدا", 10f, Color.rgb(119, 119, 119)))
+        addView(label("رویدادها", 14f, Color.rgb(238, 238, 238), 500), LinearLayout.LayoutParams(0, -2, 1f))
+        addView(sortButton, LinearLayout.LayoutParams(historyDp(this@buildInstallmentHistory, 36f), historyDp(this@buildInstallmentHistory, 32f)))
     }
     c.addView(sectionHead)
     // The filter row is interactive; only the timeline contents are replaced on selection.
