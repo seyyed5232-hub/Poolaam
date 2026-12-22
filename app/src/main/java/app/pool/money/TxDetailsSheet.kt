@@ -181,11 +181,11 @@ private class SwipeSheetLayout(c: Context) : LinearLayout(c) {
                 if (dragging) {
                     if (dragDy > dp(context, 80)) {
                         val h = height.coerceAtLeast(1).toFloat()
-                        animate().translationY(h).alpha(0f).setDuration(180).withEndAction {
+                        animate().translationY(h).alpha(0f).setDuration(300).setInterpolator(PathInterpolator(0.18f, 0.88f, 0.24f, 1f)).withEndAction {
                             onDismissRequest?.invoke()
                         }.start()
                     } else {
-                        animate().translationY(0f).alpha(1f).setDuration(160).start()
+                        animate().translationY(0f).alpha(1f).setDuration(260).setInterpolator(PathInterpolator(0.18f, 0.88f, 0.24f, 1f)).start()
                     }
                     dragging = false
                     return true
@@ -315,7 +315,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
                     for ((cName, v) in chipMap) {
                         styleChip(v, cName == cat)
                         v.alpha = 0.78f
-                        v.animate().alpha(1f).setDuration(120).start()
+                        v.animate().alpha(1f).setDuration(180).setInterpolator(PathInterpolator(0.18f, 0.88f, 0.24f, 1f)).start()
                     }
                     catValueTv?.text = cat
                     catIconView?.kind = catIconKind(cat)
@@ -547,7 +547,8 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
         val from = memoEdit.layoutParams.height
         val to = dp(act, if (expand) 86 else 36)
         ValueAnimator.ofInt(from, to).apply {
-            duration = 180
+            duration = 240
+            interpolator = PathInterpolator(0.18f, 0.88f, 0.24f, 1f)
             addUpdateListener { anim ->
                 val lp = memoEdit.layoutParams
                 lp.height = anim.animatedValue as Int
@@ -567,11 +568,11 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
                 confirmMemoBtn.alpha = 0f
             }
             if (confirmMemoBtn.alpha < 1f) {
-                confirmMemoBtn.animate().alpha(1f).setDuration(150).start()
+                confirmMemoBtn.animate().alpha(1f).setDuration(200).setInterpolator(PathInterpolator(0.18f, 0.88f, 0.24f, 1f)).start()
             }
         } else {
             if (confirmMemoBtn.visibility == View.VISIBLE) {
-                confirmMemoBtn.animate().alpha(0f).setDuration(120).withEndAction {
+                confirmMemoBtn.animate().alpha(0f).setDuration(180).setInterpolator(PathInterpolator(0.18f, 0.88f, 0.24f, 1f)).withEndAction {
                     confirmMemoBtn.visibility = View.GONE
                     if (savedMemo.isNotBlank()) editHint.visibility = View.VISIBLE
                 }.start()
