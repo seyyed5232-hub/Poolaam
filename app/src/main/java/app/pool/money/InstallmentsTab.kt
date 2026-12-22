@@ -767,7 +767,6 @@ private fun buildInstallmentCard(
     val valid = isInstallmentScheduleValid(inst)
     val hasRemaining = valid && inst.paidCount < inst.totalCount
     val daysUntilNext = if (hasRemaining) installmentDaysUntil(inst.firstDueTs) else Int.MAX_VALUE
-    val urgent = hasRemaining && daysUntilNext <= 3
     val nextDate = if (valid) installmentDueDate(inst.firstDueTs) else null
     val remainingCount = (inst.totalCount - inst.paidCount).coerceAtLeast(0)
 
@@ -787,7 +786,7 @@ private fun buildInstallmentCard(
             addView(View(act).apply {
                 background = android.graphics.drawable.GradientDrawable().apply {
                     shape = android.graphics.drawable.GradientDrawable.OVAL
-                    setColor(Color.parseColor("#FF2D3A"))
+                    setColor(Color.parseColor("#E5202A"))
                 }
             }, FrameLayout.LayoutParams(iDp(act, 10f), iDp(act, 10f), Gravity.CENTER))
         }, LinearLayout.LayoutParams(iDp(act, 16f), iDp(act, 16f)).apply {
