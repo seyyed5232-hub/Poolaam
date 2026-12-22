@@ -502,35 +502,54 @@ internal fun MainActivity.showInstallmentEditSheet(
     fields.removeAllViews()
     providerRow.removeView(addCategory)
     if (isNew) {
+        // Dedicated add form: each field has its own visual treatment.
         header.removeAllViews()
         headerText.removeAllViews()
-        headerText.addView(esText(act,"قسط تازه",22f,white,true))
-        headerText.addView(esText(act,"افزودن قسط جدید",12f,muted).apply { setPadding(0,esDp(act,4),0,0) })
+        headerText.addView(esText(act,"قسط تازه",24f,white,true).apply {
+            gravity=Gravity.RIGHT or Gravity.CENTER_VERTICAL
+        })
         header.addView(headerText,LinearLayout.LayoutParams(-1,-2))
-        fields.background=null
-        fields.setPadding(0,0,0,0)
         body.addView(header)
+        amountLabel.setPadding(0,esDp(act,20),0,0)
         body.addView(amountLabel)
+        amountRow.setPadding(0,0,0,0)
         body.addView(amountRow)
-        body.addView(esText(act,"سرویس",13f,muted).apply { setPadding(0,esDp(act,18),0,esDp(act,9)) })
-        body.addView(providerScroll,LinearLayout.LayoutParams(-1,esDp(act,42)))
+        body.addView(esText(act,"سرویس",14f,muted).apply {
+            setPadding(0,esDp(act,18),0,esDp(act,8))
+        })
+        body.addView(providerScroll,LinearLayout.LayoutParams(-1,esDp(act,44)))
+        val purchase=LinearLayout(act).apply {
+            orientation=LinearLayout.VERTICAL
+            layoutDirection=View.LAYOUT_DIRECTION_RTL
+            setPadding(0,esDp(act,16),0,0)
+            addView(esText(act,"چی خریدی؟",14f,muted),LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=esDp(act,8) })
+        }
+        // Detach the editable field from the edit-form row before placing it here.
         titleWrap.removeAllViews()
-        titleWrap.orientation=LinearLayout.VERTICAL
-        titleWrap.setPadding(0,esDp(act,14),0,0)
-        titleWrap.addView(esText(act,"چی خریدی؟",13f,muted).apply { setPadding(0,0,0,esDp(act,6)) })
-        titleEdit.background=esBg(chip,esDp(act,14))
+        titleEdit.gravity=Gravity.RIGHT or Gravity.CENTER_VERTICAL
+        titleEdit.background=GradientDrawable().apply {
+            setColor(chip)
+            cornerRadius=esDp(act,14).toFloat()
+            setStroke(esDp(act,1),Color.rgb(58,58,58))
+        }
         titleEdit.setPadding(esDp(act,14),0,esDp(act,14),0)
-        titleWrap.addView(titleEdit,LinearLayout.LayoutParams(-1,esDp(act,48)))
-        body.addView(titleWrap)
-        body.addView(totalRow)
-        body.addView(newDueRow)
+        purchase.addView(titleEdit,LinearLayout.LayoutParams(-1,esDp(act,48)))
+        body.addView(purchase)
+        // The add form uses separate compact, rounded rows instead of the edit card.
+        fields.removeView(totalRow)
+        totalRow.setPadding(esDp(act,12),esDp(act,6),esDp(act,12),esDp(act,6))
+        totalRow.background=esBg(group,esDp(act,15))
+        body.addView(totalRow,LinearLayout.LayoutParams(-1,-2).apply { topMargin=esDp(act,14) })
+        newDueRow.setPadding(esDp(act,12),esDp(act,6),esDp(act,12),esDp(act,6))
+        newDueRow.background=esBg(group,esDp(act,15))
+        body.addView(newDueRow,LinearLayout.LayoutParams(-1,-2).apply { topMargin=esDp(act,8) })
         val summaryDivider=View(act).apply {
-            background=android.graphics.drawable.GradientDrawable().apply {
+            background=GradientDrawable().apply {
                 setColor(Color.TRANSPARENT)
                 setStroke(esDp(act,1),Color.rgb(65,65,65),esDp(act,4).toFloat(),esDp(act,4).toFloat())
             }
         }
-        body.addView(summaryDivider,LinearLayout.LayoutParams(-1,esDp(act,1)).apply { topMargin=esDp(act,12) })
+        body.addView(summaryDivider,LinearLayout.LayoutParams(-1,esDp(act,1)).apply { topMargin=esDp(act,16) })
         body.addView(summary)
     } else {
         header.removeAllViews()
