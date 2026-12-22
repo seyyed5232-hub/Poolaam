@@ -442,7 +442,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         providerRow.addView(TextView(act).apply {
             text = providerName
             setTextColor(ReportTokens.text)
-            textSize = 16f
+            textSize = 18f
             typeface = act.fontText(600)
             layoutDirection = View.LAYOUT_DIRECTION_RTL
         }, LinearLayout.LayoutParams(0, -2, 1f))
@@ -458,13 +458,13 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         remainingLabel.addView(TextView(act).apply {
             text = "مانده"
             setTextColor(Color.parseColor("#8C8C8C"))
-            textSize = 10f
+            textSize = 12f
             typeface = act.fontText(400)
         })
         remainingLabel.addView(TextView(act).apply {
             text = iFmt(totalRemain)
             setTextColor(Color.parseColor("#8C8C8C"))
-            textSize = 12f
+            textSize = 14f
             typeface = act.fontMono()
             layoutDirection = View.LAYOUT_DIRECTION_LTR
         }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = iDp(act, 5f) })
@@ -836,7 +836,7 @@ private fun buildInstallmentCard(
     titleGroup.addView(TextView(act).apply {
         text = inst.title.ifBlank { "قسط" }
         setTextColor(ReportTokens.text)
-        textSize = 16f
+        textSize = 18f
         typeface = act.fontText(600)
         includeFontPadding = false
     }, LinearLayout.LayoutParams(0, -2, 1f))
@@ -874,21 +874,21 @@ private fun buildInstallmentCard(
         subtitle.addView(TextView(act).apply {
             text = "بعدی"
             setTextColor(Color.parseColor("#8C8C8C"))
-            textSize = 10f
+            textSize = 12f
             typeface = act.fontText(400)
         })
         if (nextDate != null) {
             subtitle.addView(TextView(act).apply {
                 text = "${iFa(nextDate.jd)} ${Jalali.monthName(nextDate.jm)}"
                 setTextColor(Color.parseColor("#8C8C8C"))
-                textSize = 10f
+                textSize = 12f
                 typeface = act.fontText(400)
             }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = iDp(act, 5f) })
         }
         subtitle.addView(TextView(act).apply {
             text = "${iFa(remainingCount)} قسط مانده"
             setTextColor(Color.parseColor("#8C8C8C"))
-            textSize = 10f
+            textSize = 12f
             typeface = act.fontText(400)
         }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = iDp(act, 10f) })
         card.addView(subtitle)
@@ -916,7 +916,7 @@ private fun buildInstallmentCard(
     amountColumn.addView(TextView(act).apply {
         text = iFmt(inst.instAmount)
         setTextColor(ReportTokens.text)
-        textSize = 16f
+        textSize = 18f
         typeface = act.fontMono()
         layoutDirection = View.LAYOUT_DIRECTION_LTR
         includeFontPadding = false
@@ -924,7 +924,7 @@ private fun buildInstallmentCard(
     amountColumn.addView(TextView(act).apply {
         text = if (valid) "${iFa(inst.paidCount)} از ${iFa(inst.totalCount)} پرداخت‌شده" else "اطلاعات قسط نامعتبر"
         setTextColor(Color.parseColor("#8C8C8C"))
-        textSize = 10f
+        textSize = 12f
         typeface = act.fontText(400)
         layoutDirection = View.LAYOUT_DIRECTION_RTL
         includeFontPadding = false
@@ -999,7 +999,7 @@ private fun buildInstallmentCard(
             info.addView(TextView(act).apply {
                 text = "${iFa(date.jd)} ${Jalali.monthName(date.jm)} ${iFa(date.jy)}"
                 setTextColor(ReportTokens.text)
-                textSize = 12f
+                textSize = 14f
                 typeface = act.fontText(600)
                 gravity = Gravity.RIGHT
                 includeFontPadding = false
@@ -1013,7 +1013,7 @@ private fun buildInstallmentCard(
             meta.addView(TextView(act).apply {
                 text = "قسط ${iFa(index + 1)} از ${iFa(inst.totalCount)}"
                 setTextColor(Color.parseColor("#8C8C8C"))
-                textSize = 10f
+                textSize = 12f
                 typeface = act.fontText(400)
                 includeFontPadding = false
             })
@@ -1029,7 +1029,7 @@ private fun buildInstallmentCard(
                     if (!isPaid && daysLeft <= 3) Color.parseColor("#FF2D3A")
                     else Color.parseColor("#8C8C8C")
                 )
-                textSize = 10f
+                textSize = 12f
                 typeface = act.fontText(400)
                 includeFontPadding = false
             }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = iDp(act, 8f) })
@@ -1040,7 +1040,7 @@ private fun buildInstallmentCard(
             row.addView(TextView(act).apply {
                 text = iFmt(inst.instAmount)
                 setTextColor(if (isPaid) Color.parseColor("#777777") else ReportTokens.text)
-                textSize = 12f
+                textSize = 14f
                 typeface = act.fontMono()
                 layoutDirection = View.LAYOUT_DIRECTION_LTR
                 gravity = Gravity.LEFT or Gravity.CENTER_VERTICAL
@@ -1097,7 +1097,7 @@ private fun buildInstallmentCard(
         if (rowViews.size > initiallyVisible) {
             val toggle = TextView(act).apply {
                 text = "نمایش همه‌ی ${iFa(inst.totalCount)} قسط ↓"
-                textSize = 10f
+                textSize = 12f
                 setTextColor(Color.parseColor("#8C8C8C"))
                 typeface = act.fontText(400)
                 setPadding(0, iDp(act, 7f), 0, iDp(act, 8f))
@@ -1116,7 +1116,7 @@ private fun buildInstallmentCard(
         card.addView(TextView(act).apply {
             text = if (valid) "تمام اقساط پرداخت شده" else "اطلاعات قسط نامعتبر است"
             setTextColor(Color.parseColor("#8C8C8C"))
-            textSize = 10f
+            textSize = 12f
             typeface = act.fontText(400)
             setPadding(0, iDp(act, 16f), 0, 0)
         })
