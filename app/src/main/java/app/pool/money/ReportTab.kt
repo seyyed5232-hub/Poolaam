@@ -957,7 +957,7 @@ internal class ReportScreen(private val act: MainActivity) {
     private fun openAccountSheet() {
         val dlg = Dialog(act)
         dlg.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        val root = LinearLayout(act).apply {
+        val root = SwipeDismissSheetLayout(act).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             background = roundBgTop(ReportTokens.sheetBg, 26)
@@ -1027,6 +1027,7 @@ internal class ReportScreen(private val act: MainActivity) {
                     LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(act, 1)))
             }
         }
+        root.onDismissRequest = { dlg.dismissSmoothSheet() }
         dlg.setContentView(root)
         dlg.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
