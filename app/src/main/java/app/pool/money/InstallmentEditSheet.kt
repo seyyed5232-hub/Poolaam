@@ -296,11 +296,8 @@ internal fun MainActivity.showInstallmentEditSheet(
         }
         fun btn(t:String,cb:()->Unit)=esText(act,t,if(isNew) 18f else 20f,white).apply {
             gravity=Gravity.CENTER
-            background=GradientDrawable().apply {
-                setColor(Color.rgb(39,39,39))
-                cornerRadius=esDp(act,10).toFloat()
-                setStroke(esDp(act,1),Color.rgb(65,65,65))
-            }
+            // Solid, uniform gray button: no contrasting outline.
+            background=esBg(Color.rgb(39,39,39),esDp(act,10))
             isClickable=true
             isFocusable=true
             setOnClickListener { performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); cb() }
