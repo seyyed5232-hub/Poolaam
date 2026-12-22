@@ -1,0 +1,341 @@
+package app.pool.money
+
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import java.util.Locale
+
+private data class PoolaamHistoryEvent(
+    val id: Long,
+    val type: String,
+    val title: String,
+    val subtitle: String,
+    val amount: Long,
+    val timestamp: Long?
+)
+
+private fun historyDp(c: android.content.Context, value: Float): Int =
+    android.util.TypedValue.applyDimension(
+        android.util.TypedValue.COMPLEX_UNIT_DIP, value, c.resources.displayMetrics
+    ).toInt()
+
+private fun historyFa(value: Int): String = value.toString().map { ch ->
+    if (ch in '0'..'9') ('۰' + (ch - '0')) else ch
+}.joinToString("")
+
+private fun historyAmount(value: Long): String = String.format(Locale.US, "%,d", value)
+
+private fun historyBackground(color: Int, radius: Float, stroke: Int? = null): GradientDrawable =
+    GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = radius
+        if (stroke != null) setStroke(1, stroke)
+    }
+
+private class HistoryTimelineFrame(context: android.content.Context) : FrameLayout(context) {
+    private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(48, 48, 48)
+        strokeWidth = historyDp(context, 1f).toFloat()
+    }
+
+    init {
+        setWillNotDraw(false)
+        clipChildren = false
+        clipToPadding = false
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val x = width - historyDp(context, 4f).toFloat()
+        canvas.drawLine(x, historyDp(context, 7f).toFloat(), x, height - historyDp(context, 10f), linePaint)
+    }
+}
+
+internal fun MainActivity.buildInstallmentHistory(c: LinearLayout) {
+    c.removeAllViews()
+    c.setBackgroundColor(Color.BLACK)
+
+    val events = ArrayList<PoolaamHistoryEvent>()
+
+    // Installment payments are stored as immutable snapshots so later edits or
+    // deletion of a plan cannot rewrite the history that has already happened.
+    ExtraDb.installmentPayments(this).forEach { payment ->
+        val subtitle = if (payment.isLegacy) {
+            "${payment.provider} · ${historyFa(payment.installmentNumber)} قسط پرداخت‌شده · تاریخ دقیق ثبت نشده"
+        } else {
+            "${payment.provider} · قسط ${historyFa(payment.installmentNumber)} از ${historyFa(payment.totalCount)}"
+        }
+        events.add(
+            PoolaamHistoryEvent(
+                payment.id, "اقساط", payment.title, subtitle, payment.amount,
+                if (payment.isLegacy) null else payment.paidAt
+            )
+        )
+    }
+
+    // Every recorded settlement is a separate timeline event.
+    ExtraDb.personEntries(this).forEach { entry ->
+        val settlements = ExtraDb.personSettlements(this, entry.id)
+            .sortedWith(compareBy<ExtraDb.PersonSettlement> { it.settledAt }.thenBy { it.id })
+        val finalSettlementId = if (entry.remainingAmount == 0L) settlements.lastOrNull()?.id else null
+        settlements.forEach { settlement ->
+            val isFinal = settlement.id == finalSettlementId
+            val isDebt = entry.direction == "debt"
+            val title = if (isDebt) "تسویه بدهی با ${entry.personName}" else "دریافت از ${entry.personName}"
+            val typeLabel = if (isDebt) "بدهی" else "طلب"
+            val stateLabel = if (isFinal) "تسویه کامل" else "تسویه ثبت شد"
+            events.add(
+                PoolaamHistoryEvent(
+                    settlement.id,
+                    if (isDebt) "بدهی" else "طلب",
+                    title,
+                    "$typeLabel · $stateLabel",
+                    settlement.amount,
+                    settlement.settledAt
+                )
+            )
+        }
+    }
+
+    val sortedEvents = events.sortedWith(
+        compareBy<PoolaamHistoryEvent> { it.timestamp == null }
+            .thenByDescending { it.timestamp ?: 0L }
+            .thenByDescending { it.id }
+    )
+    val total = events.fold(0L) { sum, event ->
+        if (event.amount > Long.MAX_VALUE - sum) Long.MAX_VALUE else sum + event.amount
+    }
+
+    fun label(value: String, size: Float, color: Int, weight: Int = 400) = TextView(this).apply {
+        text = value
+        textSize = size
+        setTextColor(color)
+        typeface = fontText(weight)
+        includeFontPadding = false
+        layoutDirection = View.LAYOUT_DIRECTION_RTL
+    }
+
+    val top = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        layoutDirection = View.LAYOUT_DIRECTION_RTL
+        setPadding(0, historyDp(this@buildInstallmentHistory, 4f), 0, historyDp(this@buildInstallmentHistory, 20f))
+    }
+    val heading = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        layoutDirection = View.LAYOUT_DIRECTION_RTL
+        addView(label("بخش جدید", 11f, Color.rgb(119, 119, 119)))
+        addView(TextView(this@buildInstallmentHistory).apply {
+            text = "HISTORY"
+            textSize = 19f
+            setTextColor(Color.rgb(238, 238, 238))
+            typeface = fontGrotesk(600)
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            includeFontPadding = false
+        })
+    }
+    top.addView(heading, LinearLayout.LayoutParams(0, -2, 1f))
+    val back = FrameLayout(this).apply {
+        background = historyBackground(Color.rgb(21, 21, 21), historyDp(this@buildInstallmentHistory, 12f).toFloat())
+        isClickable = true
+        isFocusable = true
+        contentDescription = "بازگشت"
+        addView(TextView(this@buildInstallmentHistory).apply {
+            text = "‹"
+            textSize = 27f
+            setTextColor(Color.rgb(221, 221, 221))
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+        }, FrameLayout.LayoutParams(historyDp(this@buildInstallmentHistory, 38f), historyDp(this@buildInstallmentHistory, 38f)))
+        setOnClickListener {
+            installmentsHistoryOpen = false
+            refresh(true)
+        }
+    }
+    top.addView(back, LinearLayout.LayoutParams(historyDp(this, 38f), historyDp(this, 38f)))
+    c.addView(top)
+
+    val summary = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        layoutDirection = View.LAYOUT_DIRECTION_RTL
+        background = historyBackground(Color.rgb(16, 16, 16), historyDp(this@buildInstallmentHistory, 17f).toFloat())
+        setPadding(
+            historyDp(this@buildInstallmentHistory, 16f), historyDp(this@buildInstallmentHistory, 16f),
+            historyDp(this@buildInstallmentHistory, 16f), historyDp(this@buildInstallmentHistory, 16f)
+        )
+    }
+    summary.addView(label("مجموع پرداخت‌شده در تاریخچه", 11f, Color.rgb(136, 136, 136)))
+    summary.addView(TextView(this).apply {
+        text = historyAmount(total)
+        textSize = 36f
+        setTextColor(Color.rgb(238, 238, 238))
+        typeface = fontGrotesk(400)
+        letterSpacing = -0.035f
+        layoutDirection = View.LAYOUT_DIRECTION_LTR
+        gravity = Gravity.LEFT
+        includeFontPadding = false
+        setPadding(0, historyDp(this@buildInstallmentHistory, 4f), 0, 0)
+    })
+    summary.addView(label("تومان · ${historyFa(events.size)} رویداد ثبت‌شده", 11f, Color.rgb(119, 119, 119)).apply {
+        setPadding(0, historyDp(this@buildInstallmentHistory, 4f), 0, 0)
+    })
+    c.addView(summary, LinearLayout.LayoutParams(-1, -2).apply {
+        bottomMargin = historyDp(this@buildInstallmentHistory, 17f)
+    })
+
+    val filterRow = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        layoutDirection = View.LAYOUT_DIRECTION_RTL
+    }
+    val filterNames = listOf("همه", "اقساط", "بدهی", "طلب")
+    fun renderTimeline() {
+        val selected = installmentsHistoryFilter
+        filterRow.removeAllViews()
+        filterNames.forEachIndexed { index, name ->
+            val active = selected == name
+            val chip = TextView(this).apply {
+                text = name
+                textSize = 10f
+                typeface = fontText(500)
+                setTextColor(if (active) Color.BLACK else Color.rgb(153, 153, 153))
+                gravity = Gravity.CENTER
+                includeFontPadding = false
+                setPadding(historyDp(this@buildInstallmentHistory, 12f), historyDp(this@buildInstallmentHistory, 7f),
+                    historyDp(this@buildInstallmentHistory, 12f), historyDp(this@buildInstallmentHistory, 7f))
+                background = historyBackground(
+                    if (active) Color.rgb(238, 238, 238) else Color.rgb(17, 17, 17),
+                    historyDp(this@buildInstallmentHistory, 10f).toFloat(),
+                    if (active) Color.rgb(238, 238, 238) else Color.rgb(41, 41, 41)
+                )
+                isClickable = true
+                isFocusable = true
+                setOnClickListener {
+                    installmentsHistoryFilter = name
+                    renderTimeline()
+                }
+            }
+            filterRow.addView(chip, LinearLayout.LayoutParams(-2, -2).apply {
+                if (index > 0) marginEnd = historyDp(this@buildInstallmentHistory, 7f)
+            })
+        }
+
+        val visible = if (selected == "همه") sortedEvents else sortedEvents.filter { it.type == selected }
+        val timeline = HistoryTimelineFrame(this)
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(0, 0, historyDp(this@buildInstallmentHistory, 17f), 0)
+        }
+
+        val groups = LinkedHashMap<String, MutableList<PoolaamHistoryEvent>>()
+        visible.forEach { event ->
+            val key = event.timestamp?.let { ts ->
+                try {
+                    val date = Jalali.fromMillis(ts)
+                    "${date.jy}/${date.jm}/${date.jd}"
+                } catch (_: IllegalArgumentException) { "unknown" }
+            } ?: "unknown"
+            groups.getOrPut(key) { ArrayList() }.add(event)
+        }
+
+        if (visible.isEmpty()) {
+            content.addView(label(
+                if (events.isEmpty()) "هنوز رویدادی در تاریخچه ثبت نشده." else "در این دسته رویدادی ثبت نشده.",
+                12f, Color.rgb(119, 119, 119)
+            ).apply {
+                gravity = Gravity.CENTER
+                setPadding(0, historyDp(this@buildInstallmentHistory, 30f), 0, historyDp(this@buildInstallmentHistory, 24f))
+            })
+        } else {
+            groups.forEach { (key, dayEvents) ->
+                val dateTitle = if (key == "unknown") {
+                    "سوابق قدیمی · تاریخ نامشخص"
+                } else {
+                    val first = dayEvents.first()
+                    val date = Jalali.fromMillis(first.timestamp!!)
+                    val today = Jalali.fromMillis(System.currentTimeMillis())
+                    val prefix = when {
+                        date.jy == today.jy && date.jm == today.jm && date.jd == today.jd -> "امروز · "
+                        else -> ""
+                    }
+                    "$prefix${historyFa(date.jd)} ${Jalali.monthName(date.jm)} ${historyFa(date.jy)}"
+                }
+                val dayRow = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    layoutDirection = View.LAYOUT_DIRECTION_RTL
+                    setPadding(0, historyDp(this@buildInstallmentHistory, 14f), 0, historyDp(this@buildInstallmentHistory, 8f))
+                }
+                dayRow.addView(View(this).apply {
+                    background = historyBackground(Color.rgb(102, 102, 102), 100f)
+                }, LinearLayout.LayoutParams(historyDp(this, 7f), historyDp(this, 7f)).apply {
+                    marginEnd = historyDp(this@buildInstallmentHistory, 8f)
+                })
+                dayRow.addView(label(dateTitle, 10f, Color.rgb(136, 136, 136)))
+                content.addView(dayRow)
+
+                dayEvents.forEach { event ->
+                    val card = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        layoutDirection = View.LAYOUT_DIRECTION_RTL
+                        background = historyBackground(Color.rgb(16, 16, 16), historyDp(this@buildInstallmentHistory, 14f).toFloat())
+                        setPadding(
+                            historyDp(this@buildInstallmentHistory, 13f), historyDp(this@buildInstallmentHistory, 13f),
+                            historyDp(this@buildInstallmentHistory, 13f), historyDp(this@buildInstallmentHistory, 13f)
+                        )
+                    }
+                    card.addView(View(this).apply {
+                        background = historyBackground(Color.parseColor("#E5202A"), 100f)
+                    }, LinearLayout.LayoutParams(historyDp(this, 8f), historyDp(this, 8f)).apply {
+                        marginEnd = historyDp(this@buildInstallmentHistory, 11f)
+                    })
+                    val main = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        layoutDirection = View.LAYOUT_DIRECTION_RTL
+                    }
+                    main.addView(label(event.title, 12f, Color.rgb(238, 238, 238), 500))
+                    main.addView(label(event.subtitle, 10f, Color.rgb(119, 119, 119)).apply {
+                        setPadding(0, historyDp(this@buildInstallmentHistory, 3f), 0, 0)
+                    })
+                    card.addView(main, LinearLayout.LayoutParams(0, -2, 1f))
+                    card.addView(TextView(this).apply {
+                        text = historyAmount(event.amount)
+                        textSize = 13f
+                        typeface = fontMono()
+                        setTextColor(Color.rgb(238, 238, 238))
+                        layoutDirection = View.LAYOUT_DIRECTION_LTR
+                        gravity = Gravity.CENTER_VERTICAL or Gravity.LEFT
+                        includeFontPadding = false
+                    }, LinearLayout.LayoutParams(-2, -2).apply {
+                        marginStart = historyDp(this@buildInstallmentHistory, 8f)
+                    })
+                    content.addView(card, LinearLayout.LayoutParams(-1, -2).apply {
+                        bottomMargin = historyDp(this@buildInstallmentHistory, 8f)
+                    })
+                }
+            }
+        }
+
+        timeline.removeAllViews()
+        timeline.addView(content, FrameLayout.LayoutParams(-1, -2))
+        c.removeView(timeline)
+        c.addView(timeline, LinearLayout.LayoutParams(-1, -2))
+    }
+
+    c.addView(filterRow, LinearLayout.LayoutParams(-1, -2).apply {
+        bottomMargin = historyDp(this, 2f)
+    })
+    c.addView(label("رویدادها", 12f, Color.rgb(238, 238, 238), 500).apply {
+        setPadding(historyDp(this@buildInstallmentHistory, 1f), historyDp(this@buildInstallmentHistory, 18f), 0, historyDp(this@buildInstallmentHistory, 2f))
+    })
+    // The filter row is interactive; rebuilding only the timeline preserves the selected filter.
+    renderTimeline()
+}
