@@ -85,6 +85,7 @@ private fun addDialogButtons(
     dlg: Dialog,
     positiveLabel: String,
     negativeLabel: String?,
+    onNegative: (() -> Unit)? = null,
     onPositive: () -> Unit
 ) {
     val pos = ctx.txt(positiveLabel, 13f, Color.BLACK, 500).apply {
@@ -106,7 +107,7 @@ private fun addDialogButtons(
             gravity = Gravity.CENTER
             background = btnSecondaryBg(ctx)
             setPadding(0, dp(ctx, 11), 0, dp(ctx, 11))
-            setOnClickListener { dlg.dismiss() }
+            setOnClickListener { dlg.dismiss(); onNegative?.invoke() }
         }
         buttons.addView(neg, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
             rightMargin = dp(ctx, 5)
@@ -173,6 +174,7 @@ fun Context.showNothingConfirm(
     message: String? = null,
     positive: String = "تایید",
     negative: String? = "لغو",
+    onNegative: (() -> Unit)? = null,
     onPositive: () -> Unit
 ) {
     val ctx = this
@@ -183,7 +185,7 @@ fun Context.showNothingConfirm(
             setLineSpacing(dpf(ctx, 4f), 1f)
         })
     }
-    addDialogButtons(ctx, buttons, dlg, positive, negative) { onPositive() }
+    addDialogButtons(ctx, buttons, dlg, positive, negative, onNegative) { onPositive() }
     dlg.showSmoothSheet()
 }
 
