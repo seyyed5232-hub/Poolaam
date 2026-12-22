@@ -777,32 +777,31 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
     footer.addView(save,LinearLayout.LayoutParams(0,ledgerDp(ctx,54f),1.5f).apply { if(deleteAction!=null) marginEnd=ledgerDp(ctx,10f) })
     if(deleteAction!=null) { deleteAction.background=ledgerRound(ctx,0xFF1A1A1A.toInt(),20f); footer.addView(deleteAction,LinearLayout.LayoutParams(0,ledgerDp(ctx,54f),1f)) }
     root.addView(footer)
+    // Size the sheet before showing it: the first frame uses natural content height,
+    // and only the body becomes scrollable when the reference layout exceeds the screen.
+    val screenWidth=resources.displayMetrics.widthPixels
+    val maxSheetHeight=(resources.displayMetrics.heightPixels*.88f).toInt()
+    val contentWidth=(screenWidth-root.paddingLeft-root.paddingRight).coerceAtLeast(1)
+    body.measure(
+        View.MeasureSpec.makeMeasureSpec(contentWidth,View.MeasureSpec.EXACTLY),
+        View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED)
+    )
+    val fixedHeight=root.paddingTop+root.paddingBottom+ledgerDp(ctx,15f)+ledgerDp(ctx,68f)
+    val maxBodyHeight=(maxSheetHeight-fixedHeight).coerceAtLeast(ledgerDp(ctx,120f))
+    scroll.layoutParams=LinearLayout.LayoutParams(-1,body.measuredHeight.coerceAtMost(maxBodyHeight))
+    root.measure(
+        View.MeasureSpec.makeMeasureSpec(screenWidth,View.MeasureSpec.EXACTLY),
+        View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED)
+    )
+    val sheetHeight=root.measuredHeight.coerceAtMost(maxSheetHeight)
     dlg.setContentView(root)
     dlg.window?.apply {
         setBackgroundDrawableResource(android.R.color.transparent)
-        setLayout(WindowManager.LayoutParams.MATCH_PARENT,WindowManager.LayoutParams.WRAP_CONTENT)
+        setLayout(WindowManager.LayoutParams.MATCH_PARENT,sheetHeight)
         setGravity(Gravity.BOTTOM); addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         attributes=attributes.apply { dimAmount=.65f; softInputMode=WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE }
     }
     dlg.showSmoothSheet()
-    // Start at the content's natural height (as in the HTML mockup); only make the
-    // body scroll when the complete sheet would exceed the available screen height.
-    root.post {
-        val width=(resources.displayMetrics.widthPixels-root.paddingLeft-root.paddingRight).coerceAtLeast(1)
-        body.measure(
-            View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED)
-        )
-        val maxSheetHeight=(resources.displayMetrics.heightPixels*.88f).toInt()
-        val fixedHeight=root.paddingTop+root.paddingBottom+ledgerDp(ctx,15f)+ledgerDp(ctx,68f)
-        val maxBodyHeight=(maxSheetHeight-fixedHeight).coerceAtLeast(ledgerDp(ctx,120f))
-        scroll.layoutParams=LinearLayout.LayoutParams(-1,body.measuredHeight.coerceAtMost(maxBodyHeight))
-        root.measure(
-            View.MeasureSpec.makeMeasureSpec(resources.displayMetrics.widthPixels,View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED)
-        )
-        dlg.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT,root.measuredHeight.coerceAtMost(maxSheetHeight))
-    }
 }
 
 internal fun MainActivity.showPersonEntryForm(isClaim: Boolean) {
