@@ -924,6 +924,45 @@ object ExtraDb {
             addPerson(c, "علی", 500_000)
             addPerson(c, "مریم", -200_000)
         }
+
+        // Seed a varied people-ledger preview only once, without creating
+        // income/expense transactions or duplicating user-entered ledger data.
+        if (personEntries(c).isEmpty()) {
+            val sampleEntries = listOf(
+                Triple("علی", "debt", 4_800_000L) to
+                    (advanceInstallmentDue(base, -4) to "سهم خرید لوازم خانه"),
+                Triple("سارا", "debt", 2_400_000L) to
+                    (advanceInstallmentDue(base, 3) to "سهم هزینه سفر"),
+                Triple("رضا", "debt", 1_150_000L) to
+                    (null to "قرض کوتاه‌مدت"),
+                Triple("مریم", "claim", 3_600_000L) to
+                    (advanceInstallmentDue(base, 7) to "سهم اجاره و شارژ"),
+                Triple("نیما", "claim", 850_000L) to
+                    (advanceInstallmentDue(base, 19) to "فروش وسیله"),
+                Triple("پریسا", "claim", 1_250_000L) to
+                    (advanceInstallmentDue(base, -12) to "تسویه خرید گروهی"),
+                Triple("امیر", "debt", 720_000L) to
+                    (base to "هزینه مشترک امروز")
+            )
+            val ids = sampleEntries.mapNotNull { (entry, details) ->
+                val (name, direction, amount) = entry
+                val (dueAt, note) = details
+                addPersonEntry(c, null, name, direction, amount, dueAt, note)
+                    .takeIf { it > 0L }
+            }
+            // Leave two realistic partial settlements and one fully settled
+            // record so the detail history and collapsed archive can be previewed.
+            val allEntries = personEntries(c)
+            allEntries.firstOrNull { it.personName == "سارا" && it.note == "سهم هزینه سفر" }?.let {
+                settlePersonEntry(c, it.id, 600_000L, "بخشی از مبلغ پرداخت شد")
+            }
+            allEntries.firstOrNull { it.personName == "مریم" && it.note == "سهم اجاره و شارژ" }?.let {
+                settlePersonEntry(c, it.id, 900_000L, "بخشی از مبلغ دریافت شد")
+            }
+            allEntries.firstOrNull { it.personName == "پریسا" && it.note == "تسویه خرید گروهی" }?.let {
+                settlePersonEntry(c, it.id, it.remainingAmount, "تسویه کامل")
+            }
+        }
         if (assets(c).isEmpty()) {
             addAsset(c, "طلا", 12_000_000)
             addAsset(c, "دلار", 8_500_000)
