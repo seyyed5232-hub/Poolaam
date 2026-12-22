@@ -126,14 +126,14 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             color = Color.WHITE
         }, FrameLayout.LayoutParams(iDp(act, 22f), iDp(act, 22f), Gravity.CENTER))
     }
-    val add = TextView(act).apply {
-        text = "+"
-        textSize = 25f
-        gravity = Gravity.CENTER
-        setTextColor(ReportTokens.text)
+    val add = FrameLayout(act).apply {
         background = roundBg(ReportTokens.card, 0, 12)
         isClickable = true
         isFocusable = true
+        addView(IconView(act).apply {
+            kind = "plus"
+            color = Color.WHITE
+        }, FrameLayout.LayoutParams(iDp(act, 22f), iDp(act, 22f), Gravity.CENTER))
     }
     top.addView(add, LinearLayout.LayoutParams(iDp(act, 46f), iDp(act, 46f)).apply { marginEnd = iDp(act, 8f) })
     top.addView(search, LinearLayout.LayoutParams(iDp(act, 46f), iDp(act, 46f)))
