@@ -257,7 +257,6 @@ internal fun MainActivity.buildDebtClaimSection(target: LinearLayout, isClaim: B
     target.setPadding(0,0,0,ledgerDp(this,100f))
     val entries = ExtraDb.personEntries(this).filter { it.direction == (if (isClaim) "claim" else "debt") }
     val open = entries.filter { it.remainingAmount > 0L }
-    val settled = entries.filter { it.remainingAmount == 0L }
     val visible = open.filter { query.isBlank() || it.personName.contains(query.trim(),true) || it.note.contains(query.trim(),true) }
     val total = open.fold(0L) { a,e -> saturatingAdd(a,e.remainingAmount) }
     val people = open.map { it.personId }.distinct().size
@@ -299,24 +298,13 @@ internal fun MainActivity.buildDebtClaimSection(target: LinearLayout, isClaim: B
                 gravity=Gravity.CENTER
                 setPadding(0,ledgerDp(this@buildDebtClaimSection,32f),0,ledgerDp(this@buildDebtClaimSection,32f))
             })
-        } else if (entries.isEmpty()) {
+        } else if (open.isEmpty()) {
             target.addView(buildPersonLedgerEmptyState(isClaim))
         }
     }
     visible.forEach { e -> target.addView(personEntryCard(e,isClaim,false),LinearLayout.LayoutParams(-1,-2).apply {
         bottomMargin=ledgerDp(this@buildDebtClaimSection,12f)
     }) }
-
-    val settledHeader = ledgerText("تسویه‌شده‌ها · " + ledgerFa(settled.size),13f,LEDGER_MUTED,500).apply {
-        setPadding(0,ledgerDp(this@buildDebtClaimSection,14f),0,ledgerDp(this@buildDebtClaimSection,12f))
-    }
-    val settledList = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; visibility=View.GONE }
-    settled.forEach { e -> settledList.addView(personEntryCard(e,isClaim,true),LinearLayout.LayoutParams(-1,-2).apply {
-        bottomMargin=ledgerDp(this@buildDebtClaimSection,10f)
-    }) }
-    var expanded=false
-    settledHeader.setOnClickListener { expanded=!expanded; settledList.visibility=if(expanded) View.VISIBLE else View.GONE }
-    target.addView(settledHeader); target.addView(settledList)
 
     val debtTotal=ExtraDb.personEntries(this).filter { it.direction=="debt" && it.remainingAmount>0 }.fold(0L){a,e->saturatingAdd(a,e.remainingAmount)}
     val claimTotal=ExtraDb.personEntries(this).filter { it.direction=="claim" && it.remainingAmount>0 }.fold(0L){a,e->saturatingAdd(a,e.remainingAmount)}
