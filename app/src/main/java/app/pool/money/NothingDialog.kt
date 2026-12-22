@@ -18,7 +18,8 @@ private fun dialogBg(c: Context): GradientDrawable {
     val g = GradientDrawable()
     g.shape = GradientDrawable.RECTANGLE
     g.setColor(Color.parseColor("#0E0E0E"))
-    g.cornerRadius = dpf(c, 22f)
+    val r = dpf(c, 22f)
+    g.cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
     return g
 }
 
@@ -121,12 +122,6 @@ private fun Context.buildNothingDialog(title: String): Triple<Dialog, LinearLayo
     root.orientation = LinearLayout.VERTICAL
     root.layoutDirection = android.view.View.LAYOUT_DIRECTION_RTL
     root.background = dialogBg(ctx)
-    root.background = GradientDrawable().apply {
-        shape = GradientDrawable.RECTANGLE
-        setColor(Color.parseColor("#0E0E0E"))
-        val r = dpf(ctx, 22f)
-        cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
-    }
     root.setPadding(dp(ctx, 18), dp(ctx, 10), dp(ctx, 18), dp(ctx, 18))
 
     root.addView(android.widget.FrameLayout(ctx).apply {
