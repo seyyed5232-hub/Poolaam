@@ -394,7 +394,7 @@ internal fun MainActivity.showInstallmentEditSheet(
             toast("اطلاعات قسط کامل یا معتبر نیست"); return@setOnClickListener
         }
         val stored = if(isNew) {
-            ExtraDb.addInst(act,provider,name,amt,total,dueTs,30,categoryId,remindBefore,remindDue,remindAfter) > 0L
+            ExtraDb.addInst(act,provider,name,amt,total,dueTs,30,categoryId,remindBefore,remindDue,remindAfter,paid) > 0L
         } else {
             ExtraDb.updateInst(act,inst!!.id,provider,name,amt,total,paid,dueTs,30,
                 inst!!.paymentAccount,remindBefore,remindDue,remindAfter,categoryId)
