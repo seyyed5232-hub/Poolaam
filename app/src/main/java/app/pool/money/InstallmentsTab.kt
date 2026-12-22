@@ -1045,7 +1045,7 @@ private class InstallmentForecastView(
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = iDpf(context, 11f)
-        typeface = Fonts.vazir(context, 400) ?: Typeface.create("sans-serif", Typeface.NORMAL)
+        typeface = context.fontText(400)
     }
     private val valuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = iDpf(context, 15f)
@@ -1053,7 +1053,7 @@ private class InstallmentForecastView(
     }
     private val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = iDpf(context, 12f)
-        typeface = Fonts.vazir(context, 400) ?: Typeface.create("sans-serif", Typeface.NORMAL)
+        typeface = context.fontText(400)
     }
     private var downX = 0f
     private var downY = 0f
