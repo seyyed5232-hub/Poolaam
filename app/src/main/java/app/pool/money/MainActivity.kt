@@ -242,29 +242,8 @@ class MainActivity : Activity() {
     }
 
     internal fun addInstDialog() {
-        fun openCreateCategory() {
-            showNothingInput("دسته‌بندی جدید", hint = "نام دسته‌بندی") { raw ->
-                val name = raw.trim()
-                if (name.isBlank()) toast("نام دسته‌بندی را وارد کن")
-                else {
-                    val id = ExtraDb.addInstallmentCategory(this, name)
-                    if (id <= 0L) toast("ساخت دسته‌بندی انجام نشد")
-                    else showInstDetailsDialog(name, id)
-                }
-            }
-        }
-        val categories = ExtraDb.installmentCategories(this)
-        val choices = categories.map { it.name } + listOf("＋ دسته‌بندی جدید", "مدیریت دسته‌ها")
-        showNothingList("دسته‌بندی قسط", choices) { index ->
-            when (index) {
-                in categories.indices -> {
-                    val category = categories[index]
-                    showInstDetailsDialog(category.name, category.id)
-                }
-                categories.size -> openCreateCategory()
-                categories.size + 1 -> manageInstallmentCategories()
-            }
-        }
+        // افزودن و ویرایش از یک فرم واحد استفاده می‌کنند؛ دسته‌بندی داخل همان فرم انتخاب می‌شود.
+        showInstallmentEditSheet()
     }
 
     internal fun manageInstallmentCategories() {
@@ -302,35 +281,6 @@ class MainActivity : Activity() {
                         }
                     }
                 }
-            }
-        }
-    }
-
-    private fun showInstDetailsDialog(provider: String, categoryId: Long? = null) {
-        showNothingMultiInput(
-            "قسط جدید · $provider",
-            listOf(
-                DialogField("زیرمجموعه / عنوان (مثلاً لپ‌تاپ)"),
-                DialogField("مبلغ هر قسط (تومان)", numeric = true),
-                DialogField("تعداد اقساط", numeric = true)
-            )
-        ) { vals ->
-            val title = vals.getOrElse(0) { "" }.trim().ifEmpty { "خرید اقساطی" }
-            val amt = vals.getOrElse(1) { "" }.replace(",", "").trim().toLongOrNull() ?: 0L
-            val cnt = vals.getOrElse(2) { "" }.trim().toIntOrNull() ?: 0
-            if (amt <= 0L || cnt !in 1..36 || amt > Long.MAX_VALUE / cnt.toLong()) {
-                toast("مبلغ باید مثبت باشد و تعداد اقساط بین ۱ تا ۳۶ باشد")
-            } else {
-                val id = ExtraDb.addInst(
-                    this,
-                    provider,
-                    title,
-                    amt,
-                    cnt,
-                    advanceInstallmentDue(Jalali.todayStart(), 5),
-                    categoryId = categoryId
-                )
-                if (id > 0L) refresh(true) else toast("ثبت قسط انجام نشد؛ دوباره تلاش کن")
             }
         }
     }
