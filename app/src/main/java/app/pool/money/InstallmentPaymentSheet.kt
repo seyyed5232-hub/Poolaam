@@ -24,7 +24,7 @@ internal fun MainActivity.showInstallmentPaymentSheet(
 ) {
     val dialog = Dialog(this)
     dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-    val root = LinearLayout(this).apply {
+    val root = SwipeDismissSheetLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         layoutDirection = View.LAYOUT_DIRECTION_RTL
         background = GradientDrawable().apply {
@@ -144,6 +144,7 @@ internal fun MainActivity.showInstallmentPaymentSheet(
         isClickable = true
         setOnClickListener { dialog.dismissSmoothSheet() }
     })
+    root.onDismissRequest = { dialog.dismissSmoothSheet() }
     dialog.setContentView(root)
     dialog.window?.apply {
         setBackgroundDrawableResource(android.R.color.transparent)
