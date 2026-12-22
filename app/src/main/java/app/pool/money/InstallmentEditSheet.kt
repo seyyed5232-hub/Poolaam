@@ -120,13 +120,43 @@ internal fun MainActivity.showInstallmentEditSheet(
     body.addView(header)
 
     val amountRow=LinearLayout(act).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_LTR; gravity=Gravity.RIGHT or Gravity.CENTER_VERTICAL; setPadding(0,esDp(act,18),0,0) }
-    val amount=EditText(this).apply { setText(inst?.instAmount?.toString() ?: ""); setTextColor(white); setHintTextColor(muted); textSize=PoolTypography.HERO; typeface=act.fontMono(); inputType=InputType.TYPE_CLASS_NUMBER; setSingleLine(true); background=null; gravity=Gravity.RIGHT or Gravity.CENTER_VERTICAL; textDirection=View.TEXT_DIRECTION_LTR; includeFontPadding=true; minWidth=0; setPadding(0,esDp(act,3),0,esDp(act,8)) }
+    val amount=EditText(this).apply {
+        setText(inst?.instAmount?.toString() ?: "")
+        setTextColor(white)
+        setHintTextColor(muted)
+        hint="مبلغ را وارد کن"
+        textSize=PoolTypography.HERO
+        typeface=act.fontMono()
+        inputType=InputType.TYPE_CLASS_NUMBER
+        setSingleLine(true)
+        background=null
+        gravity=Gravity.RIGHT or Gravity.CENTER_VERTICAL
+        textDirection=View.TEXT_DIRECTION_LTR
+        includeFontPadding=true
+        minWidth=0
+        isFocusable=true
+        isFocusableInTouchMode=true
+        showSoftInputOnFocus=true
+        setPadding(0,esDp(act,3),0,esDp(act,8))
+    }
     val currencyLabel=esText(act,"تومان",17f,muted).apply {
         gravity=Gravity.CENTER
         setPadding(0,0,esDp(act,10),0)
     }
+    val amountInputArea=LinearLayout(act).apply {
+        orientation=LinearLayout.VERTICAL
+        gravity=Gravity.CENTER_VERTICAL
+        addView(amount,LinearLayout.LayoutParams(-1,0,1f))
+        addView(View(act).apply { setBackgroundColor(Color.rgb(82,82,82)) },LinearLayout.LayoutParams(-1,esDp(act,1)))
+        isClickable=true
+        setOnClickListener {
+            amount.requestFocus()
+            val imm=act.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+            imm.showSoftInput(amount,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+        }
+    }
     amountRow.addView(currencyLabel,LinearLayout.LayoutParams(-2,esDp(act,78)))
-    amountRow.addView(amount,LinearLayout.LayoutParams(-2,esDp(act,78)))
+    amountRow.addView(amountInputArea,LinearLayout.LayoutParams(0,esDp(act,78),1f))
     // Match actual text baselines rather than relying on bottom gravity or visual offsets.
     amountRow.addOnLayoutChangeListener { _,_,_,_,_,_,_,_,_ ->
         if (amount.baseline >= 0 && currencyLabel.baseline >= 0) {
