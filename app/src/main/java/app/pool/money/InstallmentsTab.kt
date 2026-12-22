@@ -556,7 +556,9 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         })
     }
     addCategoryChip(null, "همه")
-    categories.forEach { addCategoryChip(it.id, it.name) }
+    categories.sortedByDescending { category ->
+        all.count { inst -> installmentMatchesCategory(inst, category.id, category.name) }
+    }.forEach { addCategoryChip(it.id, it.name) }
     refreshCategoryCounts()
     categoryScroll.addView(categoryRow)
     forecastView.onMonth = { index ->
