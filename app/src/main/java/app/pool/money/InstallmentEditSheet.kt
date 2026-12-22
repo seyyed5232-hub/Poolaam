@@ -338,7 +338,7 @@ internal fun MainActivity.showInstallmentEditSheet(
             setStroke(esDp(act,1),Color.rgb(58,58,58))
         }
         due.setPadding(esDp(act,13),0,esDp(act,13),0)
-        addView(due,LinearLayout.LayoutParams(-2,esDp(act,42)))
+        if(!isNew) addView(due,LinearLayout.LayoutParams(-2,esDp(act,42)))
         isClickable=true
         setOnClickListener { due.performClick() }
     }
@@ -359,7 +359,7 @@ internal fun MainActivity.showInstallmentEditSheet(
             }
             setPadding(esDp(act,12),0,esDp(act,12),0)
             addView(esText(act,"▦",15f,muted).apply { gravity=Gravity.CENTER },LinearLayout.LayoutParams(-2,-1))
-            addView(due,LinearLayout.LayoutParams(-2,esDp(act,42)).apply { marginStart=esDp(act,7) })
+            if(isNew) addView(due,LinearLayout.LayoutParams(-2,esDp(act,42)).apply { marginStart=esDp(act,7) })
             isClickable=true
             setOnClickListener { due.performClick() }
         }
