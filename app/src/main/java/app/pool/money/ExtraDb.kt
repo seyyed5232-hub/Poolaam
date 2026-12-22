@@ -403,10 +403,11 @@ object ExtraDb {
         c: Context, provider: String, title: String, instAmount: Long,
         totalCount: Int, firstDueTs: Long, intervalDays: Int = 30,
         categoryId: Long? = null,
-        remindBefore: Boolean = true, remindDue: Boolean = true, remindAfter: Boolean = true
+        remindBefore: Boolean = true, remindDue: Boolean = true, remindAfter: Boolean = true,
+        paidCount: Int = 0
     ): Long {
         require(provider.isNotBlank() && title.isNotBlank())
-        require(instAmount > 0L && totalCount in 1..36)
+        require(instAmount > 0L && totalCount in 1..36 && paidCount in 0..totalCount)
         require(firstDueTs > 0L && intervalDays > 0)
         require(instAmount <= Long.MAX_VALUE / totalCount.toLong())
         ensure(c)
@@ -414,7 +415,7 @@ object ExtraDb {
             put("provider", provider.trim())
             put("title", title.trim())
             put("total_amount", instAmount * totalCount)
-            put("paid_count", 0)
+            put("paid_count", paidCount)
             put("total_count", totalCount)
             put("installment_amount", instAmount)
             put("first_due_ts", firstDueTs)
