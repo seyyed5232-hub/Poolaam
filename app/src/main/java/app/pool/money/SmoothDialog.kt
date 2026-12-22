@@ -2,6 +2,9 @@ package app.pool.money
 
 import android.app.Dialog
 import android.animation.ValueAnimator
+import android.view.MotionEvent
+import android.view.ViewConfiguration
+import android.widget.LinearLayout
 import android.view.animation.PathInterpolator
 
 /**
@@ -73,5 +76,66 @@ internal fun Dialog.dismissSmoothSheet(onDismiss: (() -> Unit)? = null) {
             }
         }
         start()
+    }
+}
+
+
+/**
+ * Downward swipe-to-dismiss for compact bottom sheets without vertical scrolling.
+ * Mirrors the transaction-details gesture: vertical intent only, a short
+ * distance threshold, live fade, and a soft return when the gesture is cancelled.
+ */
+internal class SwipeDismissSheetLayout(context: android.content.Context) : LinearLayout(context) {
+    var onDismissRequest: (() -> Unit)? = null
+
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+    private var downX = 0f
+    private var downY = 0f
+    private var dragDy = 0f
+    private var dragging = false
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downX = event.rawX
+                downY = event.rawY
+                dragDy = 0f
+                dragging = false
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val dy = event.rawY - downY
+                val dx = event.rawX - downX
+                if (!dragging && dy > touchSlop && dy > kotlin.math.abs(dx)) dragging = true
+                if (dragging) {
+                    dragDy = dy.coerceAtLeast(0f)
+                    val h = height.coerceAtLeast(1).toFloat()
+                    translationY = dragDy
+                    alpha = (1f - dragDy / (h * 0.5f)).coerceIn(0.2f, 1f)
+                    return true
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (dragging) {
+                    val shouldDismiss = event.actionMasked == MotionEvent.ACTION_UP &&
+                        dragDy > 80f * resources.displayMetrics.density
+                    dragging = false
+                    if (shouldDismiss) {
+                        val h = height.coerceAtLeast(1).toFloat()
+                        animate().translationY(h).alpha(0f)
+                            .setDuration(300L)
+                            .setInterpolator(PathInterpolator(0.18f, 0.88f, 0.24f, 1f))
+                            .withEndAction { onDismissRequest?.invoke() }
+                            .start()
+                    } else {
+                        animate().translationY(0f).alpha(1f)
+                            .setDuration(260L)
+                            .setInterpolator(PathInterpolator(0.18f, 0.88f, 0.24f, 1f))
+                            .start()
+                    }
+                    return true
+                }
+            }
+        }
+        return super.dispatchTouchEvent(event)
     }
 }
