@@ -938,7 +938,7 @@ private fun buildInstallmentCard(
     val seg = SegmentBarView(act).apply {
         total = inst.totalCount.coerceAtLeast(0)
         paid = inst.paidCount.coerceAtLeast(0)
-        daysUntilNext = daysUntilNext
+        this.daysUntilNext = daysUntilNext
     }
     card.addView(seg, LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT,
