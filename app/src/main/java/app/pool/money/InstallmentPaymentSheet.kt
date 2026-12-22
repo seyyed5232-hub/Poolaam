@@ -107,7 +107,7 @@ internal fun MainActivity.showInstallmentPaymentSheet(
     fun finishPayment() {
         if (submitted) return
         submitted = true
-        if (confirmPayment()) { dialog.dismiss(); onPaid() }
+        if (confirmPayment()) { dialog.dismissSmoothSheet { onPaid() } }
         else { submitted = false; thumb.animate().translationX(0f).setDuration(260L)
                     .setInterpolator(android.view.animation.PathInterpolator(0.18f, 0.88f, 0.24f, 1f)).start() }
     }
@@ -142,7 +142,7 @@ internal fun MainActivity.showInstallmentPaymentSheet(
         gravity = Gravity.CENTER
         setPadding(0, ipsDp(this@showInstallmentPaymentSheet, 14f), 0, ipsDp(this@showInstallmentPaymentSheet, 6f))
         isClickable = true
-        setOnClickListener { dialog.dismiss() }
+        setOnClickListener { dialog.dismissSmoothSheet() }
     })
     dialog.setContentView(root)
     dialog.window?.apply {
