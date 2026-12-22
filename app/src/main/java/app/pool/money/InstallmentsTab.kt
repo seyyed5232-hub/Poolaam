@@ -603,7 +603,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             setOnClickListener { selectMode(mode) }
         }
         modeButtons.add(mode to button)
-        modeBar.addView(button, LinearLayout.LayoutParams(0, iDp(act, 40f), 1f))
+        modeBar.addView(button, LinearLayout.LayoutParams(0, iDp(act, 44f), 1f))
     }
     c.addView(modeBar, LinearLayout.LayoutParams(-1, -2).apply {
         bottomMargin = iDp(act, 8f)
