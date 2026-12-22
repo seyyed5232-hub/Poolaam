@@ -91,11 +91,6 @@ private fun MainActivity.fontSpaceMono(): Typeface {
     return try { Typeface.createFromAsset(assets, "space_mono_regular.ttf") } catch (_: Throwable) { Typeface.MONOSPACE }
 }
 
-// فونت عدد بزرگ: Space Grotesk Light (همون که توی HTML و HomeTab بود)، ولی اینجا بولد
-private fun MainActivity.fontGroteskLightBold(): Typeface {
-    return try { Typeface.createFromAsset(assets, "space_grotesk_light.ttf") } catch (_: Throwable) { Typeface.DEFAULT_BOLD }
-}
-
 private class RollingWordView(c: Context) : FrameLayout(c) {
     private val ease = PathInterpolator(0.3f, 0.8f, 0.3f, 1f)
     private val words = arrayOf("روز", "هفته", "ماه", "سال")
@@ -438,7 +433,7 @@ internal class ReportScreen(private val act: MainActivity) {
         val heroNum = TextView(act).apply {
             setTextColor(ReportTokens.text)
             textSize = 50f
-            typeface = act.fontGroteskLightBold()
+            typeface = act.fontHero()
             letterSpacing = ReportTokens.heroLetterSpacing
             layoutDirection = View.LAYOUT_DIRECTION_LTR
             gravity = Gravity.RIGHT
