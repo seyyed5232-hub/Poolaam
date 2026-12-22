@@ -537,7 +537,7 @@ internal fun MainActivity.showInstallmentEditSheet(
         addEvenlySpacedSection(header)
         amountLabel.textSize=13f
         amountLabel.setTextColor(Color.rgb(190,190,190))
-        amountLabel.setPadding(0,0,0,esDp(act,6))
+        amountLabel.setPadding(0,0,0,esDp(act,26))
         amount.textSize=44f
         amount.setHintTextColor(Color.rgb(90,90,90))
         amount.typeface=android.graphics.Typeface.create(act.fontMono(),android.graphics.Typeface.BOLD)
@@ -579,15 +579,6 @@ internal fun MainActivity.showInstallmentEditSheet(
         addEvenlySpacedSection(newDueRow)
         summary.background=null
         summary.setPadding(0,esDp(act,12),0,0)
-        val rule=View(act).apply {
-            setLayerType(View.LAYER_TYPE_SOFTWARE,null)
-            background=GradientDrawable().apply {
-                setColor(Color.TRANSPARENT)
-                setStroke(esDp(act,1),Color.rgb(65,65,65),esDp(act,4).toFloat(),esDp(act,4).toFloat())
-            }
-        }
-        addEvenlySpacedSection(rule)
-        body.addView(summary)
     } else {
         header.removeAllViews()
         headerText.removeAllViews()
