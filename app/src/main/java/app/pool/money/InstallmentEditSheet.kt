@@ -294,7 +294,7 @@ internal fun MainActivity.showInstallmentEditSheet(
             background=if(isNew) null else esBg(Color.rgb(25,25,25),esDp(act,13))
             setPadding(0,0,0,0)
         }
-        fun btn(t:String,cb:()->Unit)=esText(act,t,20f,white).apply {
+        fun btn(t:String,cb:()->Unit)=esText(act,t,if(isNew) 18f else 20f,white).apply {
             gravity=Gravity.CENTER
             background=GradientDrawable().apply {
                 setColor(Color.rgb(39,39,39))
@@ -307,7 +307,7 @@ internal fun MainActivity.showInstallmentEditSheet(
         }
         row.addView(btn("−",minus),LinearLayout.LayoutParams(esDp(act,if(isNew) 40 else 34),esDp(act,if(isNew) 40 else 34)))
         row.addView(value,LinearLayout.LayoutParams(esDp(act,if(isNew) 30 else 42),esDp(act,if(isNew) 30 else 34)))
-        row.addView(btn("+",plus),LinearLayout.LayoutParams(esDp(act,if(isNew) 44 else 34),esDp(act,if(isNew) 44 else 34)))
+        row.addView(btn("+",plus),LinearLayout.LayoutParams(esDp(act,if(isNew) 40 else 34),esDp(act,if(isNew) 40 else 34)))
         return row
     }
     val totalRow=LinearLayout(this).apply {
