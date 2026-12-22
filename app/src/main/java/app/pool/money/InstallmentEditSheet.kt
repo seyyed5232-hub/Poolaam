@@ -519,6 +519,7 @@ internal fun MainActivity.showInstallmentEditSheet(
         header.addView(headerText,LinearLayout.LayoutParams(-1,-2))
         body.addView(header)
         amountLabel.textSize=13f
+        amountLabel.setTextColor(Color.rgb(190,190,190))
         amountLabel.setPadding(0,0,0,0)
         body.addView(amountLabel,LinearLayout.LayoutParams(-1,-2).apply { topMargin=esDp(act,16) })
         amount.textSize=44f
