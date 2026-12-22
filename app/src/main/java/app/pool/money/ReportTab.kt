@@ -103,7 +103,7 @@ private class RollingWordView(c: Context) : FrameLayout(c) {
         clipToPadding = true
         tv = TextView(c).apply {
             setTextColor(ReportTokens.text)
-            textSize = 44
+            textSize = 44f
             setTypeface(fontTextLocal(c, 700))
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             includeFontPadding = false
@@ -133,7 +133,7 @@ private class RollingWordView(c: Context) : FrameLayout(c) {
         val old = tv
         val newTv = TextView(context).apply {
             setTextColor(ReportTokens.text)
-            textSize = 44
+            textSize = 44f
             setTypeface(fontTextLocal(context, 700))
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             includeFontPadding = false
