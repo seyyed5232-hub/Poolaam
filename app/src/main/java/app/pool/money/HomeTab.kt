@@ -592,7 +592,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
 
     val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = fontText(500)
-        textSize = spf(act, 13f)
+        textSize = spf(act, PoolTypography.BODY)
     }
     var maxDueW = 0f
     for (d in 1..7) {
