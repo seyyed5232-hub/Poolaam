@@ -235,23 +235,24 @@ internal fun MainActivity.buildInstallmentHistory(c: LinearLayout) {
                 .thenBy { if (newestFirst) -it.id else it.id }
         )
         val visible = if (selected == "همه") sortedEvents else sortedEvents.filter { it.type == selected }
-        timeline.showLine = visible.isNotEmpty()
+        timeline.showLine = false
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             clipChildren = false
-            setPadding(0, 0, historyDp(this@buildInstallmentHistory, 17f), 0)
         }
 
-        val groups = LinkedHashMap<String, MutableList<PoolaamHistoryEvent>>()
+        // Keep the existing event order, but split the visual timeline into
+        // independent month segments so each month has its own vertical line.
+        val monthGroups = LinkedHashMap<String, MutableList<PoolaamHistoryEvent>>()
         visible.forEach { event ->
             val key = event.timestamp?.let { ts ->
                 try {
                     val date = Jalali.fromMillis(ts)
-                    "${date.jy}/${date.jm}/${date.jd}"
+                    "${date.jy}/${date.jm}"
                 } catch (_: IllegalArgumentException) { "unknown" }
             } ?: "unknown"
-            groups.getOrPut(key) { ArrayList() }.add(event)
+            monthGroups.getOrPut(key) { ArrayList() }.add(event)
         }
 
         if (visible.isEmpty()) {
@@ -263,75 +264,101 @@ internal fun MainActivity.buildInstallmentHistory(c: LinearLayout) {
                 setPadding(0, historyDp(this@buildInstallmentHistory, 30f), 0, historyDp(this@buildInstallmentHistory, 24f))
             })
         } else {
-            groups.forEach { (key, dayEvents) ->
-                val dateTitle = if (key == "unknown") {
-                    "سوابق قدیمی · تاریخ نامشخص"
-                } else {
-                    val first = dayEvents.first()
-                    val date = Jalali.fromMillis(first.timestamp!!)
-                    val today = Jalali.fromMillis(System.currentTimeMillis())
-                    val prefix = when {
-                        date.jy == today.jy && date.jm == today.jm && date.jd == today.jd -> "امروز · "
-                        else -> ""
-                    }
-                    "$prefix${historyFa(date.jd)} ${Jalali.monthName(date.jm)} ${historyFa(date.jy)}"
-                }
-                val dayRow = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
+            monthGroups.entries.forEachIndexed { monthIndex, (monthKey, monthEvents) ->
+                val monthFrame = HistoryTimelineFrame(this).apply { showLine = true }
+                val monthContent = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
                     layoutDirection = View.LAYOUT_DIRECTION_RTL
                     clipChildren = false
-                    setPadding(0, historyDp(this@buildInstallmentHistory, 14f), 0, historyDp(this@buildInstallmentHistory, 8f))
+                    setPadding(0, 0, historyDp(this@buildInstallmentHistory, 17f), 0)
                 }
-                dayRow.addView(View(this).apply {
-                    background = historyBackground(Color.rgb(102, 102, 102), 100f)
-                    translationX = historyDp(this@buildInstallmentHistory, 14f).toFloat()
-                }, LinearLayout.LayoutParams(historyDp(this@buildInstallmentHistory, 7f), historyDp(this@buildInstallmentHistory, 7f)).apply {
-                    marginEnd = historyDp(this@buildInstallmentHistory, 8f)
-                })
-                dayRow.addView(label(dateTitle, PoolTypography.CAPTION, Color.rgb(136, 136, 136)))
-                content.addView(dayRow)
 
-                dayEvents.forEach { event ->
-                    val card = LinearLayout(this).apply {
+                val dayGroups = LinkedHashMap<String, MutableList<PoolaamHistoryEvent>>()
+                monthEvents.forEach { event ->
+                    val dayKey = event.timestamp?.let { ts ->
+                        try {
+                            val date = Jalali.fromMillis(ts)
+                            "${date.jy}/${date.jm}/${date.jd}"
+                        } catch (_: IllegalArgumentException) { "unknown" }
+                    } ?: "unknown"
+                    dayGroups.getOrPut(dayKey) { ArrayList() }.add(event)
+                }
+
+                dayGroups.forEach { (dayKey, dayEvents) ->
+                    val dateTitle = if (dayKey == "unknown") {
+                        "سوابق قدیمی · تاریخ نامشخص"
+                    } else {
+                        val first = dayEvents.first()
+                        val date = Jalali.fromMillis(first.timestamp!!)
+                        val today = Jalali.fromMillis(System.currentTimeMillis())
+                        val prefix = when {
+                            date.jy == today.jy && date.jm == today.jm && date.jd == today.jd -> "امروز · "
+                            else -> ""
+                        }
+                        "$prefix${historyFa(date.jd)} ${Jalali.monthName(date.jm)} ${historyFa(date.jy)}"
+                    }
+                    val dayRow = LinearLayout(this).apply {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = Gravity.CENTER_VERTICAL
                         layoutDirection = View.LAYOUT_DIRECTION_RTL
-                        background = historyBackground(Color.rgb(16, 16, 16), historyDp(this@buildInstallmentHistory, 14f).toFloat())
-                        setPadding(
-                            historyDp(this@buildInstallmentHistory, 13f), historyDp(this@buildInstallmentHistory, 13f),
-                            historyDp(this@buildInstallmentHistory, 13f), historyDp(this@buildInstallmentHistory, 13f)
-                        )
+                        clipChildren = false
+                        setPadding(0, historyDp(this@buildInstallmentHistory, 14f), 0, historyDp(this@buildInstallmentHistory, 8f))
                     }
-                    card.addView(View(this).apply {
-                        background = historyBackground(Color.parseColor("#E5202A"), 100f)
-                    }, LinearLayout.LayoutParams(historyDp(this@buildInstallmentHistory, 8f), historyDp(this@buildInstallmentHistory, 8f)).apply {
-                        marginEnd = historyDp(this@buildInstallmentHistory, 11f)
+                    dayRow.addView(View(this).apply {
+                        background = historyBackground(Color.rgb(102, 102, 102), 100f)
+                        translationX = historyDp(this@buildInstallmentHistory, 14f).toFloat()
+                    }, LinearLayout.LayoutParams(historyDp(this@buildInstallmentHistory, 7f), historyDp(this@buildInstallmentHistory, 7f)).apply {
+                        marginEnd = historyDp(this@buildInstallmentHistory, 8f)
                     })
-                    val main = LinearLayout(this).apply {
-                        orientation = LinearLayout.VERTICAL
-                        layoutDirection = View.LAYOUT_DIRECTION_RTL
+                    dayRow.addView(label(dateTitle, PoolTypography.CAPTION, Color.rgb(136, 136, 136)))
+                    monthContent.addView(dayRow)
+
+                    dayEvents.forEach { event ->
+                        val card = LinearLayout(this).apply {
+                            orientation = LinearLayout.HORIZONTAL
+                            gravity = Gravity.CENTER_VERTICAL
+                            layoutDirection = View.LAYOUT_DIRECTION_RTL
+                            background = historyBackground(Color.rgb(16, 16, 16), historyDp(this@buildInstallmentHistory, 14f).toFloat())
+                            setPadding(
+                                historyDp(this@buildInstallmentHistory, 13f), historyDp(this@buildInstallmentHistory, 13f),
+                                historyDp(this@buildInstallmentHistory, 13f), historyDp(this@buildInstallmentHistory, 13f)
+                            )
+                        }
+                        card.addView(View(this).apply {
+                            background = historyBackground(Color.parseColor("#E5202A"), 100f)
+                        }, LinearLayout.LayoutParams(historyDp(this@buildInstallmentHistory, 8f), historyDp(this@buildInstallmentHistory, 8f)).apply {
+                            marginEnd = historyDp(this@buildInstallmentHistory, 11f)
+                        })
+                        val main = LinearLayout(this).apply {
+                            orientation = LinearLayout.VERTICAL
+                            layoutDirection = View.LAYOUT_DIRECTION_RTL
+                        }
+                        main.addView(label(event.title, PoolTypography.BODY, Color.rgb(238, 238, 238), 500))
+                        main.addView(label(event.subtitle, PoolTypography.CAPTION, Color.rgb(119, 119, 119)).apply {
+                            setPadding(0, historyDp(this@buildInstallmentHistory, 3f), 0, 0)
+                        })
+                        card.addView(main, LinearLayout.LayoutParams(0, -2, 1f))
+                        card.addView(TextView(this).apply {
+                            text = historyAmount(event.amount)
+                            textSize = PoolTypography.CARD
+                            typeface = this@buildInstallmentHistory.fontMono()
+                            setTextColor(Color.rgb(238, 238, 238))
+                            layoutDirection = View.LAYOUT_DIRECTION_LTR
+                            gravity = Gravity.CENTER_VERTICAL or Gravity.LEFT
+                            includeFontPadding = false
+                        }, LinearLayout.LayoutParams(-2, -2).apply {
+                            marginStart = historyDp(this@buildInstallmentHistory, 8f)
+                        })
+                        monthContent.addView(card, LinearLayout.LayoutParams(-1, -2).apply {
+                            bottomMargin = historyDp(this@buildInstallmentHistory, 8f)
+                        })
                     }
-                    main.addView(label(event.title, PoolTypography.BODY, Color.rgb(238, 238, 238), 500))
-                    main.addView(label(event.subtitle, PoolTypography.CAPTION, Color.rgb(119, 119, 119)).apply {
-                        setPadding(0, historyDp(this@buildInstallmentHistory, 3f), 0, 0)
-                    })
-                    card.addView(main, LinearLayout.LayoutParams(0, -2, 1f))
-                    card.addView(TextView(this).apply {
-                        text = historyAmount(event.amount)
-                        textSize = PoolTypography.CARD
-                        typeface = this@buildInstallmentHistory.fontMono()
-                        setTextColor(Color.rgb(238, 238, 238))
-                        layoutDirection = View.LAYOUT_DIRECTION_LTR
-                        gravity = Gravity.CENTER_VERTICAL or Gravity.LEFT
-                        includeFontPadding = false
-                    }, LinearLayout.LayoutParams(-2, -2).apply {
-                        marginStart = historyDp(this@buildInstallmentHistory, 8f)
-                    })
-                    content.addView(card, LinearLayout.LayoutParams(-1, -2).apply {
-                        bottomMargin = historyDp(this@buildInstallmentHistory, 8f)
-                    })
                 }
+
+                monthFrame.addView(monthContent, FrameLayout.LayoutParams(-1, -2))
+                content.addView(monthFrame, LinearLayout.LayoutParams(-1, -2).apply {
+                    if (monthIndex > 0) topMargin = historyDp(this@buildInstallmentHistory, 12f)
+                })
             }
         }
 
