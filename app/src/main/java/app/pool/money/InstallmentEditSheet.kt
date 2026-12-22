@@ -156,8 +156,8 @@ internal fun MainActivity.showInstallmentEditSheet(
             imm.showSoftInput(amount,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
         }
     }
-    amountRow.addView(currencyLabel,LinearLayout.LayoutParams(-2,esDp(act,78)))
-    amountRow.addView(amountInputArea,LinearLayout.LayoutParams(0,esDp(act,78),1f))
+    amountRow.addView(currencyLabel,LinearLayout.LayoutParams(-2,esDp(act,if(isNew) 64 else 78)))
+    amountRow.addView(amountInputArea,LinearLayout.LayoutParams(0,esDp(act,if(isNew) 64 else 78),1f))
     // Match actual text baselines rather than relying on bottom gravity or visual offsets.
     amountRow.addOnLayoutChangeListener { _,_,_,_,_,_,_,_,_ ->
         if (amount.baseline >= 0 && currencyLabel.baseline >= 0) {
@@ -281,8 +281,8 @@ internal fun MainActivity.showInstallmentEditSheet(
         val row=LinearLayout(act).apply {
             orientation=LinearLayout.HORIZONTAL
             gravity=Gravity.CENTER
-            background=esBg(Color.rgb(25,25,25),esDp(act,13))
-            setPadding(esDp(act,4),esDp(act,4),esDp(act,4),esDp(act,4))
+            background=if(isNew) null else esBg(Color.rgb(25,25,25),esDp(act,13))
+            setPadding(0,0,0,0)
         }
         fun btn(t:String,cb:()->Unit)=esText(act,t,20f,white).apply {
             gravity=Gravity.CENTER
@@ -295,7 +295,7 @@ internal fun MainActivity.showInstallmentEditSheet(
             isFocusable=true
             setOnClickListener { performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); cb() }
         }
-        row.addView(btn("−",minus),LinearLayout.LayoutParams(esDp(act,34),esDp(act,34)))
+        row.addView(btn("−",minus),LinearLayout.LayoutParams(esDp(act,if(isNew) 44 else 34),esDp(act,if(isNew) 44 else 34)))
         row.addView(value,LinearLayout.LayoutParams(esDp(act,42),esDp(act,34)))
         row.addView(btn("+",plus),LinearLayout.LayoutParams(esDp(act,34),esDp(act,34)))
         return row
@@ -353,12 +353,11 @@ internal fun MainActivity.showInstallmentEditSheet(
             gravity=Gravity.CENTER
             layoutDirection=View.LAYOUT_DIRECTION_RTL
             background=GradientDrawable().apply {
-                setColor(Color.rgb(25,25,25))
-                cornerRadius=esDp(act,12).toFloat()
-                setStroke(esDp(act,1),Color.rgb(58,58,58))
+                setColor(chip)
+                cornerRadius=esDp(act,14).toFloat()
             }
             setPadding(esDp(act,12),0,esDp(act,12),0)
-            addView(esText(act,"▦",15f,muted).apply { gravity=Gravity.CENTER },LinearLayout.LayoutParams(-2,-1))
+            // Date button follows the reference: date only.
             if(isNew) addView(due,LinearLayout.LayoutParams(-2,esDp(act,42)).apply { marginStart=esDp(act,7) })
             isClickable=true
             setOnClickListener { due.performClick() }
@@ -502,54 +501,54 @@ internal fun MainActivity.showInstallmentEditSheet(
     fields.removeAllViews()
     providerRow.removeView(addCategory)
     if (isNew) {
-        // Dedicated add form: each field has its own visual treatment.
+        // New installment: reference layout, not the edit form's card layout.
         header.removeAllViews()
         headerText.removeAllViews()
-        headerText.addView(esText(act,"قسط تازه",24f,white,true).apply {
+        headerText.addView(esText(act,"قسط تازه",22f,white,true).apply {
             gravity=Gravity.RIGHT or Gravity.CENTER_VERTICAL
         })
         header.addView(headerText,LinearLayout.LayoutParams(-1,-2))
         body.addView(header)
-        amountLabel.setPadding(0,esDp(act,20),0,0)
-        body.addView(amountLabel)
+        amountLabel.textSize=13f
+        amountLabel.setPadding(0,0,0,0)
+        body.addView(amountLabel,LinearLayout.LayoutParams(-1,-2).apply { topMargin=esDp(act,16) })
+        amount.textSize=44f
+        amount.typeface=android.graphics.Typeface.create(act.fontMono(),android.graphics.Typeface.BOLD)
+        currencyLabel.textSize=13f
         amountRow.setPadding(0,0,0,0)
-        body.addView(amountRow)
-        body.addView(esText(act,"سرویس",14f,muted).apply {
-            setPadding(0,esDp(act,18),0,esDp(act,8))
-        })
-        body.addView(providerScroll,LinearLayout.LayoutParams(-1,esDp(act,44)))
-        val purchase=LinearLayout(act).apply {
-            orientation=LinearLayout.VERTICAL
-            layoutDirection=View.LAYOUT_DIRECTION_RTL
-            setPadding(0,esDp(act,16),0,0)
-            addView(esText(act,"چی خریدی؟",14f,muted),LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=esDp(act,8) })
-        }
-        // Detach the editable field from the edit-form row before placing it here.
+        body.addView(amountRow,LinearLayout.LayoutParams(-1,-2))
+        // Horizontal service chips directly below the amount, without an extra heading.
+        body.addView(providerScroll,LinearLayout.LayoutParams(-1,esDp(act,44)).apply { topMargin=esDp(act,16) })
         titleWrap.removeAllViews()
+        titleWrap.orientation=LinearLayout.VERTICAL
+        titleWrap.gravity=Gravity.RIGHT
+        titleWrap.setPadding(0,0,0,0)
+        titleWrap.addView(esText(act,"چی خریدی؟",13f,muted).apply {
+            gravity=Gravity.RIGHT
+            setPadding(0,0,0,esDp(act,6))
+        })
         titleEdit.gravity=Gravity.RIGHT or Gravity.CENTER_VERTICAL
-        titleEdit.background=GradientDrawable().apply {
-            setColor(chip)
-            cornerRadius=esDp(act,14).toFloat()
-            setStroke(esDp(act,1),Color.rgb(58,58,58))
-        }
+        titleEdit.background=esBg(chip,esDp(act,14))
         titleEdit.setPadding(esDp(act,14),0,esDp(act,14),0)
-        purchase.addView(titleEdit,LinearLayout.LayoutParams(-1,esDp(act,48)))
-        body.addView(purchase)
-        // The add form uses separate compact, rounded rows instead of the edit card.
+        titleWrap.addView(titleEdit,LinearLayout.LayoutParams(-1,esDp(act,48)))
+        body.addView(titleWrap,LinearLayout.LayoutParams(-1,-2).apply { topMargin=esDp(act,16) })
         fields.removeView(totalRow)
-        totalRow.setPadding(esDp(act,12),esDp(act,6),esDp(act,12),esDp(act,6))
-        totalRow.background=esBg(group,esDp(act,15))
-        body.addView(totalRow,LinearLayout.LayoutParams(-1,-2).apply { topMargin=esDp(act,14) })
-        newDueRow.setPadding(esDp(act,12),esDp(act,6),esDp(act,12),esDp(act,6))
-        newDueRow.background=esBg(group,esDp(act,15))
-        body.addView(newDueRow,LinearLayout.LayoutParams(-1,-2).apply { topMargin=esDp(act,8) })
-        val summaryDivider=View(act).apply {
+        totalRow.background=null
+        totalRow.setPadding(0,0,0,0)
+        body.addView(totalRow,LinearLayout.LayoutParams(-1,-2).apply { topMargin=esDp(act,16) })
+        newDueRow.background=null
+        newDueRow.setPadding(0,0,0,0)
+        body.addView(newDueRow,LinearLayout.LayoutParams(-1,-2).apply { topMargin=esDp(act,16) })
+        summary.background=null
+        summary.setPadding(0,esDp(act,12),0,0)
+        val rule=View(act).apply {
+            setLayerType(View.LAYER_TYPE_SOFTWARE,null)
             background=GradientDrawable().apply {
                 setColor(Color.TRANSPARENT)
                 setStroke(esDp(act,1),Color.rgb(65,65,65),esDp(act,4).toFloat(),esDp(act,4).toFloat())
             }
         }
-        body.addView(summaryDivider,LinearLayout.LayoutParams(-1,esDp(act,1)).apply { topMargin=esDp(act,16) })
+        body.addView(rule,LinearLayout.LayoutParams(-1,esDp(act,1)).apply { topMargin=esDp(act,16) })
         body.addView(summary)
     } else {
         header.removeAllViews()
