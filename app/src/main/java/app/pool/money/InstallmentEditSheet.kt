@@ -318,7 +318,7 @@ internal fun MainActivity.showInstallmentEditSheet(
         val totalStepper=LinearLayout(act).apply {
             orientation=LinearLayout.HORIZONTAL
             gravity=Gravity.LEFT or Gravity.CENTER_VERTICAL
-            layoutDirection=View.LAYOUT_DIRECTION_LTR
+            layoutDirection=View.LAYOUT_DIRECTION_RTL
             addView(stepper(totalVal,
                 { total=(total-1).coerceAtLeast(1); paid=paid.coerceAtMost(total); totalVal.text=total.toString(); paidVal.text=paid.toString(); updateProgress() },
                 { total=(total+1).coerceAtMost(36); totalVal.text=total.toString(); updateProgress() }))
