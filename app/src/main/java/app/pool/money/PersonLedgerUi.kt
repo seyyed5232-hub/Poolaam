@@ -619,9 +619,19 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
     amount.typeface=android.graphics.Typeface.create(fontMono(),android.graphics.Typeface.BOLD)
     amount.paint.isFakeBoldText=true
     amount.hint="0"
-    val moneyRow=LinearLayout(ctx).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; gravity=Gravity.CENTER_VERTICAL }
-    moneyRow.addView(amount,LinearLayout.LayoutParams(0,ledgerDp(ctx,64f),1f))
-    moneyRow.addView(ledgerText("تومان",14f,LEDGER_MUTED))
+    // Keep the amount compact and right-aligned; the currency sits immediately to its left.
+    amount.gravity=Gravity.RIGHT or Gravity.CENTER_VERTICAL
+    amount.textDirection=View.TEXT_DIRECTION_LTR
+    amount.minWidth=0
+    val moneyRow=LinearLayout(ctx).apply {
+        orientation=LinearLayout.HORIZONTAL
+        layoutDirection=View.LAYOUT_DIRECTION_LTR
+        gravity=Gravity.RIGHT or Gravity.CENTER_VERTICAL
+    }
+    moneyRow.addView(ledgerText("تومان",14f,LEDGER_MUTED),LinearLayout.LayoutParams(-2,-2).apply {
+        marginEnd=ledgerDp(ctx,7f)
+    })
+    moneyRow.addView(amount,LinearLayout.LayoutParams(-2,ledgerDp(ctx,64f)))
     body.addView(moneyRow,LinearLayout.LayoutParams(-1,-2).apply { topMargin=ledgerDp(ctx,16f) })
     if(entry==null) body.addView(ledgerText("مبلغ",13f,LEDGER_MUTED))
     else body.addView(ledgerText("ثبت "+ledgerDate(entry.createdAt),13f,LEDGER_MUTED))
@@ -762,7 +772,7 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
             }
         }
     } else null
-    root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
+    root.addView(scroll,LinearLayout.LayoutParams(-1,-2))
     val footer=LinearLayout(ctx).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; setPadding(0,ledgerDp(ctx,14f),0,0) }
     footer.addView(save,LinearLayout.LayoutParams(0,ledgerDp(ctx,54f),1.5f).apply { if(deleteAction!=null) marginEnd=ledgerDp(ctx,10f) })
     if(deleteAction!=null) { deleteAction.background=ledgerRound(ctx,0xFF1A1A1A.toInt(),20f); footer.addView(deleteAction,LinearLayout.LayoutParams(0,ledgerDp(ctx,54f),1f)) }
@@ -770,12 +780,29 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
     dlg.setContentView(root)
     dlg.window?.apply {
         setBackgroundDrawableResource(android.R.color.transparent)
-        setLayout(WindowManager.LayoutParams.MATCH_PARENT,(resources.displayMetrics.heightPixels*.88f).toInt())
+        setLayout(WindowManager.LayoutParams.MATCH_PARENT,WindowManager.LayoutParams.WRAP_CONTENT)
         setGravity(Gravity.BOTTOM); addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         attributes=attributes.apply { dimAmount=.65f; softInputMode=WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE }
     }
     dlg.showSmoothSheet()
-    dlg.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT,(resources.displayMetrics.heightPixels*.88f).toInt())
+    // Start at the content's natural height (as in the HTML mockup); only make the
+    // body scroll when the complete sheet would exceed the available screen height.
+    root.post {
+        val width=(resources.displayMetrics.widthPixels-root.paddingLeft-root.paddingRight).coerceAtLeast(1)
+        body.measure(
+            View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED)
+        )
+        val maxSheetHeight=(resources.displayMetrics.heightPixels*.88f).toInt()
+        val fixedHeight=root.paddingTop+root.paddingBottom+ledgerDp(ctx,15f)+ledgerDp(ctx,68f)
+        val maxBodyHeight=(maxSheetHeight-fixedHeight).coerceAtLeast(ledgerDp(ctx,120f))
+        scroll.layoutParams=LinearLayout.LayoutParams(-1,body.measuredHeight.coerceAtMost(maxBodyHeight))
+        root.measure(
+            View.MeasureSpec.makeMeasureSpec(resources.displayMetrics.widthPixels,View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED)
+        )
+        dlg.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT,root.measuredHeight.coerceAtMost(maxSheetHeight))
+    }
 }
 
 internal fun MainActivity.showPersonEntryForm(isClaim: Boolean) {
