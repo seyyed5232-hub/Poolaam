@@ -300,7 +300,7 @@ internal fun MainActivity.buildDebtClaimSection(target: LinearLayout, isClaim: B
                 setPadding(0,ledgerDp(this@buildDebtClaimSection,32f),0,ledgerDp(this@buildDebtClaimSection,32f))
             })
         } else if (entries.isEmpty()) {
-            target.addView(buildPersonLedgerEmptyState(this,isClaim))
+            target.addView(buildPersonLedgerEmptyState(isClaim))
         }
     }
     visible.forEach { e -> target.addView(personEntryCard(e,isClaim,false),LinearLayout.LayoutParams(-1,-2).apply {
