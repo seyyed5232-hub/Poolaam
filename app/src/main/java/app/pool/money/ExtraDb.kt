@@ -687,6 +687,79 @@ object ExtraDb {
         return out
     }
 
+    /** Update a ledger item while keeping already-recorded settlement history intact. */
+    fun updatePersonEntry(
+        c: Context, entryId: Long, personId: Long?, personName: String,
+        amount: Long, dueAt: Long?, note: String
+    ): Boolean {
+        val cleanName = personName.trim()
+        if (cleanName.isBlank() || amount <= 0L) return false
+        ensure(c)
+        val d = db(c)
+        var success = false
+        d.beginTransaction()
+        try {
+            val current = d.rawQuery(
+                "SELECT person_id FROM person_entries WHERE id=?",
+                arrayOf(entryId.toString())
+            ).use { if (it.moveToFirst()) it.getLong(0) else null } ?: return false
+            val settled = d.rawQuery(
+                "SELECT COALESCE(SUM(amount),0) FROM person_settlements WHERE entry_id=?",
+                arrayOf(entryId.toString())
+            ).use { if (it.moveToFirst()) it.getLong(0) else 0L }
+            if (settled > amount) return false
+            val resolved = if (personId != null) {
+                d.rawQuery("SELECT id FROM people WHERE id=?", arrayOf(personId.toString())).use {
+                    if (it.moveToFirst()) personId else null
+                }
+            } else null
+            val targetId = resolved ?: d.rawQuery(
+                "SELECT id FROM people WHERE name=? COLLATE NOCASE ORDER BY id LIMIT 1",
+                arrayOf(cleanName)
+            ).use { if (it.moveToFirst()) it.getLong(0) else -1L }.let { found ->
+                if (found > 0L) found else d.insert("people", null, ContentValues().apply {
+                    put("name", cleanName); put("amount", 0L)
+                })
+            }
+            if (targetId > 0L) {
+                val values = ContentValues().apply {
+                    put("person_id", targetId)
+                    put("original_amount", amount)
+                    put("remaining_amount", amount - settled)
+                    if (dueAt == null) putNull("due_at") else put("due_at", dueAt)
+                    put("note", note.trim())
+                }
+                success = d.update("person_entries", values, "id=?", arrayOf(entryId.toString())) == 1
+                if (success) d.setTransactionSuccessful()
+            }
+        } finally {
+            d.endTransaction()
+        }
+        return success
+    }
+
+    /** Explicitly delete an item and its settlement history in one transaction. */
+    fun deletePersonEntry(c: Context, entryId: Long): Boolean {
+        ensure(c)
+        val d = db(c)
+        var deleted = false
+        d.beginTransaction()
+        try {
+            val exists = d.rawQuery(
+                "SELECT id FROM person_entries WHERE id=?",
+                arrayOf(entryId.toString())
+            ).use { it.moveToFirst() }
+            if (exists) {
+                d.delete("person_settlements", "entry_id=?", arrayOf(entryId.toString()))
+                deleted = d.delete("person_entries", "id=?", arrayOf(entryId.toString())) == 1
+                if (deleted) d.setTransactionSuccessful()
+            }
+        } finally {
+            d.endTransaction()
+        }
+        return deleted
+    }
+
     fun addPerson(c: Context, name: String, amount: Long): Long {
         require(name.isNotBlank() && amount != 0L)
         ensure(c)
