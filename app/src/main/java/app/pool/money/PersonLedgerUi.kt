@@ -567,73 +567,103 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
     personPrompt=ledgerText(if(isClaim) "کی بدهکاره؟" else "به کی بدهکاری؟", PoolTypography.BODY,Color.WHITE,500).apply {
         setPadding(0,ledgerDp(ctx,12f),0,ledgerDp(ctx,6f))
     }
-    body.addView(personPrompt)
-    val person=editField("نام شخص",entry?.personName.orEmpty())
-    body.addView(person,LinearLayout.LayoutParams(-1,ledgerDp(ctx,48f)))
-    val recent=ExtraDb.people(ctx).sortedByDescending { p ->
-        ExtraDb.personEntries(ctx,p.id).maxOfOrNull { it.createdAt } ?: 0L
-    }.take(6)
-    val chipRow=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_RTL }
-    recent.forEach { p ->
-        val chip=ledgerText(p.name, PoolTypography.CAPTION,0xFFDDDDDD.toInt()).apply {
-            gravity=Gravity.CENTER; background=ledgerRound(ctx,0xFF1A1A1A.toInt(),18f)
-            setPadding(ledgerDp(ctx,12f),ledgerDp(ctx,9f),
-                ledgerDp(ctx,12f),ledgerDp(ctx,9f))
-            setOnClickListener { person.setText(p.name); selectedPersonId=p.id }
-        }
-        chipRow.addView(chip,LinearLayout.LayoutParams(-2,ledgerDp(ctx,44f)).apply {
-            marginEnd=ledgerDp(ctx,7f)
-        })
+    val fields=LinearLayout(ctx).apply {
+        orientation=LinearLayout.VERTICAL
+        background=ledgerRound(ctx,0xFF161616.toInt(),24f)
+        setPadding(ledgerDp(ctx,18f),0,ledgerDp(ctx,18f),0)
     }
-    val addChip=ledgerText("+ جدید", PoolTypography.CAPTION,Color.WHITE).apply {
-        gravity=Gravity.CENTER; background=ledgerRound(ctx,0xFF292929.toInt(),18f)
-        setPadding(ledgerDp(ctx,12f),ledgerDp(ctx,9f),
-            ledgerDp(ctx,12f),ledgerDp(ctx,9f))
-        setOnClickListener {
-            showNothingInput("شخص جدید",hint="نام شخص",positiveLabel="انتخاب") { raw ->
-                val name=raw.trim()
-                if(name.isNotBlank()) {
-                    val found=ExtraDb.people(ctx).firstOrNull { it.name.equals(name,true) }
-                    person.setText(found?.name ?: name); selectedPersonId=found?.id
+    fun fieldRow(caption:TextView, value:View):LinearLayout = LinearLayout(ctx).apply {
+        orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_RTL
+        gravity=Gravity.CENTER_VERTICAL; minimumHeight=ledgerDp(ctx,48f)
+        addView(caption,LinearLayout.LayoutParams(0,-2,1f))
+        addView(value,LinearLayout.LayoutParams(0,-2,1.3f))
+    }
+    fun fieldDivider() { fields.addView(View(ctx).apply { setBackgroundColor(0xFF222222.toInt()) },LinearLayout.LayoutParams(-1,ledgerDp(ctx,1f))) }
+    val person=editField("نام شخص",entry?.personName.orEmpty())
+    person.visibility=View.GONE
+    val personValue=ledgerText(entry?.personName ?: "انتخاب شخص ‹",15f,if(entry==null) LEDGER_MUTED else Color.WHITE,500)
+    personPrompt=ledgerText(if(isClaim) "کی بدهکاره؟" else "به کی بدهکاری؟",14f,LEDGER_MUTED)
+    val personRow=fieldRow(personPrompt!!,personValue)
+    fun choosePerson() {
+        val picker=Dialog(ctx)
+        picker.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        val panel=LinearLayout(ctx).apply {
+            orientation=LinearLayout.VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL
+            background=GradientDrawable().apply {
+                setColor(0xFF111111.toInt())
+                val rad=ledgerDp(ctx,24f).toFloat()
+                cornerRadii=floatArrayOf(rad,rad,rad,rad,0f,0f,0f,0f)
+            }
+            setPadding(ledgerDp(ctx,18f),ledgerDp(ctx,12f),ledgerDp(ctx,18f),ledgerDp(ctx,26f))
+        }
+        panel.addView(View(ctx).apply { background=ledgerRound(ctx,0xFF333333.toInt(),2f) },
+            LinearLayout.LayoutParams(ledgerDp(ctx,34f),ledgerDp(ctx,3f)).apply { gravity=Gravity.CENTER; bottomMargin=ledgerDp(ctx,20f) })
+        panel.addView(ledgerText("شخص",13f,LEDGER_MUTED))
+        val list=LinearLayout(ctx).apply { orientation=LinearLayout.VERTICAL }
+        val sc=ScrollView(ctx).apply { addView(list) }
+        fun pick(name:String,id:Long?) {
+            person.setText(name); selectedPersonId=id; personValue.text=name+" ‹"
+            personValue.setTextColor(Color.WHITE); picker.dismiss()
+        }
+        ExtraDb.people(ctx).forEach { personItem ->
+            val selected=selectedPersonId==personItem.id
+            val row=LinearLayout(ctx).apply {
+                orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL
+                setPadding(0,ledgerDp(ctx,18f),0,ledgerDp(ctx,18f))
+                addView(ledgerText(personItem.name,20f,if(selected) Color.WHITE else LEDGER_MUTED),LinearLayout.LayoutParams(0,-2,1f))
+                addView(View(ctx).apply {
+                    background=ledgerRound(ctx,if(selected) LEDGER_RED else Color.TRANSPARENT,1f,if(selected) LEDGER_RED else 0xFF555555.toInt())
+                },LinearLayout.LayoutParams(ledgerDp(ctx,12f),ledgerDp(ctx,12f)))
+                setOnClickListener { pick(personItem.name,personItem.id) }
+            }
+            list.addView(row)
+            list.addView(View(ctx).apply { setBackgroundColor(0xFF222222.toInt()) },LinearLayout.LayoutParams(-1,ledgerDp(ctx,1f)))
+        }
+        list.addView(ledgerText("شخص جدید                                      +",20f,Color.WHITE).apply {
+            setPadding(0,ledgerDp(ctx,18f),0,ledgerDp(ctx,18f))
+            setOnClickListener {
+                picker.dismiss()
+                showNothingInput("شخص جدید",hint="نام شخص",positiveLabel="انتخاب") { raw ->
+                    val name=raw.trim()
+                    if(name.isNotBlank()) {
+                        val found=ExtraDb.people(ctx).firstOrNull { it.name.equals(name,true) }
+                        person.setText(found?.name ?: name); selectedPersonId=found?.id
+                        personValue.text=(found?.name ?: name)+" ‹"; personValue.setTextColor(Color.WHITE)
+                    }
                 }
+            }
+        })
+        panel.addView(sc,LinearLayout.LayoutParams(-1,-2))
+        picker.setContentView(panel)
+        picker.window?.apply {
+            setBackgroundDrawableResource(android.R.color.transparent)
+            setLayout(WindowManager.LayoutParams.MATCH_PARENT,WindowManager.LayoutParams.WRAP_CONTENT)
+            setGravity(Gravity.BOTTOM); addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            attributes=attributes.apply { dimAmount=.65f }
+        }
+        picker.showSmoothSheet()
+    }
+    personRow.setOnClickListener { choosePerson() }
+    fields.addView(personRow); fieldDivider()
+    body.addView(person,LinearLayout.LayoutParams(0,0))
+    val note=editField("مثلاً سهم کرایه ویلا",entry?.note.orEmpty()).apply {
+        background=null; setPadding(0,0,0,0); textSize=15f
+    }
+    fields.addView(fieldRow(ledgerText("بابت",14f,LEDGER_MUTED),note)); fieldDivider()
+    var due:Long?=entry?.dueAt
+    val dueButton=ledgerText(due?.let { ledgerDate(it) } ?: "اختیاری",15f,LEDGER_MUTED).apply {
+        setOnClickListener {
+            showJalaliDatePicker(due ?: System.currentTimeMillis()) { ts ->
+                due=ts; text=ledgerDate(ts); setTextColor(Color.WHITE)
             }
         }
     }
-    chipRow.addView(addChip,LinearLayout.LayoutParams(-2,ledgerDp(ctx,44f)))
-    val horizontal=android.widget.HorizontalScrollView(this).apply {
-        isHorizontalScrollBarEnabled=false; layoutDirection=View.LAYOUT_DIRECTION_RTL
-        addView(chipRow)
-    }
-    body.addView(horizontal,LinearLayout.LayoutParams(-1,ledgerDp(ctx,48f)).apply {
-        topMargin=ledgerDp(ctx,6f); bottomMargin=ledgerDp(ctx,10f)
+    val dueRow=fieldRow(ledgerText("سررسید",14f,LEDGER_MUTED),dueButton)
+    fields.addView(dueRow)
+    body.addView(fields,LinearLayout.LayoutParams(-1,-2))
+    if(entry!=null) body.addView(ledgerText("پاک کردن سررسید",12f,LEDGER_MUTED).apply {
+        setOnClickListener { due=null; dueButton.text="اختیاری" }
     })
-
-    body.addView(ledgerText("بابت", PoolTypography.CAPTION,LEDGER_MUTED).apply { setPadding(0,ledgerDp(ctx,4f),0,ledgerDp(ctx,7f)) })
-    val note=editField("مثلاً سهم کرایه ویلا",entry?.note.orEmpty())
-    body.addView(note,LinearLayout.LayoutParams(-1,ledgerDp(ctx,48f)))
-    body.addView(ledgerText("سررسید · اختیاری", PoolTypography.CAPTION,LEDGER_MUTED).apply { setPadding(0,ledgerDp(ctx,11f),0,ledgerDp(ctx,6f)) })
-    var due:Long?=entry?.dueAt
-    val dueButton=ledgerText(due?.let { ledgerDate(it) } ?: "انتخاب تاریخ شمسی", PoolTypography.BODY,Color.WHITE).apply {
-        gravity=Gravity.CENTER; background=ledgerRound(ctx,0xFF1A1A1A.toInt(),14f)
-        setPadding(ledgerDp(ctx,12f),ledgerDp(ctx,13f),
-            ledgerDp(ctx,12f),ledgerDp(ctx,13f))
-        setOnClickListener {
-            val current=Calendar.getInstance().apply { timeInMillis=due ?: System.currentTimeMillis() }
-            android.app.DatePickerDialog(ctx,{ _,year,month,day ->
-                val ts=Calendar.getInstance().apply {
-                    set(Calendar.YEAR,year); set(Calendar.MONTH,month); set(Calendar.DAY_OF_MONTH,day)
-                    set(Calendar.HOUR_OF_DAY,12); set(Calendar.MINUTE,0); set(Calendar.SECOND,0); set(Calendar.MILLISECOND,0)
-                }.timeInMillis
-                due=ts; text=ledgerDate(ts)
-            },current.get(Calendar.YEAR),current.get(Calendar.MONTH),current.get(Calendar.DAY_OF_MONTH)).show()
-        }
-    }
-    body.addView(dueButton,LinearLayout.LayoutParams(-1,ledgerDp(ctx,48f)))
-    body.addView(ledgerText("پاک کردن سررسید", PoolTypography.CAPTION,LEDGER_MUTED).apply {
-        setPadding(0,ledgerDp(ctx,6f),0,ledgerDp(ctx,9f))
-        setOnClickListener { due=null; dueButton.text="انتخاب تاریخ شمسی" }
-    })
-
     val save=ledgerText(if(isClaim) "ثبت طلب" else "ثبت بدهی", PoolTypography.BODY,Color.BLACK,600).apply {
         gravity=Gravity.CENTER; background=ledgerRound(ctx,Color.WHITE,16f)
         setPadding(0,ledgerDp(ctx,15f),0,ledgerDp(ctx,15f))
