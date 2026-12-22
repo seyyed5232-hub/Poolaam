@@ -630,6 +630,7 @@ internal fun MainActivity.showInstallmentEditSheet(
         paidTitle.visibility=View.GONE
         paidRow.setPadding(0,esDp(act,16),0,0)
         paidRow.removeAllViews()
+        (paidVal.parent as? android.view.ViewGroup)?.removeView(paidVal)
         val paidCaption=LinearLayout(act).apply {
             orientation=LinearLayout.VERTICAL
             addView(esText(act,"تعداد اقساط پرداخت‌شده",14f,white))
