@@ -199,9 +199,10 @@ internal object ManualTransactionSheet {
                                 status = "saved", raw = "manual", note = note, smsKey = null
                             ))
                             if (id > 0L) {
-                                dlg.dismiss()
-                                act.toast("تراکنش دستی ثبت شد")
-                                act.refresh(true)
+                                dlg.dismissSmoothSheet {
+                                    act.toast("تراکنش دستی ثبت شد")
+                                    act.refresh(true)
+                                }
                             } else act.toast("ثبت تراکنش انجام نشد؛ دوباره تلاش کن")
                         }
                     }
@@ -217,7 +218,7 @@ internal object ManualTransactionSheet {
                 setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
                 setGravity(Gravity.BOTTOM)
                 addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-                attributes = attributes.apply { dimAmount = 0.72f }
+                attributes = attributes.apply { dimAmount = 0.65f }
             }
         }
 
@@ -239,14 +240,7 @@ internal object ManualTransactionSheet {
         // Local wrapper keeps field creation aligned with the report sheet's spacing.
         render()
         dlg.setCanceledOnTouchOutside(true)
-        dlg.show()
-        dlg.window?.apply {
-            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
-            setGravity(Gravity.BOTTOM)
-            addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            attributes = attributes.apply { dimAmount = 0.72f }
-        }
+        dlg.showSmoothSheet()
     }
 
     private fun field(act: MainActivity, hint: String, initial: String = "", numeric: Boolean = false): EditText =
