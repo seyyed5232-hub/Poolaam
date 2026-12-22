@@ -96,7 +96,7 @@ object ExtraDb {
     )
     data class PersonSettlement(
         val id: Long, val entryId: Long, val amount: Long, val settledAt: Long, val note: String,
-        val personName: String = "", val direction: String = ""
+        val personName: String = "", val direction: String = "", val remainingAfter: Long = -1L
     )
     data class Asset(val id: Long, val kind: String, val amount: Long)
 
@@ -250,7 +250,8 @@ object ExtraDb {
                 "CREATE TABLE IF NOT EXISTS person_settlements (" +
                     "id INTEGER PRIMARY KEY AUTOINCREMENT, entry_id INTEGER NOT NULL, amount INTEGER NOT NULL CHECK(amount>0), " +
                     "settled_at INTEGER NOT NULL, note TEXT NOT NULL DEFAULT '', " +
-                    "person_name TEXT NOT NULL DEFAULT '', direction TEXT NOT NULL DEFAULT '')"
+                    "person_name TEXT NOT NULL DEFAULT '', direction TEXT NOT NULL DEFAULT '', " +
+                    "remaining_after INTEGER NOT NULL DEFAULT -1)"
             )
             fun ensureSettlementColumn(name: String, declaration: String) {
                 val exists = d.rawQuery("PRAGMA table_info(person_settlements)", null).use { cur ->
@@ -262,6 +263,7 @@ object ExtraDb {
             }
             ensureSettlementColumn("person_name", "TEXT NOT NULL DEFAULT ''")
             ensureSettlementColumn("direction", "TEXT NOT NULL DEFAULT ''")
+            ensureSettlementColumn("remaining_after", "INTEGER NOT NULL DEFAULT -1")
             if (!migrationApplied("person_settlement_snapshots_v1", "person_settlement_snapshots_v1")) {
                 d.execSQL(
                     "UPDATE person_settlements SET " +
@@ -755,6 +757,7 @@ object ExtraDb {
                         put("note", note.trim())
                         put("person_name", current.personName)
                         put("direction", current.direction)
+                        put("remaining_after", next)
                     })
                     if (settlementId > 0L) {
                         remaining = next
@@ -772,12 +775,12 @@ object ExtraDb {
         ensure(c)
         val out = ArrayList<PersonSettlement>()
         db(c).rawQuery(
-            "SELECT id,entry_id,amount,settled_at,note,person_name,direction FROM person_settlements WHERE entry_id=? ORDER BY settled_at DESC,id DESC",
+            "SELECT id,entry_id,amount,settled_at,note,person_name,direction,remaining_after FROM person_settlements WHERE entry_id=? ORDER BY settled_at DESC,id DESC",
             arrayOf(entryId.toString())
         ).use { cur ->
             while (cur.moveToNext()) out.add(PersonSettlement(
                 cur.getLong(0),cur.getLong(1),cur.getLong(2),cur.getLong(3),cur.getString(4) ?: "",
-                cur.getString(5) ?: "",cur.getString(6) ?: ""
+                cur.getString(5) ?: "",cur.getString(6) ?: "",cur.getLong(7)
             ))
         }
         return out
