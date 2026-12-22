@@ -135,7 +135,7 @@ internal fun MainActivity.showJalaliDatePicker(initialTs: Long, onSelected: (Lon
         background=rounded(0xFFEDEDED.toInt(),16f)
         isClickable=true
         setOnClickListener {
-            val ts=Jalali.toMillis(year,month,selectedDay,12,0)
+            val ts=Jalali.toMillis(year,month,selectedDay)
             dialog.dismiss()
             onSelected(ts)
         }
