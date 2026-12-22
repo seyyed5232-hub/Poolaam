@@ -246,7 +246,7 @@ private fun MainActivity.personEntryCard(e: ExtraDb.PersonEntry, isClaim: Boolea
     if(!settled) bottom.addView(ledgerText(if(isClaim) "دریافت شد" else "پرداخت کردم",12f,Color.WHITE,500).apply {
         gravity=Gravity.CENTER
         background=ledgerRound(this@personEntryCard,Color.TRANSPARENT,13f,0xFF444444.toInt())
-        setPadding(ledgerDp(this@personEntryCard,14f),ledgerDp(this@personEntryCard,10f),ledgerDp(this@personEntryCard,14f),ledgerDp(this@personEntryCard,10f))
+        setPadding(ledgerDp(this@personEntryCard,14f),ledgerDp(this@personEntryCard,15f),ledgerDp(this@personEntryCard,14f),ledgerDp(this@personEntryCard,15f))
         setOnClickListener { confirmPersonSettlement(e.id,e.remainingAmount,isClaim,e.personName) }
     })
     card.addView(bottom)
