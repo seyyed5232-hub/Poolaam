@@ -362,6 +362,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         layoutDirection = View.LAYOUT_DIRECTION_RTL
     }
     val providerCards = ArrayList<Pair<String, LinearLayout>>()
+    val providerRemainingLabels = ArrayList<View>()
     val itemViews = ArrayList<Pair<ExtraDb.Inst, View>>()
     val monthFilterers = ArrayList<((Int?, Int?) -> Boolean)>()
     var selectedMonth: Int? = null
@@ -417,6 +418,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             layoutDirection = View.LAYOUT_DIRECTION_LTR
         }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = iDp(act, 5f) })
         providerRow.addView(remainingLabel)
+        providerRemainingLabels.add(remainingLabel)
         head.addView(providerRow)
         head.addView(View(act).apply {
             setBackgroundColor(Color.parseColor("#242424"))
@@ -465,6 +467,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     fun applyPlanFilters() {
         val q = searchInput.text?.toString()?.trim().orEmpty()
         val selected = selectedMonth?.let { forecast.getOrNull(it) }
+        providerRemainingLabels.forEach { it.visibility = if (selected == null) View.VISIBLE else View.GONE }
         itemViews.forEachIndexed { index, (inst, item) ->
             val name = (inst.provider ?: "").ifBlank { "قسط" }
             val monthMatches = monthFilterers.getOrNull(index)?.invoke(selected?.year, selected?.month) ?: (selected == null)
