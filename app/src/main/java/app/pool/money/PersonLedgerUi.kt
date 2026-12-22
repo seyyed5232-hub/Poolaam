@@ -352,7 +352,7 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
         EditText(this).apply {
             hint=hintText; setHintTextColor(0xFF666666.toInt()); setTextColor(Color.WHITE)
             textSize=if(numeric) 30f else 14f
-            typeface=if(numeric) fontText(300) else fontText(400)
+            typeface=if(numeric) hero("0",30f,Color.WHITE).typeface else fontText(400)
             inputType=if(numeric) android.text.InputType.TYPE_CLASS_NUMBER else android.text.InputType.TYPE_CLASS_TEXT
             setSingleLine(true); gravity=Gravity.RIGHT
             background=ledgerRound(ctx,0xFF181818.toInt(),14f)
