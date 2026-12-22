@@ -196,7 +196,8 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         typeface = act.fontText(400)
         setPadding(0, iDp(act, 8f), 0, 0)
     })
-    val currentMonthIndex = forecast.firstOrNull()?.let { it.year * 12 + it.month - 1 } ?: 0
+    val currentDate = Jalali.fromMillis(System.currentTimeMillis())
+    val currentMonthIndex = currentDate.jy * 12 + currentDate.jm - 1
     val urgentMonthIndices = all.asSequence()
         .filter { it.active && isInstallmentScheduleValid(it) && it.paidCount < it.totalCount }
         .mapNotNull { inst ->
@@ -512,10 +513,11 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     }
     forecastView.onMonth = { index ->
         selectedMonth = if (selectedMonth == index) null else index
-        forecastView.selected = selectedMonth
+        forecastView.selected = selectedMonth ?: 0
         forecastView.invalidate()
         applyPlanFilters()
     }
+    applyPlanFilters()
     searchInput.addTextChangedListener(object : android.text.TextWatcher {
         override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
         override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
@@ -1094,7 +1096,7 @@ private class InstallmentForecastView(
         val pad = iDpf(context, 8f)
         val headerY = iDpf(context, 17f)
         val plotTop = iDpf(context, 35f)
-        val labelBase = h - iDpf(context, 5f)
+        val labelBase = h - iDpf(context, 17f)
         val bottom = labelBase - iDpf(context, 20f)
         val plotHeight = (bottom - plotTop).coerceAtLeast(iDpf(context, 35f))
         val selectedIndex = (selected ?: 0).coerceIn(0, months.lastIndex)
@@ -1157,10 +1159,7 @@ private class InstallmentForecastView(
                 textPaint.textSize = iDpf(context, 11f)
             }
         }
-        linePaint.style = Paint.Style.STROKE
-        linePaint.strokeWidth = iDpf(context, 1f)
-        linePaint.color = Color.rgb(65,65,65)
-        canvas.drawLine(pad, bottom, w - pad, bottom, linePaint)
+        // The dotted field itself provides the baseline texture; no extra ruler is drawn.
     }
 }
 
