@@ -330,12 +330,12 @@ internal fun MainActivity.showInstallmentEditSheet(
             due.text.toString().trim() != initialDueText || !remindBefore || !remindDue || !remindAfter ||
             categoryId != initialCategoryId
     } else {
-        provider != inst!!.provider || titleEdit.text.toString().trim() != inst.title ||
-            amount.text.toString().replace(",","").trim().toLongOrNull() != inst.instAmount ||
-            total != inst.totalCount || paid != inst.paidCount ||
-            due.text.toString().trim() != Jalali.formatIso(inst.firstDueTs).substringBefore(" ") ||
-            remindBefore != inst.remindBefore || remindDue != inst.remindDue ||
-            remindAfter != inst.remindAfter || categoryId != inst.categoryId
+        provider != inst!!.provider || titleEdit.text.toString().trim() != inst!!.title ||
+            amount.text.toString().replace(",","").trim().toLongOrNull() != inst!!.instAmount ||
+            total != inst!!.totalCount || paid != inst!!.paidCount ||
+            due.text.toString().trim() != Jalali.formatIso(inst!!.firstDueTs).substringBefore(" ") ||
+            remindBefore != inst!!.remindBefore || remindDue != inst!!.remindDue ||
+            remindAfter != inst!!.remindAfter || categoryId != inst!!.categoryId
     }
     var isDismissing=false
     var sheetShown=false
@@ -397,7 +397,7 @@ internal fun MainActivity.showInstallmentEditSheet(
             ExtraDb.addInst(act,provider,name,amt,total,dueTs,30,categoryId,remindBefore,remindDue,remindAfter) > 0L
         } else {
             ExtraDb.updateInst(act,inst!!.id,provider,name,amt,total,paid,dueTs,30,
-                inst.paymentAccount,remindBefore,remindDue,remindAfter,categoryId)
+                inst!!.paymentAccount,remindBefore,remindDue,remindAfter,categoryId)
         }
         if(stored) {
             saved=true
