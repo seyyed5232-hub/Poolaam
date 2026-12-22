@@ -296,6 +296,7 @@ private fun MainActivity.confirmPersonSettlement(id: Long, amount: Long, claim: 
 }
 
 private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.PersonEntry? = null) {
+    val ctx = this
     var isClaim = claim
     var selectedPersonId: Long? = entry?.personId
     var personPrompt: TextView? = null
@@ -307,17 +308,17 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
         layoutDirection = View.LAYOUT_DIRECTION_RTL
         background = GradientDrawable().apply {
             setColor(0xFF101010.toInt())
-            cornerRadii = floatArrayOf(ledgerDp(this@showPersonEntryForm,28f).toFloat(),
-                ledgerDp(this@showPersonEntryForm,28f).toFloat(),
-                ledgerDp(this@showPersonEntryForm,28f).toFloat(),
-                ledgerDp(this@showPersonEntryForm,28f).toFloat(),0f,0f,0f,0f)
+            cornerRadii = floatArrayOf(ledgerDp(ctx,28f).toFloat(),
+                ledgerDp(ctx,28f).toFloat(),
+                ledgerDp(ctx,28f).toFloat(),
+                ledgerDp(ctx,28f).toFloat(),0f,0f,0f,0f)
         }
-        setPadding(ledgerDp(this@showPersonEntryForm,20f),ledgerDp(this@showPersonEntryForm,10f),
-            ledgerDp(this@showPersonEntryForm,20f),ledgerDp(this@showPersonEntryForm,20f))
+        setPadding(ledgerDp(ctx,20f),ledgerDp(ctx,10f),
+            ledgerDp(ctx,20f),ledgerDp(ctx,20f))
     }
-    root.addView(View(this).apply { background=ledgerRound(this@showPersonEntryForm,0xFF555555.toInt(),4f) },
-        LinearLayout.LayoutParams(ledgerDp(this,42f),ledgerDp(this,4f)).apply {
-            gravity=Gravity.CENTER; bottomMargin=ledgerDp(this@showPersonEntryForm,20f)
+    root.addView(View(this).apply { background=ledgerRound(ctx,0xFF555555.toInt(),4f) },
+        LinearLayout.LayoutParams(ledgerDp(ctx,42f),ledgerDp(ctx,4f)).apply {
+            gravity=Gravity.CENTER; bottomMargin=ledgerDp(ctx,20f)
         })
     val scroll=ScrollView(this)
     val body=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL }
@@ -326,24 +327,24 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
 
     val switch=LinearLayout(this).apply {
         orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_RTL
-        background=ledgerRound(this@showPersonEntryForm,0xFF1A1A1A.toInt(),20f)
-        setPadding(ledgerDp(this@showPersonEntryForm,4f),ledgerDp(this@showPersonEntryForm,4f),
-            ledgerDp(this@showPersonEntryForm,4f),ledgerDp(this@showPersonEntryForm,4f))
+        background=ledgerRound(ctx,0xFF1A1A1A.toInt(),20f)
+        setPadding(ledgerDp(ctx,4f),ledgerDp(ctx,4f),
+            ledgerDp(ctx,4f),ledgerDp(ctx,4f))
     }
     val debt=ledgerText("بدهی",13f,Color.WHITE,500).apply { gravity=Gravity.CENTER }
     val claimView=ledgerText("طلب",13f,Color.WHITE,500).apply { gravity=Gravity.CENTER }
     fun paintSwitch() {
-        debt.background=ledgerRound(this@showPersonEntryForm,if(!isClaim) Color.WHITE else Color.TRANSPARENT,16f)
-        claimView.background=ledgerRound(this@showPersonEntryForm,if(isClaim) Color.WHITE else Color.TRANSPARENT,16f)
+        debt.background=ledgerRound(ctx,if(!isClaim) Color.WHITE else Color.TRANSPARENT,16f)
+        claimView.background=ledgerRound(ctx,if(isClaim) Color.WHITE else Color.TRANSPARENT,16f)
         debt.setTextColor(if(!isClaim) Color.BLACK else LEDGER_MUTED)
         claimView.setTextColor(if(isClaim) Color.BLACK else LEDGER_MUTED)
     }
     debt.setOnClickListener { isClaim=false; paintSwitch(); personPrompt?.text="به کی بدهکاری؟"; saveButton?.text="ثبت بدهی" }
     claimView.setOnClickListener { isClaim=true; paintSwitch(); personPrompt?.text="کی بدهکاره؟"; saveButton?.text="ثبت طلب" }
-    switch.addView(debt,LinearLayout.LayoutParams(0,ledgerDp(this,42f),1f))
-    switch.addView(claimView,LinearLayout.LayoutParams(0,ledgerDp(this,42f),1f))
+    switch.addView(debt,LinearLayout.LayoutParams(0,ledgerDp(ctx,42f),1f))
+    switch.addView(claimView,LinearLayout.LayoutParams(0,ledgerDp(ctx,42f),1f))
     body.addView(switch,LinearLayout.LayoutParams(-1,-2).apply {
-        topMargin=ledgerDp(this@showPersonEntryForm,17f); bottomMargin=ledgerDp(this@showPersonEntryForm,18f)
+        topMargin=ledgerDp(ctx,17f); bottomMargin=ledgerDp(ctx,18f)
     })
     paintSwitch()
 
@@ -354,71 +355,71 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
             typeface=if(numeric) fontText(300) else fontText(400)
             inputType=if(numeric) android.text.InputType.TYPE_CLASS_NUMBER else android.text.InputType.TYPE_CLASS_TEXT
             setSingleLine(true); gravity=Gravity.RIGHT
-            background=ledgerRound(this@showPersonEntryForm,0xFF181818.toInt(),14f)
-            setPadding(ledgerDp(this@showPersonEntryForm,14f),ledgerDp(this@showPersonEntryForm,12f),
-                ledgerDp(this@showPersonEntryForm,14f),ledgerDp(this@showPersonEntryForm,12f))
+            background=ledgerRound(ctx,0xFF181818.toInt(),14f)
+            setPadding(ledgerDp(ctx,14f),ledgerDp(ctx,12f),
+                ledgerDp(ctx,14f),ledgerDp(ctx,12f))
             setText(initial)
         }
     body.addView(ledgerText("مبلغ · تومان",12f,LEDGER_MUTED))
     val amount=editField("مبلغ به تومان",entry?.originalAmount?.toString().orEmpty(),true)
-    body.addView(amount,LinearLayout.LayoutParams(-1,ledgerDp(this,68f)).apply { topMargin=ledgerDp(this@showPersonEntryForm,7f) })
+    body.addView(amount,LinearLayout.LayoutParams(-1,ledgerDp(ctx,68f)).apply { topMargin=ledgerDp(ctx,7f) })
 
     personPrompt=ledgerText(if(isClaim) "کی بدهکاره؟" else "به کی بدهکاری؟",13f,Color.WHITE,500).apply {
-        setPadding(0,ledgerDp(this@showPersonEntryForm,18f),0,ledgerDp(this@showPersonEntryForm,7f))
+        setPadding(0,ledgerDp(ctx,18f),0,ledgerDp(ctx,7f))
     }
     body.addView(personPrompt)
     val person=editField("نام شخص",entry?.personName.orEmpty())
-    body.addView(person,LinearLayout.LayoutParams(-1,ledgerDp(this,48f)))
-    val recent=ExtraDb.people(this).sortedByDescending { p ->
-        ExtraDb.personEntries(this,p.id).maxOfOrNull { it.createdAt } ?: 0L
+    body.addView(person,LinearLayout.LayoutParams(-1,ledgerDp(ctx,48f)))
+    val recent=ExtraDb.people(ctx).sortedByDescending { p ->
+        ExtraDb.personEntries(ctx,p.id).maxOfOrNull { it.createdAt } ?: 0L
     }.take(6)
     val chipRow=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_RTL }
     recent.forEach { p ->
         val chip=ledgerText(p.name,11f,0xFFDDDDDD.toInt()).apply {
-            gravity=Gravity.CENTER; background=ledgerRound(this@showPersonEntryForm,0xFF1A1A1A.toInt(),18f)
-            setPadding(ledgerDp(this@showPersonEntryForm,12f),ledgerDp(this@showPersonEntryForm,9f),
-                ledgerDp(this@showPersonEntryForm,12f),ledgerDp(this@showPersonEntryForm,9f))
+            gravity=Gravity.CENTER; background=ledgerRound(ctx,0xFF1A1A1A.toInt(),18f)
+            setPadding(ledgerDp(ctx,12f),ledgerDp(ctx,9f),
+                ledgerDp(ctx,12f),ledgerDp(ctx,9f))
             setOnClickListener { person.setText(p.name); selectedPersonId=p.id }
         }
-        chipRow.addView(chip,LinearLayout.LayoutParams(-2,ledgerDp(this,40f)).apply {
-            marginEnd=ledgerDp(this@showPersonEntryForm,7f)
+        chipRow.addView(chip,LinearLayout.LayoutParams(-2,ledgerDp(ctx,40f)).apply {
+            marginEnd=ledgerDp(ctx,7f)
         })
     }
     val addChip=ledgerText("+ جدید",11f,Color.WHITE).apply {
-        gravity=Gravity.CENTER; background=ledgerRound(this@showPersonEntryForm,0xFF292929.toInt(),18f)
-        setPadding(ledgerDp(this@showPersonEntryForm,12f),ledgerDp(this@showPersonEntryForm,9f),
-            ledgerDp(this@showPersonEntryForm,12f),ledgerDp(this@showPersonEntryForm,9f))
+        gravity=Gravity.CENTER; background=ledgerRound(ctx,0xFF292929.toInt(),18f)
+        setPadding(ledgerDp(ctx,12f),ledgerDp(ctx,9f),
+            ledgerDp(ctx,12f),ledgerDp(ctx,9f))
         setOnClickListener {
             showNothingInput("شخص جدید",hint="نام شخص",positiveLabel="انتخاب") { raw ->
                 val name=raw.trim()
                 if(name.isNotBlank()) {
-                    val found=ExtraDb.people(this).firstOrNull { it.name.equals(name,true) }
+                    val found=ExtraDb.people(ctx).firstOrNull { it.name.equals(name,true) }
                     person.setText(found?.name ?: name); selectedPersonId=found?.id
                 }
             }
         }
     }
-    chipRow.addView(addChip,LinearLayout.LayoutParams(-2,ledgerDp(this,40f)))
+    chipRow.addView(addChip,LinearLayout.LayoutParams(-2,ledgerDp(ctx,40f)))
     val horizontal=android.widget.HorizontalScrollView(this).apply {
         isHorizontalScrollBarEnabled=false; layoutDirection=View.LAYOUT_DIRECTION_RTL
         addView(chipRow)
     }
-    body.addView(horizontal,LinearLayout.LayoutParams(-1,ledgerDp(this,48f)).apply {
-        topMargin=ledgerDp(this@showPersonEntryForm,8f); bottomMargin=ledgerDp(this@showPersonEntryForm,15f)
+    body.addView(horizontal,LinearLayout.LayoutParams(-1,ledgerDp(ctx,48f)).apply {
+        topMargin=ledgerDp(ctx,8f); bottomMargin=ledgerDp(ctx,15f)
     })
 
-    body.addView(ledgerText("بابت",12f,LEDGER_MUTED).apply { setPadding(0,ledgerDp(this@showPersonEntryForm,4f),0,ledgerDp(this@showPersonEntryForm,7f)) })
+    body.addView(ledgerText("بابت",12f,LEDGER_MUTED).apply { setPadding(0,ledgerDp(ctx,4f),0,ledgerDp(ctx,7f)) })
     val note=editField("مثلاً سهم کرایه ویلا",entry?.note.orEmpty())
-    body.addView(note,LinearLayout.LayoutParams(-1,ledgerDp(this,48f)))
-    body.addView(ledgerText("سررسید · اختیاری",12f,LEDGER_MUTED).apply { setPadding(0,ledgerDp(this@showPersonEntryForm,15f),0,ledgerDp(this@showPersonEntryForm,7f)) })
+    body.addView(note,LinearLayout.LayoutParams(-1,ledgerDp(ctx,48f)))
+    body.addView(ledgerText("سررسید · اختیاری",12f,LEDGER_MUTED).apply { setPadding(0,ledgerDp(ctx,15f),0,ledgerDp(ctx,7f)) })
     var due:Long?=entry?.dueAt
     val dueButton=ledgerText(due?.let { ledgerDate(it) } ?: "انتخاب تاریخ شمسی",13f,Color.WHITE).apply {
-        gravity=Gravity.CENTER; background=ledgerRound(this@showPersonEntryForm,0xFF1A1A1A.toInt(),14f)
-        setPadding(ledgerDp(this@showPersonEntryForm,12f),ledgerDp(this@showPersonEntryForm,13f),
-            ledgerDp(this@showPersonEntryForm,12f),ledgerDp(this@showPersonEntryForm,13f))
+        gravity=Gravity.CENTER; background=ledgerRound(ctx,0xFF1A1A1A.toInt(),14f)
+        setPadding(ledgerDp(ctx,12f),ledgerDp(ctx,13f),
+            ledgerDp(ctx,12f),ledgerDp(ctx,13f))
         setOnClickListener {
             val current=Calendar.getInstance().apply { timeInMillis=due ?: System.currentTimeMillis() }
-            android.app.DatePickerDialog(this@showPersonEntryForm,{ _,year,month,day ->
+            android.app.DatePickerDialog(ctx,{ _,year,month,day ->
                 val ts=Calendar.getInstance().apply {
                     set(Calendar.YEAR,year); set(Calendar.MONTH,month); set(Calendar.DAY_OF_MONTH,day)
                     set(Calendar.HOUR_OF_DAY,12); set(Calendar.MINUTE,0); set(Calendar.SECOND,0); set(Calendar.MILLISECOND,0)
@@ -427,15 +428,15 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
             },current.get(Calendar.YEAR),current.get(Calendar.MONTH),current.get(Calendar.DAY_OF_MONTH)).show()
         }
     }
-    body.addView(dueButton,LinearLayout.LayoutParams(-1,ledgerDp(this,48f)))
+    body.addView(dueButton,LinearLayout.LayoutParams(-1,ledgerDp(ctx,48f)))
     body.addView(ledgerText("پاک کردن سررسید",11f,LEDGER_MUTED).apply {
-        setPadding(0,ledgerDp(this@showPersonEntryForm,8f),0,ledgerDp(this@showPersonEntryForm,13f))
+        setPadding(0,ledgerDp(ctx,8f),0,ledgerDp(ctx,13f))
         setOnClickListener { due=null; dueButton.text="انتخاب تاریخ شمسی" }
     })
 
     val save=ledgerText(if(isClaim) "ثبت طلب" else "ثبت بدهی",14f,Color.BLACK,600).apply {
-        gravity=Gravity.CENTER; background=ledgerRound(this@showPersonEntryForm,Color.WHITE,16f)
-        setPadding(0,ledgerDp(this@showPersonEntryForm,15f),0,ledgerDp(this@showPersonEntryForm,15f))
+        gravity=Gravity.CENTER; background=ledgerRound(ctx,Color.WHITE,16f)
+        setPadding(0,ledgerDp(ctx,15f),0,ledgerDp(ctx,15f))
         setOnClickListener {
             val name=person.text.toString().trim()
             val amountValue=ledgerAmount(amount.text.toString())
@@ -443,13 +444,13 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
                 name.isBlank() -> toast("نام شخص را وارد کن")
                 amountValue<=0L -> toast("مبلغ باید بیشتر از صفر باشد")
                 entry==null -> {
-                    val chosenId=selectedPersonId?.takeIf { id -> ExtraDb.people(this).firstOrNull { it.id==id }?.name?.equals(name,true)==true }
-                    val id=ExtraDb.addPersonEntry(this,chosenId,name,if(isClaim) "claim" else "debt",amountValue,due,note.text.toString())
+                    val chosenId=selectedPersonId?.takeIf { id -> ExtraDb.people(ctx).firstOrNull { it.id==id }?.name?.equals(name,true)==true }
+                    val id=ExtraDb.addPersonEntry(ctx,chosenId,name,if(isClaim) "claim" else "debt",amountValue,due,note.text.toString())
                     if(id>0L) { dlg.dismiss(); toast("ثبت شد"); refresh(true) } else toast("ثبت انجام نشد")
                 }
                 else -> {
-                    val chosenId=selectedPersonId?.takeIf { id -> ExtraDb.people(this).firstOrNull { it.id==id }?.name?.equals(name,true)==true } ?: if(entry.personName.equals(name,true)) entry.personId else null
-                    val ok=ExtraDb.updatePersonEntry(this,entry.id,chosenId,name,amountValue,due,note.text.toString(),if(isClaim) "claim" else "debt")
+                    val chosenId=selectedPersonId?.takeIf { id -> ExtraDb.people(ctx).firstOrNull { it.id==id }?.name?.equals(name,true)==true } ?: if(entry.personName.equals(name,true)) entry.personId else null
+                    val ok=ExtraDb.updatePersonEntry(ctx,entry.id,chosenId,name,amountValue,due,note.text.toString(),if(isClaim) "claim" else "debt")
                     if(ok) { dlg.dismiss(); toast("تغییرات ذخیره شد"); refresh(true) }
                     else toast("مبلغ جدید نمی‌تواند از مجموع تسویه‌های قبلی کمتر باشد")
                 }
@@ -457,13 +458,13 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
         }
     }
     saveButton=save
-    body.addView(save,LinearLayout.LayoutParams(-1,ledgerDp(this,52f)).apply { topMargin=ledgerDp(this@showPersonEntryForm,17f) })
+    body.addView(save,LinearLayout.LayoutParams(-1,ledgerDp(ctx,52f)).apply { topMargin=ledgerDp(ctx,17f) })
     if(entry!=null) body.addView(ledgerText("حذف مورد",12f,LEDGER_RED).apply {
-        gravity=Gravity.CENTER; setPadding(0,ledgerDp(this@showPersonEntryForm,16f),0,ledgerDp(this@showPersonEntryForm,8f))
+        gravity=Gravity.CENTER; setPadding(0,ledgerDp(ctx,16f),0,ledgerDp(ctx,8f))
         setOnClickListener {
             showNothingConfirm("حذف مورد","این مورد و تاریخچه تسویه‌های آن برای همیشه حذف می‌شوند. ادامه می‌دهی؟",
                 positive="حذف",negative="انصراف") {
-                if(ExtraDb.deletePersonEntry(this,entry.id)) { dlg.dismiss(); toast("مورد حذف شد"); refresh(true) }
+                if(ExtraDb.deletePersonEntry(ctx,entry.id)) { dlg.dismiss(); toast("مورد حذف شد"); refresh(true) }
                 else toast("حذف انجام نشد")
             }
         }
