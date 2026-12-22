@@ -373,96 +373,60 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         card.clipChildren = true
         card.clipToPadding = true
 
-        // هدر کارت
+        // هدر گروه: نام سرویس در راست، مانده در چپ و جداکننده‌ی ظریف
         val head = LinearLayout(act).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(iDp(act, 14f), iDp(act, 16f), iDp(act, 14f), iDp(act, 14f))
+            setPadding(iDp(act, 14f), iDp(act, 16f), iDp(act, 14f), 0)
         }
-        val row1 = LinearLayout(act).apply {
+        val providerRow = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
         }
-        val providerTitleRow = LinearLayout(act).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-        }
-        providerTitleRow.addView(View(act).apply {
-            background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.OVAL
-                setColor(ReportTokens.red)
-            }
-        }, LinearLayout.LayoutParams(iDp(act, 8f), iDp(act, 8f)).apply {
-            marginEnd = iDp(act, 8f)
-        })
-        providerTitleRow.addView(TextView(act).apply {
+        providerRow.addView(TextView(act).apply {
             text = providerName
             setTextColor(ReportTokens.text)
-            textSize = 16f
-            typeface = act.fontText(400)
+            textSize = 18f
+            typeface = act.fontText(600)
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-        })
+        }, LinearLayout.LayoutParams(0, -2, 1f))
 
-        row1.addView(providerTitleRow, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-
-        val totalRemain = items.fold(0L) { total, inst -> saturatingAdd(total, inst.remainingAmount()) }
-        row1.addView(TextView(act).apply {
-            text = iFmt(totalRemain)
-            setTextColor(Color.parseColor("#AAAAAA"))
-            textSize = 12f
-            typeface = act.fontMono()
-            layoutDirection = View.LAYOUT_DIRECTION_LTR
-            gravity = Gravity.LEFT
-        })
-        head.addView(row1)
-
-        // ردیف دوم (تعداد باقی‌مانده واقعی)
-        val row2 = LinearLayout(act).apply {
+        val totalRemain = items.fold(0L) { total, inst ->
+            saturatingAdd(total, inst.remainingAmount())
+        }
+        val remainingLabel = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(0, iDp(act, 10f), 0, 0)
         }
-        // تعداد واقعی اقساط پرداخت‌نشده، نه تعداد قراردادهای فعال
-        val remainingCount = items.filter(::isInstallmentScheduleValid).sumOf {
-            (it.totalCount - it.paidCount).coerceAtLeast(0).toLong()
-        }
-        row2.addView(TextView(act).apply {
-            text = iNumericText(if (remainingCount == 0L) "تسویه شد" else "باقی‌مانده · ${iFa(remainingCount)} قسط", act.fontMono())
-            setTextColor(Color.parseColor("#777777"))
-            textSize = 12f
+        remainingLabel.addView(TextView(act).apply {
+            text = "مانده"
+            setTextColor(Color.parseColor("#8C8C8C"))
+            textSize = 13f
             typeface = act.fontText(400)
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-
-        val validItems = items.filter(::isInstallmentScheduleValid)
-        val unpaidItems = validItems.filter { it.paidCount < it.totalCount }
-        val hasInvalidItems = items.any { !isInstallmentScheduleValid(it) }
-        val nextDue = unpaidItems.minByOrNull { it.firstDueTs }
-        row2.addView(TextView(act).apply {
-            text = when {
-                nextDue != null -> installmentDueDate(nextDue.firstDueTs)?.let { jd ->
-                    iNumericText("بعدی ${iFa(jd.jd)} ${Jalali.monthName(jd.jm)}", act.fontMono())
-                } ?: "سررسید نامعتبر"
-                unpaidItems.isNotEmpty() || hasInvalidItems -> "اطلاعات قسط نامعتبر"
-                else -> "تسویه شد"
-            }
-            setTextColor(Color.parseColor("#777777"))
-            textSize = 12f
-            typeface = act.fontText(400)
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
         })
-        head.addView(row2)
-
+        remainingLabel.addView(TextView(act).apply {
+            text = iFmt(totalRemain)
+            setTextColor(Color.parseColor("#8C8C8C"))
+            textSize = 15f
+            typeface = act.fontMono()
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+        }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = iDp(act, 5f) })
+        providerRow.addView(remainingLabel)
+        head.addView(providerRow)
+        head.addView(View(act).apply {
+            setBackgroundColor(Color.parseColor("#242424"))
+        }, LinearLayout.LayoutParams(-1, iDp(act, 1f)).apply {
+            topMargin = iDp(act, 22f)
+        })
         card.addView(head)
 
         // کارت‌های قسط
         val body = LinearLayout(act).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(iDp(act, 14f), 0, iDp(act, 14f), iDp(act, 4f))
+            setPadding(iDp(act, 14f), iDp(act, 22f), iDp(act, 14f), iDp(act, 4f))
         }
         for (inst in items.sortedBy { it.firstDueTs }) {
             val itemView = buildInstallmentCard(inst, providerName, act) { _ ->
@@ -885,23 +849,27 @@ private fun buildInstallmentCard(
         orientation = LinearLayout.VERTICAL
         layoutDirection = View.LAYOUT_DIRECTION_RTL
         background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
-        setPadding(iDp(act, 4f), iDp(act, 14f), iDp(act, 4f), iDp(act, 14f))
     }
+    val valid = isInstallmentScheduleValid(inst)
+    val hasRemaining = valid && inst.paidCount < inst.totalCount
+    val daysUntilNext = if (hasRemaining) installmentDaysUntil(inst.firstDueTs) else Int.MAX_VALUE
+    val urgent = hasRemaining && daysUntilNext <= 3
+    val nextDate = if (valid) installmentDueDate(inst.firstDueTs) else null
+    val remainingCount = (inst.totalCount - inst.paidCount).coerceAtLeast(0)
 
-    val row1 = LinearLayout(act).apply {
+    // عنوان خرید در راست، نشانگر وضعیت و دکمه ویرایش در چپ.
+    val titleRow = LinearLayout(act).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         layoutDirection = View.LAYOUT_DIRECTION_RTL
     }
-    val purchaseTitleRow = LinearLayout(act).apply {
+    val titleGroup = LinearLayout(act).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         layoutDirection = View.LAYOUT_DIRECTION_RTL
     }
-    val scheduleValid = isInstallmentScheduleValid(inst)
-    val daysUntilNext = if (scheduleValid && inst.paidCount < inst.totalCount) installmentDaysUntil(inst.firstDueTs) else Int.MAX_VALUE
-    if (daysUntilNext <= 3) {
-        purchaseTitleRow.addView(FrameLayout(act).apply {
+    if (urgent) {
+        titleGroup.addView(FrameLayout(act).apply {
             addView(View(act).apply {
                 background = android.graphics.drawable.GradientDrawable().apply {
                     shape = android.graphics.drawable.GradientDrawable.OVAL
@@ -912,173 +880,129 @@ private fun buildInstallmentCard(
             marginEnd = iDp(act, 4f)
         })
     }
-    purchaseTitleRow.addView(TextView(act).apply {
-        text = (inst.title ?: "").ifBlank { "قسط" }
-        setTextColor(ReportTokens.text); textSize = 18f; typeface = act.fontText(600)
-    })
-    purchaseTitleRow.addView(FrameLayout(act).apply {
-        background = roundBg(NC.CHIP, 0, 10)
-        contentDescription = "ویرایش ${inst.title ?: "قسط"}"
-        addView(IconView(act).apply { kind = "pencil"; color = Color.WHITE; boxed = false },
-            FrameLayout.LayoutParams(iDp(act, 16f), iDp(act, 16f), Gravity.CENTER))
-        setOnClickListener { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); act.showInstallmentEditSheet(inst) }
-    }, LinearLayout.LayoutParams(iDp(act, 30f), iDp(act, 30f)).apply { marginStart = iDp(act, 8f) })
-    row1.addView(purchaseTitleRow, LinearLayout.LayoutParams(0, -2, 1f))
-    row1.addView(TextView(act).apply {
-        text = iFmt(inst.instAmount); setTextColor(ReportTokens.text); textSize = 20f
-        typeface = act.fontMono(); layoutDirection = View.LAYOUT_DIRECTION_LTR
-    })
-    card.addView(row1)
-    val nextDate = installmentDueDate(inst.firstDueTs)?.let { "${iFa(it.jd)} ${Jalali.monthName(it.jm)}" } ?: "نامعتبر"
-    card.addView(TextView(act).apply {
-        text = "$providerName · بعدی $nextDate · ${iFa((inst.totalCount - inst.paidCount).coerceAtLeast(0))} قسط مانده"
-        setTextColor(Color.parseColor("#8C8C8C")); textSize = 13f; typeface = act.fontText(400)
-        setPadding(0, iDp(act, 5f), 0, 0)
-    })
-    val seg = SegmentBarView(act).apply {
-        total = inst.totalCount.coerceAtLeast(0)
-        paid = inst.paidCount.coerceAtLeast(0)
-        this.daysUntilNext = daysUntilNext
-    }
-    card.addView(seg, LinearLayout.LayoutParams(
-        LinearLayout.LayoutParams.MATCH_PARENT,
-        iDp(act, 10f)
-    ).apply {
-        topMargin = iDp(act, 12f)
-        bottomMargin = iDp(act, 10f)
-    })
+    titleGroup.addView(TextView(act).apply {
+        text = inst.title.ifBlank { "قسط" }
+        setTextColor(ReportTokens.text)
+        textSize = 19f
+        typeface = act.fontText(600)
+        includeFontPadding = false
+    }, LinearLayout.LayoutParams(0, -2, 1f))
+    titleRow.addView(titleGroup, LinearLayout.LayoutParams(0, -2, 1f))
 
-    // ردیف آخر
-    val row2 = LinearLayout(act).apply {
+    val editButton = FrameLayout(act).apply {
+        background = roundBg(NC.CHIP, 0, 12)
+        contentDescription = "ویرایش ${inst.title}"
+        isClickable = true
+        isFocusable = true
+        addView(IconView(act).apply {
+            kind = "pencil"
+            color = Color.WHITE
+            boxed = false
+        }, FrameLayout.LayoutParams(iDp(act, 18f), iDp(act, 18f), Gravity.CENTER))
+        setOnClickListener {
+            performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            act.showInstallmentEditSheet(inst)
+        }
+    }
+    titleRow.addView(editButton, LinearLayout.LayoutParams(iDp(act, 44f), iDp(act, 44f)).apply {
+        marginStart = iDp(act, 8f)
+    })
+    card.addView(titleRow)
+
+    // توضیح سررسید، زیر عنوان و کاملاً راست‌چین.
+    if (valid) {
+        val subtitle = LinearLayout(act).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(0, iDp(act, 12f), 0, 0)
+        }
+        subtitle.addView(TextView(act).apply {
+            text = "بعدی"
+            setTextColor(Color.parseColor("#8C8C8C"))
+            textSize = 14f
+            typeface = act.fontText(400)
+        })
+        if (nextDate != null) {
+            subtitle.addView(TextView(act).apply {
+                text = "${iFa(nextDate.jd)} ${Jalali.monthName(nextDate.jm)}"
+                setTextColor(Color.parseColor("#8C8C8C"))
+                textSize = 14f
+                typeface = act.fontText(400)
+            }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = iDp(act, 5f) })
+        }
+        subtitle.addView(TextView(act).apply {
+            text = "${iFa(remainingCount)} قسط مانده"
+            setTextColor(Color.parseColor("#8C8C8C"))
+            textSize = 14f
+            typeface = act.fontText(400)
+        }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = iDp(act, 10f) })
+        card.addView(subtitle)
+    }
+
+    // مبلغ و خط‌کش در یک ردیف: مبلغ چپ، تیک‌ها راست.
+    val amountAndRuler = LinearLayout(act).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         layoutDirection = View.LAYOUT_DIRECTION_RTL
+        setPadding(0, iDp(act, 30f), 0, 0)
     }
-    val progress = StringBuilder()
-    if (!scheduleValid) {
-        progress.append("اطلاعات قسط نامعتبر")
-    } else {
-        progress.append("${iFa(inst.paidCount)} از ${iFa(inst.totalCount)} پرداخت‌شده")
-        if (inst.paidCount < inst.totalCount) {
-            val dueDate = installmentDueDate(inst.firstDueTs)
-            if (dueDate != null) {
-                progress.append(" · بعدی ${iFa(dueDate.jd)} ${Jalali.monthName(dueDate.jm)}")
-            }
-        }
+    val ruler = SegmentBarView(act).apply {
+        total = if (valid) inst.totalCount else 0
+        paid = if (valid) inst.paidCount else 0
+        this.daysUntilNext = daysUntilNext
     }
-    row2.addView(TextView(act).apply {
-        text = iNumericText(progress.toString(), act.fontMono())
-        setTextColor(Color.parseColor("#777777"))
+    amountAndRuler.addView(ruler, LinearLayout.LayoutParams(iDp(act, 112f), iDp(act, 30f)))
+    val amountColumn = LinearLayout(act).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.LEFT
+        layoutDirection = View.LAYOUT_DIRECTION_LTR
+    }
+    amountColumn.addView(TextView(act).apply {
+        text = iFmt(inst.instAmount)
+        setTextColor(ReportTokens.text)
+        textSize = 22f
+        typeface = act.fontMono()
+        layoutDirection = View.LAYOUT_DIRECTION_LTR
+        includeFontPadding = false
+    })
+    amountColumn.addView(TextView(act).apply {
+        text = if (valid) "${iFa(inst.paidCount)} از ${iFa(inst.totalCount)} پرداخت‌شده" else "اطلاعات قسط نامعتبر"
+        setTextColor(Color.parseColor("#8C8C8C"))
         textSize = 12f
         typeface = act.fontText(400)
         layoutDirection = View.LAYOUT_DIRECTION_RTL
-    }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        includeFontPadding = false
+        setPadding(0, iDp(act, 7f), 0, 0)
+    })
+    amountAndRuler.addView(amountColumn, LinearLayout.LayoutParams(0, -2, 1f).apply {
+        marginStart = iDp(act, 8f)
+    })
+    card.addView(amountAndRuler)
 
-    if (scheduleValid && inst.paidCount < inst.totalCount) {
-        row2.addView(TextView(act).apply {
-            text = "پرداخت قسط"
-            setTextColor(Color.parseColor("#DDDDDD"))
-            textSize = 12f
-            typeface = act.fontText(400)
-            setPadding(iDp(act, 12f), iDp(act, 5f), iDp(act, 12f), iDp(act, 5f))
-            background = roundBg(Color.TRANSPARENT, Color.parseColor("#333333"), 8)
-            setOnClickListener {
-                try {
-                    performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                    val isFinalPayment = inst.paidCount + 1 >= inst.totalCount
-                    act.showInstallmentPaymentSheet(
-                        inst,
-                        confirmPayment = { onPay(isFinalPayment) },
-                        onPaid = {
-                            var scrollY = 0
-                            var parent: android.view.ViewParent? = card.parent
-                            while (parent != null) {
-                                if (parent is ScrollView) { scrollY = parent.scrollY; break }
-                                parent = parent.parent
-                            }
-                            if (isFinalPayment) {
-                                row2.removeView(this)
-                                card.addView(TextView(act).apply {
-                                    text = "این قسط کامل تسویه شد"
-                                    setTextColor(Color.parseColor("#999999"))
-                                    textSize = 12f
-                                    typeface = act.fontText(400)
-                                    layoutDirection = View.LAYOUT_DIRECTION_RTL
-                                    setPadding(0, iDp(act, 8f), 0, 0)
-                                })
-                                Handler(Looper.getMainLooper()).postDelayed({
-                                    card.animate().alpha(0f).setDuration(180).withEndAction {
-                                        act.refresh(true, scrollY)
-                                    }.start()
-                                }, 3000)
-                            } else {
-                                act.refresh(true, scrollY)
-                            }
-                        }
-                    )
-                } catch (t: Throwable) {
-                    android.util.Log.e("INST_CRASH", "payment click error", t)
-                }
+    if (hasRemaining) {
+        // firstDueTs همیشه تاریخ قسط بعدیِ پرداخت‌نشده است؛ برای تاریخچه،
+        // به تعداد اقساط پرداخت‌شده به عقب برمی‌گردیم.
+        var firstDue = inst.firstDueTs
+        repeat(inst.paidCount) {
+            firstDue = try {
+                advanceInstallmentDue(firstDue, -inst.intervalDays, inst.anchorDay)
+            } catch (_: IllegalArgumentException) {
+                firstDue
             }
-        })
-    } else if (scheduleValid) {
-        // جمله «قسط تسویه شد» زیر نوار، با محو شدن بعد از ۳ ثانیه
-        val tvDone = TextView(act).apply {
-            text = "قسط تسویه شد"
-            setTextColor(Color.parseColor("#777777"))
-            textSize = 12f
-            typeface = act.fontText(400)
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(0, iDp(act, 6f), 0, 0)
-            alpha = 1f
         }
-        card.addView(tvDone)
-        val h = Handler(Looper.getMainLooper())
-        h.postDelayed({
-            try {
-                tvDone.animate().alpha(0f).setDuration(400).start()
-            } catch (_: Throwable) {}
-        }, 3000)
-    } else {
-        card.addView(TextView(act).apply {
-            text = "اطلاعات قسط نامعتبر است"
-            setTextColor(Color.parseColor("#999999"))
-            textSize = 12f
-            typeface = act.fontText(400)
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(0, iDp(act, 6f), 0, 0)
-        })
-    }
-    card.addView(row2)
-    if (scheduleValid && inst.paidCount < inst.totalCount) {
+
         val details = FrameLayout(act).apply {
-            visibility = View.GONE
-            setPadding(0, iDp(act, 8f), 0, 0)
+            visibility = View.VISIBLE
+            setPadding(0, iDp(act, 28f), 0, 0)
         }
         val timelineRows = LinearLayout(act).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
         }
-        val total = inst.totalCount.coerceAtLeast(0)
-        val visibleStart = (total - 120).coerceAtLeast(0)
-        var dueForRow = inst.firstDueTs
-        val reverseCount = (inst.paidCount - visibleStart).coerceAtLeast(0)
-        repeat(reverseCount) {
-            dueForRow = try {
-                advanceInstallmentDue(dueForRow, -inst.intervalDays, inst.anchorDay)
-            } catch (_: IllegalArgumentException) {
-                dueForRow
-            }
-        }
-        val forwardCount = (visibleStart - inst.paidCount).coerceAtLeast(0)
-        repeat(forwardCount) {
-            dueForRow = try {
-                advanceInstallmentDue(dueForRow, inst.intervalDays, inst.anchorDay)
-            } catch (_: IllegalArgumentException) {
-                dueForRow
-            }
-        }
-        for (index in visibleStart until total) {
+        val rowViews = ArrayList<View>()
+        var dueForRow = firstDue
+        for (index in 0 until inst.totalCount) {
             val date = installmentDueDate(dueForRow) ?: break
             val isPaid = index < inst.paidCount
             val isNext = index == inst.paidCount
@@ -1087,7 +1011,10 @@ private fun buildInstallmentCard(
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 layoutDirection = View.LAYOUT_DIRECTION_RTL
-                setPadding(0, iDp(act, 7f), 0, iDp(act, 7f))
+                setPadding(0, iDp(act, 9f), 0, iDp(act, 9f))
+                isClickable = isNext
+                isFocusable = isNext
+                contentDescription = if (isNext) "برای پرداخت قسط بعدی لمس کن" else null
             }
             val marker = FrameLayout(act)
             val markerShape = android.graphics.drawable.GradientDrawable().apply {
@@ -1104,7 +1031,7 @@ private fun buildInstallmentCard(
             }
             marker.addView(View(act).apply { background = markerShape },
                 FrameLayout.LayoutParams(iDp(act, 14f), iDp(act, 14f), Gravity.CENTER))
-            row.addView(marker, LinearLayout.LayoutParams(iDp(act, 16f), iDp(act, 24f)))
+            row.addView(marker, LinearLayout.LayoutParams(iDp(act, 16f), iDp(act, 44f)))
 
             val info = LinearLayout(act).apply {
                 orientation = LinearLayout.VERTICAL
@@ -1113,7 +1040,7 @@ private fun buildInstallmentCard(
             info.addView(TextView(act).apply {
                 text = "${iFa(date.jd)} ${Jalali.monthName(date.jm)} ${iFa(date.jy)}"
                 setTextColor(ReportTokens.text)
-                textSize = 15f
+                textSize = 18f
                 typeface = act.fontText(600)
                 gravity = Gravity.RIGHT
                 includeFontPadding = false
@@ -1122,7 +1049,7 @@ private fun buildInstallmentCard(
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 layoutDirection = View.LAYOUT_DIRECTION_RTL
-                setPadding(0, iDp(act, 3f), 0, 0)
+                setPadding(0, iDp(act, 4f), 0, 0)
             }
             meta.addView(TextView(act).apply {
                 text = "قسط ${iFa(index + 1)} از ${iFa(inst.totalCount)}"
@@ -1159,10 +1086,26 @@ private fun buildInstallmentCard(
                 layoutDirection = View.LAYOUT_DIRECTION_LTR
                 gravity = Gravity.LEFT or Gravity.CENTER_VERTICAL
             })
+
+            if (isNext) {
+                row.setOnClickListener {
+                    performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    val finalPayment = inst.paidCount + 1 >= inst.totalCount
+                    act.showInstallmentPaymentSheet(
+                        inst,
+                        confirmPayment = { onPay(finalPayment) },
+                        onPaid = {
+                            act.toast("پرداخت قسط ثبت شد")
+                            act.refresh(true)
+                        }
+                    )
+                }
+            }
             timelineRows.addView(row, LinearLayout.LayoutParams(-1, -2).apply {
-                bottomMargin = iDp(act, 3f)
+                bottomMargin = iDp(act, 5f)
             })
-            if (index < total - 1) {
+            rowViews.add(row)
+            if (index < inst.totalCount - 1) {
                 dueForRow = try {
                     advanceInstallmentDue(dueForRow, inst.intervalDays, inst.anchorDay)
                 } catch (_: IllegalArgumentException) {
@@ -1170,29 +1113,51 @@ private fun buildInstallmentCard(
                 }
             }
         }
-        val timelineRail = View(act).apply {
+
+        val rail = View(act).apply {
             background = android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(Color.parseColor("#333333"), Color.parseColor("#333333"), Color.TRANSPARENT)
             )
         }
-        details.addView(timelineRail, FrameLayout.LayoutParams(iDp(act, 1f), -1, Gravity.RIGHT).apply {
+        details.addView(rail, FrameLayout.LayoutParams(iDp(act, 1f), -1, Gravity.RIGHT).apply {
             rightMargin = iDp(act, 7f)
+            topMargin = iDp(act, 24f)
         })
         details.addView(timelineRows, FrameLayout.LayoutParams(-1, -2))
-        val toggle = TextView(act).apply {
-            text = "نمایش اقساط باقی‌مانده ↓"; textSize = 12f
-            setTextColor(Color.parseColor("#8C8C8C")); typeface = act.fontText(400)
-            setPadding(0, iDp(act, 8f), 0, iDp(act, 4f))
-            setOnClickListener {
-                details.visibility = if (details.visibility == View.VISIBLE) View.GONE else View.VISIBLE
-                text = if (details.visibility == View.VISIBLE) "بستن فهرست ↑" else "نمایش اقساط باقی‌مانده ↓"
-            }
-        }
-        card.addView(toggle); card.addView(details)
-    }
 
-    card.isLongClickable = false
+        val initiallyVisible = 2
+        rowViews.forEachIndexed { index, view ->
+            if (index >= initiallyVisible) view.visibility = View.GONE
+        }
+        card.addView(details)
+
+        if (rowViews.size > initiallyVisible) {
+            val toggle = TextView(act).apply {
+                text = "نمایش همه‌ی ${iFa(inst.totalCount)} قسط ↓"
+                textSize = 12f
+                setTextColor(Color.parseColor("#8C8C8C"))
+                typeface = act.fontText(400)
+                setPadding(0, iDp(act, 7f), 0, iDp(act, 8f))
+                setOnClickListener {
+                    val expand = rowViews.any { it.visibility == View.GONE }
+                    rowViews.forEachIndexed { index, view ->
+                        view.visibility = if (expand || index < initiallyVisible) View.VISIBLE else View.GONE
+                    }
+                    text = if (expand) "نمایش دو قسط ↑" else "نمایش همه‌ی ${iFa(inst.totalCount)} قسط ↓"
+                }
+            }
+            card.addView(toggle)
+        }
+    } else {
+        card.addView(TextView(act).apply {
+            text = if (valid) "تمام اقساط پرداخت شده" else "اطلاعات قسط نامعتبر است"
+            setTextColor(Color.parseColor("#8C8C8C"))
+            textSize = 12f
+            typeface = act.fontText(400)
+            setPadding(0, iDp(act, 16f), 0, 0)
+        })
+    }
 
     return card
 }
@@ -1339,50 +1304,46 @@ private class SegmentBarView(private val c: android.content.Context) : View(c) {
     var paid = 0
     var daysUntilNext = Int.MAX_VALUE
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val radius = iDpf(c, 1.5f)
+    private val radius = iDpf(c, 1.2f)
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        if (total <= 0) return
+        if (total <= 0 || width <= 0 || height <= 0) return
         val w = width.toFloat()
         val h = height.toFloat()
-        if (w <= 0f || h <= 0f) return
+        val gap = iDpf(c, if (total >= 24) 2f else 8f)
+        val tickWidth = ((w - gap * (total - 1)) / total).coerceAtLeast(iDpf(c, 1.2f))
+        val shortHeight = iDpf(c, 8f).coerceAtMost(h)
+        val longHeight = iDpf(c, 27f).coerceAtMost(h)
 
-        // Up to 24 readable marks; larger plans are grouped into 24 proportional slots.
-        val slots = minOf(total, 24)
-        val gap = iDpf(c, 3f).coerceAtMost(w / (slots * 3f))
-        val slotWidth = (w - gap * (slots - 1)) / slots
-        val shortHeight = iDpf(c, 4f).coerceAtMost(h)
-        val longHeight = h
-        for (slot in 0 until slots) {
-            val firstIndex = slot * total / slots
-            val lastIndex = ((slot + 1) * total / slots - 1).coerceAtLeast(firstIndex)
-            val containsNext = paid in firstIndex..lastIndex
-            val allPaid = lastIndex < paid
-            val overdue = containsNext && daysUntilNext < 0
-            val urgent = containsNext && daysUntilNext in 0..3
-            val current = containsNext
-            val markHeight = if (current) longHeight else shortHeight
-            val left = w - (slot + 1) * slotWidth - slot * gap
-            val rect = RectF(left, h - markHeight, left + slotWidth, h)
+        for (index in 0 until total) {
+            val isPaid = index < paid
+            val isNext = index == paid
+            val overdue = isNext && daysUntilNext < 0
+            val urgent = isNext && daysUntilNext in 0..3
+            val markHeight = if (isNext) longHeight else shortHeight
+            val right = w - index * (tickWidth + gap)
+            val rect = RectF(right - tickWidth, h - markHeight, right, h)
             p.style = Paint.Style.FILL
             p.color = when {
-                allPaid -> Color.WHITE
+                isPaid -> Color.WHITE
                 overdue || urgent -> Color.parseColor("#FF2D3A")
-                current -> Color.WHITE
+                isNext -> Color.WHITE
                 else -> Color.parseColor("#555555")
             }
             canvas.drawRoundRect(rect, radius, radius, p)
             if (overdue) {
                 canvas.save()
                 canvas.clipRect(rect)
-                p.color = Color.parseColor("#551010")
+                p.color = Color.parseColor("#FF2D3A")
+                p.alpha = 170
                 p.strokeWidth = iDpf(c, 1f)
                 var x = rect.left - markHeight
                 while (x < rect.right + markHeight) {
                     canvas.drawLine(x, rect.bottom, x + markHeight, rect.top, p)
                     x += iDpf(c, 3f)
                 }
+                p.alpha = 255
                 canvas.restore()
             }
         }
