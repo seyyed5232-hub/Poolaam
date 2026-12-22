@@ -26,7 +26,7 @@ internal fun Dialog.showSmoothSheet() {
             .start()
         ValueAnimator.ofFloat(0f, targetDim).apply {
             duration = 360L
-            interpolator = PathInterpolator(0.18f, 0.88f, 0.24f, 1f)
+            setInterpolator(PathInterpolator(0.18f, 0.88f, 0.24f, 1f))
             addUpdateListener { animator ->
                 dialogWindow.attributes = dialogWindow.attributes.apply {
                     dimAmount = animator.animatedValue as Float
