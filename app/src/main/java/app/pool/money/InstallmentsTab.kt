@@ -1226,6 +1226,9 @@ private class InstallmentForecastView(
     private var dragged = false
     private var scrollOffset = 0f
     private var snapAnimator: ValueAnimator? = null
+    private var growAnimator: ValueAnimator? = null
+    private var hasStartedGrow = false
+    private var growElapsedMs = 0f
     private val monthStep get() = iDpf(context, 56f)
     private val horizontalPadding get() = iDpf(context, 8f)
     private val contentWidth: Float
@@ -1235,6 +1238,40 @@ private class InstallmentForecastView(
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         scrollOffset = maxScroll
+        if (w > 0 && h > 0 && !hasStartedGrow) {
+            hasStartedGrow = true
+            val motionOff = try {
+                android.provider.Settings.Global.getFloat(
+                    context.contentResolver,
+                    android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+                    1f
+                ) == 0f
+            } catch (_: Throwable) { false }
+            if (motionOff || months.isEmpty()) {
+                growElapsedMs = Float.MAX_VALUE
+            } else {
+                val staggerMs = 35L
+                val columnDurationMs = 420L
+                val totalDuration = columnDurationMs + (months.size - 1).coerceAtLeast(0) * staggerMs
+                growElapsedMs = 0f
+                growAnimator?.cancel()
+                growAnimator = ValueAnimator.ofFloat(0f, totalDuration.toFloat()).apply {
+                    duration = totalDuration
+                    interpolator = android.view.animation.LinearInterpolator()
+                    addUpdateListener {
+                        growElapsedMs = it.animatedValue as Float
+                        invalidate()
+                    }
+                    start()
+                }
+            }
+        }
+    }
+
+    override fun onDetachedFromWindow() {
+        growAnimator?.cancel()
+        snapAnimator?.cancel()
+        super.onDetachedFromWindow()
     }
 
     private fun snapToNearestMonth() {
@@ -1343,8 +1380,15 @@ private class InstallmentForecastView(
         months.forEachIndexed { index, month ->
             val x = contentWidth - pad - slot * (index + 0.5f)
             val amount = month.amount.coerceAtLeast(0L)
-            val y = if (amount == 0L) bottom else bottom - plotHeight *
+            val targetY = if (amount == 0L) bottom else bottom - plotHeight *
                 (amount.toDouble() / maxAmount.toDouble()).toFloat().coerceIn(0f, 1f)
+            // Each column grows from the baseline with a subtle stagger. The
+            // endpoint marker follows the line so it never pops in separately.
+            val columnProgress = if (growElapsedMs == Float.MAX_VALUE) 1f else {
+                val raw = ((growElapsedMs - index * 35f) / 420f).coerceIn(0f, 1f)
+                1f - (1f - raw) * (1f - raw) * (1f - raw)
+            }
+            val y = bottom + (targetY - bottom) * columnProgress
             val isSelected = selected != null && index == selectedIndex
             val isCurrentMonth = index == 0
             linePaint.style = Paint.Style.STROKE
