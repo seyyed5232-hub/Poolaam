@@ -90,7 +90,11 @@ internal fun MainActivity.buildInstallmentHistory(c: LinearLayout) {
             .sortedWith(compareBy<ExtraDb.PersonSettlement> { it.settledAt }.thenBy { it.id })
         val finalSettlementId = if (entry.remainingAmount == 0L) settlements.lastOrNull()?.id else null
         settlements.forEach { settlement ->
-            val isFinal = settlement.id == finalSettlementId
+            val isFinal = if (settlement.remainingAfter >= 0L) {
+                settlement.remainingAfter == 0L
+            } else {
+                settlement.id == finalSettlementId
+            }
             val isDebt = (settlement.direction.ifBlank { entry.direction }) == "debt"
             val personName = settlement.personName.ifBlank { entry.personName }
             val title = if (isDebt) "تسویه بدهی با $personName" else "دریافت از $personName"
