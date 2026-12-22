@@ -232,6 +232,7 @@ internal fun MainActivity.buildInstallmentHistory(c: LinearLayout) {
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
+            clipChildren = false
             setPadding(0, 0, historyDp(this@buildInstallmentHistory, 17f), 0)
         }
 
@@ -272,6 +273,7 @@ internal fun MainActivity.buildInstallmentHistory(c: LinearLayout) {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
                     layoutDirection = View.LAYOUT_DIRECTION_RTL
+                    clipChildren = false
                     setPadding(0, historyDp(this@buildInstallmentHistory, 14f), 0, historyDp(this@buildInstallmentHistory, 8f))
                 }
                 dayRow.addView(View(this).apply {
