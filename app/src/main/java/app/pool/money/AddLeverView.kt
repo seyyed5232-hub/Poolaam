@@ -106,7 +106,7 @@ class AddLeverView(c: Context) : FrameLayout(c) {
         for (i in 0..2) {
             val tv = TextView(c).apply {
                 text = names[i]
-                textSize = 14f
+                textSize = PoolTypography.BODY
                 typeface = try { context.fontText(400) } catch (_: Throwable) { android.graphics.Typeface.DEFAULT }
                 setTextColor(labelIdle)
                 layoutDirection = LAYOUT_DIRECTION_LTR
@@ -131,7 +131,7 @@ class AddLeverView(c: Context) : FrameLayout(c) {
         // کپشن بالای اهرم
         caption = TextView(c).apply {
             text = "بکش به چپ"
-            textSize = 12f
+            textSize = PoolTypography.CAPTION
             typeface = try { context.fontText(400) } catch (_: Throwable) { android.graphics.Typeface.DEFAULT }
             setTextColor(captionColor)
             gravity = Gravity.CENTER
