@@ -84,6 +84,14 @@ object ExtraDb {
     )
     data class InstallmentCategory(val id: Long, val name: String)
     data class Person(val id: Long, val name: String, val amount: Long)
+    data class PersonEntry(
+        val id: Long, val personId: Long, val personName: String, val direction: String,
+        val originalAmount: Long, val remainingAmount: Long, val createdAt: Long,
+        val dueAt: Long?, val note: String
+    )
+    data class PersonSettlement(
+        val id: Long, val entryId: Long, val amount: Long, val settledAt: Long, val note: String
+    )
     data class Asset(val id: Long, val kind: String, val amount: Long)
 
     private fun db(c: Context) = Db.get(c).writableDatabase
@@ -205,6 +213,37 @@ object ExtraDb {
 
             d.execSQL("CREATE TABLE IF NOT EXISTS budgets (ym INTEGER PRIMARY KEY, amount INTEGER NOT NULL)")
             d.execSQL("CREATE TABLE IF NOT EXISTS people (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, amount INTEGER NOT NULL)")
+            d.execSQL(
+                "CREATE TABLE IF NOT EXISTS person_entries (" +
+                    "id INTEGER PRIMARY KEY AUTOINCREMENT, person_id INTEGER NOT NULL, direction TEXT NOT NULL CHECK(direction IN ('debt','claim')), " +
+                    "original_amount INTEGER NOT NULL CHECK(original_amount>0), remaining_amount INTEGER NOT NULL CHECK(remaining_amount>=0), " +
+                    "created_at INTEGER NOT NULL, due_at INTEGER, note TEXT NOT NULL DEFAULT '')"
+            )
+            d.execSQL("CREATE INDEX IF NOT EXISTS person_entries_person ON person_entries(person_id,created_at,id)")
+            d.execSQL("CREATE INDEX IF NOT EXISTS person_entries_due ON person_entries(due_at,remaining_amount)")
+            d.execSQL(
+                "CREATE TABLE IF NOT EXISTS person_settlements (" +
+                    "id INTEGER PRIMARY KEY AUTOINCREMENT, entry_id INTEGER NOT NULL, amount INTEGER NOT NULL CHECK(amount>0), " +
+                    "settled_at INTEGER NOT NULL, note TEXT NOT NULL DEFAULT '')"
+            )
+            d.execSQL("CREATE INDEX IF NOT EXISTS person_settlements_entry ON person_settlements(entry_id,settled_at,id)")
+            if (!migrationApplied("person_ledger_v1", "person_ledger_v1")) {
+                val legacyRows = ArrayList<Triple<Long, Long, String>>()
+                d.rawQuery("SELECT id,amount,name FROM people WHERE amount<>0", null).use { cur ->
+                    while (cur.moveToNext()) legacyRows.add(Triple(cur.getLong(0), cur.getLong(1), cur.getString(2)))
+                }
+                legacyRows.forEach { (personId, signedAmount, _) ->
+                    val magnitude = if (signedAmount == Long.MIN_VALUE) Long.MAX_VALUE else kotlin.math.abs(signedAmount)
+                    if (magnitude > 0L) {
+                        d.execSQL(
+                            "INSERT INTO person_entries(person_id,direction,original_amount,remaining_amount,created_at,note) VALUES(?,?,?,?,?,?)",
+                            arrayOf(personId, if (signedAmount > 0L) "claim" else "debt", magnitude, magnitude, System.currentTimeMillis(), "انتقال از نسخهٔ قبلی")
+                        )
+                        d.execSQL("UPDATE people SET amount=0 WHERE id=?", arrayOf(personId))
+                    }
+                }
+                markMigration("person_ledger_v1")
+            }
             d.execSQL("CREATE TABLE IF NOT EXISTS assets (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, amount INTEGER NOT NULL)")
             d.execSQL("CREATE TABLE IF NOT EXISTS tx_meta (tx_id INTEGER PRIMARY KEY, category TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '', memo TEXT NOT NULL DEFAULT '')")
             val txMetaColumns = HashSet<String>()
