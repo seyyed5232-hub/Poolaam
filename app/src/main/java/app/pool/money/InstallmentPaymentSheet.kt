@@ -30,9 +30,9 @@ internal fun MainActivity.showInstallmentPaymentSheet(
         background = GradientDrawable().apply {
             setColor(Color.parseColor("#0E0E0E"))
             cornerRadii = floatArrayOf(ipsDp(this@showInstallmentPaymentSheet, 22f).toFloat(),
-                ipsDp(this@showInstallmentPaymentSheet, 28f).toFloat(),
-                ipsDp(this@showInstallmentPaymentSheet, 28f).toFloat(),
-                ipsDp(this@showInstallmentPaymentSheet, 28f).toFloat(), 0f, 0f, 0f, 0f)
+                ipsDp(this@showInstallmentPaymentSheet, 22f).toFloat(),
+                ipsDp(this@showInstallmentPaymentSheet, 22f).toFloat(),
+                ipsDp(this@showInstallmentPaymentSheet, 22f).toFloat(), 0f, 0f, 0f, 0f)
         }
         setPadding(ipsDp(this@showInstallmentPaymentSheet, 18f), ipsDp(this@showInstallmentPaymentSheet, 10f),
             ipsDp(this@showInstallmentPaymentSheet, 18f), ipsDp(this@showInstallmentPaymentSheet, 18f))
