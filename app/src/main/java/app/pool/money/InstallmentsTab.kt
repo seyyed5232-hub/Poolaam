@@ -102,17 +102,30 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         layoutDirection = View.LAYOUT_DIRECTION_RTL
-        setPadding(0, 0, 0, iDp(act, 16f))
+        setPadding(0, iDp(act, 12f), 0, iDp(act, 16f))
     }
-    top.addView(TextView(act).apply {
+    val heading = LinearLayout(act).apply {
+        orientation = LinearLayout.VERTICAL
+        layoutDirection = View.LAYOUT_DIRECTION_RTL
+    }
+    val today = Jalali.fromMillis(System.currentTimeMillis())
+    heading.addView(TextView(act).apply {
+        text = iNumericText("امروز ${iFa(today.jd)} ${Jalali.monthName(today.jm)}", act.fontMono())
+        setTextColor(Color.parseColor("#8C8C8C"))
+        textSize = 13f
+        typeface = act.fontText(400)
+        gravity = Gravity.RIGHT
+    })
+    heading.addView(TextView(act).apply {
         text = android.text.SpannableString("■ اقساط").apply {
             setSpan(android.text.style.ForegroundColorSpan(ReportTokens.red), 0, 1, android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
         setTextColor(ReportTokens.text)
-        textSize = 25f
-        typeface = act.fontText(700)
-        layoutDirection = View.LAYOUT_DIRECTION_RTL
-    }, LinearLayout.LayoutParams(0, -2, 1f))
+        textSize = 34f
+        typeface = act.fontText(600)
+        gravity = Gravity.RIGHT
+    })
+    top.addView(heading, LinearLayout.LayoutParams(0, -2, 1f))
     val search = TextView(act).apply {
         text = "⌕"
         textSize = 24f
@@ -201,45 +214,71 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             background = roundBg(ReportTokens.card, 0, 16)
             setPadding(iDp(act, 16f), iDp(act, 14f), iDp(act, 16f), iDp(act, 14f))
         }
-        nextCard.addView(TextView(act).apply {
-            text = "قسط بعدی"
-            setTextColor(Color.parseColor("#888888"))
-            textSize = 11f
-            typeface = act.fontText(400)
-        })
         val nextRow = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(0, iDp(act, 8f), 0, 0)
         }
         nextRow.addView(LinearLayout(act).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             addView(TextView(act).apply {
-                text = "${nextInstallment.provider} · ${nextInstallment.title}"
-                setTextColor(ReportTokens.text)
-                textSize = 15f
-                typeface = act.fontText(500)
+                text = "قسط بعدی"
+                setTextColor(Color.parseColor("#8C8C8C")); textSize = 13f
+                typeface = act.fontText(400)
             })
             addView(TextView(act).apply {
-                text = installmentDueDate(nextInstallment.firstDueTs)?.let {
-                    "سررسید · ${iFa(it.jd)} ${Jalali.monthName(it.jm)}"
-                } ?: "سررسید نامعتبر"
-                setTextColor(Color.parseColor("#888888"))
-                textSize = 11f
-                typeface = act.fontText(400)
-                setPadding(0, iDp(act, 5f), 0, 0)
+                text = "${nextInstallment.provider} · ${nextInstallment.title}"
+                setTextColor(ReportTokens.text); textSize = 17f
+                typeface = act.fontText(600)
             })
         }, LinearLayout.LayoutParams(0, -2, 1f))
-        nextRow.addView(TextView(act).apply {
-            text = iFmt(nextInstallment.instAmount)
-            setTextColor(ReportTokens.text)
-            textSize = 19f
-            typeface = act.fontMono()
-            layoutDirection = View.LAYOUT_DIRECTION_LTR
+        val days = installmentDueDate(nextInstallment.firstDueTs)?.let {
+            val now = Jalali.fromMillis(System.currentTimeMillis())
+            val dueCal = java.util.Calendar.getInstance().apply { timeInMillis = nextInstallment.firstDueTs }
+            val nowCal = java.util.Calendar.getInstance()
+            fun midnight(cal: java.util.Calendar): Long {
+                cal.set(java.util.Calendar.HOUR_OF_DAY, 0); cal.set(java.util.Calendar.MINUTE, 0)
+                cal.set(java.util.Calendar.SECOND, 0); cal.set(java.util.Calendar.MILLISECOND, 0)
+                return cal.timeInMillis
+            }
+            kotlin.math.round((midnight(dueCal) - midnight(nowCal)) / 86400000.0).toInt()
+        }
+        nextRow.addView(LinearLayout(act).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            addView(TextView(act).apply {
+                text = days?.let { iFa(kotlin.math.abs(it.toLong())) } ?: "—"
+                textSize = 38f; typeface = act.fontMono(); setTextColor(ReportTokens.red)
+            })
+            addView(TextView(act).apply {
+                text = when { days == null -> "سررسید"; days < 0 -> "روز گذشته"; days == 0 -> "امروز"; else -> "روز دیگر" }
+                textSize = 12f; setTextColor(ReportTokens.red); typeface = act.fontText(400)
+            })
         })
         nextCard.addView(nextRow)
+        val amountRow = LinearLayout(act).apply {
+            orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, iDp(act, 12f), 0, iDp(act, 10f))
+        }
+        val count = nextInstallment.totalCount.coerceIn(1, 24)
+        repeat(count) { index ->
+            amountRow.addView(View(act).apply {
+                background = roundBg(if (index < nextInstallment.paidCount) Color.WHITE else if (index == nextInstallment.paidCount) ReportTokens.red else Color.rgb(68,68,68), 0, 2)
+            }, LinearLayout.LayoutParams(iDp(act, 9f), iDp(act, 9f)).apply { marginEnd = iDp(act, 4f) })
+        }
+        amountRow.addView(TextView(act).apply {
+            text = iFmt(nextInstallment.instAmount); textSize = 26f; typeface = act.fontMono()
+            setTextColor(ReportTokens.text); gravity = Gravity.LEFT
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        nextCard.addView(amountRow)
+        nextCard.addView(TextView(act).apply {
+            text = "پرداخت قسط"; textSize = 16f; typeface = act.fontText(600)
+            gravity = Gravity.CENTER; setTextColor(Color.BLACK)
+            background = roundBg(Color.WHITE, 0, 20)
+        }, LinearLayout.LayoutParams(-1, iDp(act, 48f)))
         nextCard.setOnClickListener {
             act.showInstallmentPaymentSheet(
                 nextInstallment,
@@ -274,17 +313,8 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         setPadding(0, 0, 0, iDp(act, 20f))
     }
 
-    val todayTv = TextView(act).apply {
-        val jd = Jalali.fromMillis(System.currentTimeMillis())
-        text = iNumericText("امروز ${iFa(jd.jd)} ${Jalali.monthName(jd.jm)}", act.fontMono())
-        setTextColor(Color.parseColor("#777777"))
-        textSize = 12f
-        typeface = act.fontText(400)
-        layoutDirection = View.LAYOUT_DIRECTION_RTL
-        gravity = Gravity.LEFT
-    }
-    header.addView(todayTv, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-    c.addView(header, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+    header.visibility = View.GONE
+    c.addView(header, LinearLayout.LayoutParams(-1, 0))
 
     // ===== کارت‌های سرویس =====
     val providerMap = LinkedHashMap<String, MutableList<ExtraDb.Inst>>()
