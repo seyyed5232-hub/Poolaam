@@ -565,8 +565,124 @@ object ExtraDb {
     fun people(c: Context): List<Person> {
         ensure(c)
         val out = ArrayList<Person>()
-        db(c).rawQuery("SELECT id,name,amount FROM people ORDER BY id", null).use {
+        db(c).rawQuery(
+            "SELECT p.id,p.name,COALESCE(SUM(CASE WHEN e.direction='claim' THEN e.remaining_amount ELSE -e.remaining_amount END),p.amount) " +
+                "FROM people p LEFT JOIN person_entries e ON e.person_id=p.id GROUP BY p.id,p.name,p.amount ORDER BY p.id",
+            null
+        ).use {
             while (it.moveToNext()) out.add(Person(it.getLong(0), it.getString(1), it.getLong(2)))
+        }
+        return out
+    }
+
+    fun personEntries(c: Context, personId: Long? = null): List<PersonEntry> {
+        ensure(c)
+        val out = ArrayList<PersonEntry>()
+        val sql = "SELECT e.id,e.person_id,p.name,e.direction,e.original_amount,e.remaining_amount,e.created_at,e.due_at,e.note " +
+            "FROM person_entries e JOIN people p ON p.id=e.person_id " +
+            (if (personId == null) "" else "WHERE e.person_id=? ") +
+            "ORDER BY CASE WHEN e.remaining_amount>0 AND e.due_at IS NOT NULL THEN 0 ELSE 1 END,e.due_at,e.created_at DESC,e.id DESC"
+        db(c).rawQuery(sql, if (personId == null) null else arrayOf(personId.toString())).use { cur ->
+            while (cur.moveToNext()) out.add(
+                PersonEntry(cur.getLong(0),cur.getLong(1),cur.getString(2),cur.getString(3),
+                    cur.getLong(4),cur.getLong(5),cur.getLong(6),
+                    if (cur.isNull(7)) null else cur.getLong(7),cur.getString(8) ?: "")
+            )
+        }
+        return out
+    }
+
+    fun addPersonEntry(
+        c: Context, personId: Long?, personName: String, direction: String,
+        amount: Long, dueAt: Long? = null, note: String = ""
+    ): Long {
+        require(direction == "debt" || direction == "claim")
+        val cleanName = personName.trim()
+        require(cleanName.isNotBlank() && amount > 0L)
+        ensure(c)
+        val d = db(c)
+        var entryId = -1L
+        d.beginTransaction()
+        try {
+            val resolvedPersonId = if (personId != null) {
+                d.rawQuery("SELECT id FROM people WHERE id=?", arrayOf(personId.toString())).use {
+                    if (it.moveToFirst()) personId else null
+                }
+            } else null
+            val id = resolvedPersonId ?: d.rawQuery(
+                "SELECT id FROM people WHERE name=? COLLATE NOCASE ORDER BY id LIMIT 1",
+                arrayOf(cleanName)
+            ).use { if (it.moveToFirst()) it.getLong(0) else -1L }.let { found ->
+                if (found > 0L) found else d.insert("people", null, ContentValues().apply {
+                    put("name", cleanName)
+                    put("amount", 0L)
+                })
+            }
+            if (id > 0L) {
+                val values = ContentValues().apply {
+                    put("person_id", id)
+                    put("direction", direction)
+                    put("original_amount", amount)
+                    put("remaining_amount", amount)
+                    put("created_at", System.currentTimeMillis())
+                    if (dueAt == null) putNull("due_at") else put("due_at", dueAt)
+                    put("note", note.trim())
+                }
+                entryId = d.insert("person_entries", null, values)
+                if (entryId > 0L) d.setTransactionSuccessful()
+            }
+        } finally {
+            d.endTransaction()
+        }
+        return entryId
+    }
+
+    fun settlePersonEntry(c: Context, entryId: Long, payment: Long, note: String = ""): Long? {
+        require(payment > 0L)
+        ensure(c)
+        val d = db(c)
+        var remaining: Long? = null
+        d.beginTransaction()
+        try {
+            val current = d.rawQuery(
+                "SELECT remaining_amount FROM person_entries WHERE id=?",
+                arrayOf(entryId.toString())
+            ).use { if (it.moveToFirst()) it.getLong(0) else null }
+            if (current != null && current > 0L) {
+                val applied = minOf(payment, current)
+                val next = current - applied
+                val changed = d.update("person_entries", ContentValues().apply {
+                    put("remaining_amount", next)
+                }, "id=? AND remaining_amount=?", arrayOf(entryId.toString(), current.toString())) == 1
+                if (changed) {
+                    val settlementId = d.insert("person_settlements", null, ContentValues().apply {
+                        put("entry_id", entryId)
+                        put("amount", applied)
+                        put("settled_at", System.currentTimeMillis())
+                        put("note", note.trim())
+                    })
+                    if (settlementId > 0L) {
+                        remaining = next
+                        d.setTransactionSuccessful()
+                    }
+                }
+            }
+        } finally {
+            d.endTransaction()
+        }
+        return remaining
+    }
+
+    fun personSettlements(c: Context, entryId: Long): List<PersonSettlement> {
+        ensure(c)
+        val out = ArrayList<PersonSettlement>()
+        db(c).rawQuery(
+            "SELECT id,entry_id,amount,settled_at,note FROM person_settlements WHERE entry_id=? ORDER BY settled_at DESC,id DESC",
+            arrayOf(entryId.toString())
+        ).use { cur ->
+            while (cur.moveToNext()) out.add(PersonSettlement(
+                cur.getLong(0),cur.getLong(1),cur.getLong(2),cur.getLong(3),cur.getString(4) ?: ""
+            ))
         }
         return out
     }
