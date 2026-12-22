@@ -210,25 +210,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         typeface = act.fontText(400)
         setPadding(0, iDp(act, 8f), 0, 0)
     })
-    val currentDate = Jalali.fromMillis(System.currentTimeMillis())
-    val currentMonthIndex = currentDate.jy * 12 + currentDate.jm - 1
-    val urgentMonthIndices = all.asSequence()
-        .filter { it.active && isInstallmentScheduleValid(it) && it.paidCount < it.totalCount }
-        .mapNotNull { inst ->
-            val dueDate = installmentDueDate(inst.firstDueTs) ?: return@mapNotNull null
-            val dueCal = java.util.Calendar.getInstance().apply { timeInMillis = inst.firstDueTs }
-            val nowCal = java.util.Calendar.getInstance()
-            fun dayStart(cal: java.util.Calendar): Long {
-                cal.set(java.util.Calendar.HOUR_OF_DAY, 0); cal.set(java.util.Calendar.MINUTE, 0)
-                cal.set(java.util.Calendar.SECOND, 0); cal.set(java.util.Calendar.MILLISECOND, 0)
-                return cal.timeInMillis
-            }
-            val daysUntil = kotlin.math.floor((dayStart(dueCal) - dayStart(nowCal)) / 86400000.0).toInt()
-            if (daysUntil <= 3) dueDate.jy * 12 + dueDate.jm - 1 - currentMonthIndex else null
-        }
-        .filter { it >= 0 && it < forecast.size }
-        .toSet()
-    val forecastView = InstallmentForecastView(act, forecast, urgentMonthIndices)
+    val forecastView = InstallmentForecastView(act, forecast)
     summaryCard.addView(forecastView, LinearLayout.LayoutParams(-1, iDp(act, 180f)))
     c.addView(summaryCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = iDp(act, 6f) })
 
@@ -1207,8 +1189,7 @@ private fun LinearLayout.childrenForMode(mode: String) {
 
 private class InstallmentForecastView(
     context: android.content.Context,
-    private val months: List<InstallmentForecastMonth>,
-    private val urgentMonthIndices: Set<Int>
+    private val months: List<InstallmentForecastMonth>
 ) : View(context) {
     var onMonth: ((Int) -> Unit)? = null
     var selected: Int? = null
@@ -1356,12 +1337,12 @@ private class InstallmentForecastView(
             val y = if (amount == 0L) bottom else bottom - plotHeight *
                 (amount.toDouble() / maxAmount.toDouble()).toFloat().coerceIn(0f, 1f)
             val isSelected = selected != null && index == selectedIndex
-            val isUrgent = index in urgentMonthIndices
+            val isCurrentMonth = index == 0
             linePaint.style = Paint.Style.STROKE
             linePaint.strokeWidth = iDpf(context, 3f)
             linePaint.strokeCap = Paint.Cap.ROUND
             linePaint.color = when {
-                isUrgent && !isSelected -> Color.parseColor("#FF2D3A")
+                isCurrentMonth && !isSelected -> Color.parseColor("#FF2D3A")
                 isSelected -> Color.WHITE
                 else -> Color.argb(153, 255, 255, 255)
             }
@@ -1369,7 +1350,7 @@ private class InstallmentForecastView(
             linePaint.style = Paint.Style.FILL
             linePaint.color = when {
                 isSelected -> Color.WHITE
-                isUrgent -> Color.parseColor("#FF2D3A")
+                isCurrentMonth && !isSelected -> Color.parseColor("#FF2D3A")
                 amount == 0L -> Color.rgb(105,105,105)
                 else -> Color.argb(153,255,255,255)
             }
