@@ -184,7 +184,7 @@ fun Context.showNothingConfirm(
         })
     }
     addDialogButtons(ctx, buttons, dlg, positive, negative) { onPositive() }
-    dlg.show()
+    dlg.showSmoothSheet()
 }
 
 fun Context.showNothingInput(
@@ -207,7 +207,7 @@ fun Context.showNothingInput(
     addDialogButtons(ctx, buttons, dlg, positiveLabel, negativeLabel) {
         onSave(et.text.toString().trim())
     }
-    dlg.show()
+    dlg.showSmoothSheet()
     et.requestFocus()
 }
 
@@ -232,7 +232,7 @@ fun Context.showNothingMultiInput(
     addDialogButtons(ctx, buttons, dlg, positiveLabel, negativeLabel) {
         onSave(edits.map { it.text.toString().trim() })
     }
-    dlg.show()
+    dlg.showSmoothSheet()
     edits.firstOrNull()?.requestFocus()
 }
 
@@ -273,5 +273,5 @@ fun Context.showNothingList(
         LinearLayout.LayoutParams.MATCH_PARENT,
         LinearLayout.LayoutParams.WRAP_CONTENT
     ))
-    dlg.show()
+    dlg.showSmoothSheet()
 }
