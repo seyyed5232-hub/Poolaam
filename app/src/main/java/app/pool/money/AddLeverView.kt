@@ -350,7 +350,7 @@ class AddLeverView(c: Context) : FrameLayout(c) {
         nudgeAnim?.cancel()
         nudgeAnim = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 800
-            interpolator = PathInterpolator(0.3f, 0.8f, 0.3f, 1f)
+            interpolator = PathInterpolator(0.18f, 0.88f, 0.24f, 1f)
             addUpdateListener {
                 val p = it.animatedValue as Float
                 val goLeft = if (p < 0.5f) (p / 0.5f) else (1f - (p - 0.5f) / 0.5f)
