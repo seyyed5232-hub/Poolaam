@@ -384,7 +384,7 @@ private class MessageTickerView(c: Context) : FrameLayout(c) {
     }
 
     private fun makeTv(text: String): TextView = TextView(context).apply {
-        this.text = text; setTextColor(NB_MUTED); textSize = 11f
+        this.text = text; setTextColor(NB_MUTED); textSize = PoolTypography.CAPTION
         typeface = context.fontText(400)
         gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
         maxLines = 2; ellipsize = TextUtils.TruncateAt.END
@@ -508,12 +508,12 @@ class NavTabView(c: Context) : FrameLayout(c) {
         row1.gravity = Gravity.CENTER_VERTICAL
         row1.layoutDirection = LinearLayout.LAYOUT_DIRECTION_RTL
         val nameTv = TextView(context).apply {
-            text = t.title; setTextColor(NB_TEXT); textSize = 15f; typeface = context.fontText(500); maxLines = 1
+            text = t.title; setTextColor(NB_TEXT); textSize = PoolTypography.CARD; typeface = context.fontText(500); maxLines = 1
         }
         row1.addView(nameTv)
 
         val chipTv = TextView(context).apply {
-            text = t.chip; textSize = 10f
+            text = t.chip; textSize = PoolTypography.CAPTION
             setTextColor(if (t.chipAttention) Color.BLACK else NB_RED)
             background = if (t.chipAttention) roundBg(NB_RED, 0, 6) else roundBg(Color.TRANSPARENT, Color.argb(115, 229, 32, 42), 6)
             setPadding(dp(context, 5), 0, dp(context, 5), 0)
