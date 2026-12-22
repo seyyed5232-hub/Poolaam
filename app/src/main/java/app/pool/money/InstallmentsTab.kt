@@ -172,7 +172,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     summaryCard.addView(TextView(act).apply {
         text = iFmt(totalRemaining)
         setTextColor(ReportTokens.text)
-        textSize = 40f
+        textSize = 50f
         typeface = act.fontMono()
         layoutDirection = View.LAYOUT_DIRECTION_LTR
         gravity = Gravity.RIGHT
