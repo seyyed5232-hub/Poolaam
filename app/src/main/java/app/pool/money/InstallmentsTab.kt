@@ -185,15 +185,6 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         typeface = act.fontText(400)
         setPadding(0, iDp(act, 3f), 0, iDp(act, 8f))
     })
-    summaryCard.addView(TextView(act).apply {
-        text = "بار ماه‌های آینده"
-        setTextColor(Color.parseColor("#888888"))
-        textSize = 11f
-        typeface = act.fontText(400)
-        setPadding(0, iDp(act, 8f), 0, 0)
-    })
-    val forecastView = InstallmentForecastView(act, forecast)
-    summaryCard.addView(forecastView, LinearLayout.LayoutParams(-1, iDp(act, 112f)))
     c.addView(summaryCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = iDp(act, 14f) })
 
     val nextInstallment = all.filter { it.active && isInstallmentScheduleValid(it) && it.paidCount < it.totalCount }
@@ -250,7 +241,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         })
         nextCard.addView(nextRow)
         val amountRow = LinearLayout(act).apply {
-            orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL
+            orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_LTR
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, iDp(act, 12f), 0, iDp(act, 10f))
         }
@@ -262,7 +253,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         }
         amountRow.addView(TextView(act).apply {
             text = iFmt(nextInstallment.instAmount); textSize = 26f; typeface = act.fontMono()
-            setTextColor(ReportTokens.text); gravity = Gravity.LEFT
+            setTextColor(ReportTokens.text); gravity = Gravity.RIGHT
             layoutDirection = View.LAYOUT_DIRECTION_LTR
         }, LinearLayout.LayoutParams(0, -2, 1f))
         nextCard.addView(amountRow)
@@ -297,6 +288,15 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         })
     }
 
+    c.addView(TextView(act).apply {
+        text = "بار ماه‌های آینده"
+        setTextColor(Color.parseColor("#888888"))
+        textSize = 11f
+        typeface = act.fontText(400)
+        setPadding(0, iDp(act, 8f), 0, 0)
+    })
+    val forecastView = InstallmentForecastView(act, forecast)
+    c.addView(forecastView, LinearLayout.LayoutParams(-1, iDp(act, 112f)))
     // ===== Header: date =====
     val header = LinearLayout(act).apply {
         orientation = LinearLayout.HORIZONTAL
@@ -796,73 +796,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     selectMode("قسط")
 
     // ===== دکمه شناور (AddLever) =====
-    val lever = AddLeverView(act).apply {
-        onOpen = { zone ->
-            when (zone) {
-                0 -> act.addInstDialog()
-                1 -> act.addDebtClaimDialog(false)
-                2 -> act.addDebtClaimDialog(true)
-            }
-        }
-    }
-    c.post {
-        try {
-            var host: FrameLayout? = null
-            var p = c.parent
-            while (p != null) {
-                // ScrollView خودش از FrameLayout ارث می‌برد، اما فقط یک فرزند می‌پذیرد؛
-                // باید از آن عبور کنیم و لِوِر را روی contentHost قرار دهیم.
-                if (p is FrameLayout && p !is ScrollView) { host = p; break }
-                p = p.parent
-            }
-            if (host == null && c is FrameLayout) host = c
-            if (host != null) {
-                for (i in host.childCount - 1 downTo 0) {
-                    if (host.getChildAt(i).tag == "add_lever") host.removeViewAt(i)
-                }
-                // A transparent host prevents the old full-height black slab.
-                // The fade is a 16dp strip aligned exactly with the rail's top edge
-                // (AddLeverView reserves 22dp above its 52dp rail for its caption).
-                val railWrap = FrameLayout(act).apply {
-                    layoutDirection = View.LAYOUT_DIRECTION_LTR
-                    setBackgroundColor(Color.TRANSPARENT)
-                    tag = "add_lever"
-                    clipChildren = false
-                    clipToPadding = false
-                    setPadding(iDp(act, 18f), 0, iDp(act, 18f), iDp(act, 12f))
-                }
-                val fade = View(act).apply {
-                    isClickable = false
-                    background = android.graphics.drawable.GradientDrawable(
-                        android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                        intArrayOf(
-                            Color.TRANSPARENT,
-                            Color.parseColor("#33000000"),
-                            Color.parseColor("#99000000"),
-                            Color.BLACK
-                        )
-                    )
-                }
-                railWrap.addView(fade, FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.MATCH_PARENT, iDp(act, 16f),
-                    Gravity.TOP or Gravity.CENTER_HORIZONTAL
-                ).apply { topMargin = iDp(act, 6f) })
-                lever.elevation = iDp(act, 8f).toFloat()
-                railWrap.addView(lever, FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.MATCH_PARENT,
-                    FrameLayout.LayoutParams.WRAP_CONTENT,
-                    Gravity.TOP
-                ))
-                host.addView(railWrap, FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.MATCH_PARENT,
-                    FrameLayout.LayoutParams.WRAP_CONTENT,
-                    Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-                ))
-                railWrap.bringToFront()
-                lever.performInitialNudge()
-            }
-        } catch (_: Throwable) {}
-    }
+
 }
 
 private fun buildInstallmentCard(
