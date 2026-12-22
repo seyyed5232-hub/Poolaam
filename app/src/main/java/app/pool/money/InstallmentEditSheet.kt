@@ -475,7 +475,7 @@ internal fun MainActivity.showInstallmentEditSheet(
             gravity=Gravity.CENTER_VERTICAL
             setPadding(0,esDp(act,5),0,0)
             addView(esText(act,provider,12f,muted),LinearLayout.LayoutParams(0,-2,1f))
-            addView(esText(act,"قسط اول از ${total.toPersianDigits()}",12f,muted))
+            addView(esText(act,"قسط اول از ${total.toString()}",12f,muted))
         }
         body.addView(editSubline)
         body.addView(amountRow,LinearLayout.LayoutParams(-1,-2).apply { topMargin=esDp(act,12) })
