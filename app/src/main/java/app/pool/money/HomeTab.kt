@@ -629,7 +629,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         heroWrap.gravity = Gravity.RIGHT
         heroWrap.setPadding(dp(act, 10), dp(act, 10), dp(act, 10), dp(act, 6))
 
-        val line1 = txt("الان توی $heroName", 16f, NC.MUTED, 300).apply {
+        val line1 = txt("الان توی $heroName", PoolTypography.CARD, NC.MUTED, 300).apply {
             gravity = Gravity.RIGHT
             isSingleLine = true
             ellipsize = TextUtils.TruncateAt.END
@@ -638,11 +638,11 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         ))
-        heroWrap.addView(hero(Money.fmt(heroBal), 52f, NC.WHITE).apply {
+        heroWrap.addView(hero(Money.fmt(heroBal), PoolTypography.HERO, NC.WHITE).apply {
             gravity = Gravity.RIGHT
             setPadding(0, dp(act, 2), 0, dp(act, 2))
         })
-        heroWrap.addView(txt("تومان داری", 16f, NC.WHITE, 300).apply {
+        heroWrap.addView(txt("تومان داری", PoolTypography.CARD, NC.WHITE, 300).apply {
             gravity = Gravity.RIGHT
         })
         return heroWrap
@@ -730,7 +730,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
                         "${Jalali.weekdayFa(day)} ${d.jd} ${Jalali.monthName(d.jm)}"
                     }
                 }
-                timelineCol.addView(txt(dayTitle, 13f, NC.MUTED, 400).apply {
+                timelineCol.addView(txt(dayTitle, PoolTypography.BODY, NC.MUTED, 400).apply {
                     gravity = Gravity.RIGHT
                     setPadding(0, dp(act, 10), 0, dp(act, 8))
                 })
@@ -750,7 +750,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             row.addView(rail, LinearLayout.LayoutParams(dp(act, 24), LinearLayout.LayoutParams.MATCH_PARENT))
 
             if (tx == null) {
-                val emptyTv = txt("بدون تراکنش", 13f, NC.MUTED, 400).apply {
+                val emptyTv = txt("بدون تراکنش", PoolTypography.BODY, NC.MUTED, 400).apply {
                     gravity = Gravity.RIGHT
                     setPadding(dp(act, 6), dp(act, 8), dp(act, 4), dp(act, 8))
                 }
@@ -766,7 +766,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
                 topLine.gravity = Gravity.CENTER_VERTICAL
                 topLine.layoutDirection = View.LAYOUT_DIRECTION_RTL
 
-                val titleTv = txt(titleOf(tx), 15f, NC.WHITE, 500).apply { gravity = Gravity.RIGHT }
+                val titleTv = txt(titleOf(tx), PoolTypography.CARD, NC.WHITE, 500).apply { gravity = Gravity.RIGHT }
                 topLine.addView(titleTv, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
                 val sign = if (tx.type == "in") "+" else "-"
@@ -804,7 +804,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
                         listOf(cat, time).filter { it.isNotBlank() }.joinToString(" · ")
                     }
                 }
-                val subTv = txt(sub, 12f, NC.MUTED, 400).apply { gravity = Gravity.RIGHT }
+                val subTv = txt(sub, PoolTypography.CAPTION, NC.MUTED, 400).apply { gravity = Gravity.RIGHT }
                 textCol.addView(subTv, LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
@@ -839,10 +839,10 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     val dateCol = LinearLayout(this)
     dateCol.orientation = LinearLayout.VERTICAL
     dateCol.gravity = Gravity.RIGHT
-    dateCol.addView(txt("${Jalali.weekdayFa(now)} ${jd.jd} ${Jalali.monthName(jd.jm)}", 13f, NC.MUTED, 400).apply {
+    dateCol.addView(txt("${Jalali.weekdayFa(now)} ${jd.jd} ${Jalali.monthName(jd.jm)}", PoolTypography.BODY, NC.MUTED, 400).apply {
         gravity = Gravity.RIGHT
     })
-    dateCol.addView(txt(greeting, 22f, NC.WHITE, 300).apply {
+    dateCol.addView(txt(greeting, PoolTypography.LARGE_TITLE, NC.WHITE, 300).apply {
         gravity = Gravity.RIGHT
         setPadding(0, dp(act, 2), 0, 0)
     })
@@ -954,7 +954,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             leftMargin = dp(act, 8)
         })
         val headText = if (isTransfer) "انتقال جدید بین حساب‌ها" else "پیامک جدید از $accName"
-        titleWrap.addView(txt(headText, 13f, NC.MUTED, 400))
+        titleWrap.addView(txt(headText, PoolTypography.BODY, NC.MUTED, 400))
 
         smsTop.addView(titleWrap, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
@@ -998,7 +998,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             val cats = listOf("خوراکی", "حمل‌ونقل", "خانه")
             for (cat in cats) {
                 val selected = (smsCatState == cat)
-                val chip = txt(cat, 12f, if (selected) Color.BLACK else NC.WHITE, 500).apply {
+                val chip = txt(cat, PoolTypography.CAPTION, if (selected) Color.BLACK else NC.WHITE, 500).apply {
                     isSingleLine = true
                     gravity = Gravity.CENTER
                     background = if (selected) roundBg(NC.WHITE, 0, 10) else roundBg(Color.parseColor("#1a1a1a"), 0, 10)
@@ -1015,7 +1015,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             }
         }
 
-        val laterBtn = txt("بعداً", 12f, Color.parseColor("#aaaaaa"), 500).apply {
+        val laterBtn = txt("بعداً", PoolTypography.CAPTION, Color.parseColor("#aaaaaa"), 500).apply {
             isSingleLine = true
             gravity = Gravity.CENTER
             background = roundBg(Color.parseColor("#1a1a1a"), 0, 12)
@@ -1033,7 +1033,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply { leftMargin = dp(act, 5) })
 
-        val regBtn = txt("ثبت", 12f, Color.BLACK, 500).apply {
+        val regBtn = txt("ثبت", PoolTypography.CAPTION, Color.BLACK, 500).apply {
             isSingleLine = true
             gravity = Gravity.CENTER
             background = roundBg(NC.WHITE, 0, 12)
@@ -1121,7 +1121,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
 
         val check = CheckView(this)
         doneRow.addView(check, LinearLayout.LayoutParams(dp(act, 18), dp(act, 18)))
-        doneRow.addView(txt("همه‌ی پیامک‌ها ثبت شد", 13f, NC.MUTED, 400).apply {
+        doneRow.addView(txt("همه‌ی پیامک‌ها ثبت شد", PoolTypography.BODY, NC.MUTED, 400).apply {
             setPadding(dp(act, 8), 0, 0, 0)
         })
 
@@ -1153,8 +1153,8 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             val insInfo = LinearLayout(this)
             insInfo.orientation = LinearLayout.VERTICAL
             insInfo.layoutDirection = View.LAYOUT_DIRECTION_RTL
-            insInfo.addView(txt("قسط بعدی", 13f, NC.MUTED, 400).apply { gravity = Gravity.RIGHT })
-            insInfo.addView(txt("${nextInst.provider} · ${Money.fmt(nextInst.instAmount)}", 15f, NC.WHITE, 500).apply {
+            insInfo.addView(txt("قسط بعدی", PoolTypography.BODY, NC.MUTED, 400).apply { gravity = Gravity.RIGHT })
+            insInfo.addView(txt("${nextInst.provider} · ${Money.fmt(nextInst.instAmount)}", PoolTypography.CARD, NC.WHITE, 500).apply {
                 gravity = Gravity.RIGHT
                 setPadding(0, dp(act, 4), 0, 0)
             })
@@ -1164,7 +1164,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             daysCol.orientation = LinearLayout.VERTICAL
             daysCol.gravity = Gravity.LEFT
             val dueLabel = formatDueLabel(dueDays)
-            val dueTv = txt(dueLabel, 13f, if (dueDays <= 3) NC.RED else NC.MUTED, 500).apply {
+            val dueTv = txt(dueLabel, PoolTypography.BODY, if (dueDays <= 3) NC.RED else NC.MUTED, 500).apply {
                 gravity = Gravity.LEFT
                 isSingleLine = true
             }
