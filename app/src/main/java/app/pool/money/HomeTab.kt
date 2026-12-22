@@ -1154,9 +1154,14 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             insInfo.orientation = LinearLayout.VERTICAL
             insInfo.layoutDirection = View.LAYOUT_DIRECTION_RTL
             insInfo.addView(txt("قسط بعدی", PoolTypography.BODY, NC.MUTED, 400).apply { gravity = Gravity.RIGHT })
-            insInfo.addView(txt("${nextInst.provider} · ${Money.fmt(nextInst.instAmount)}", PoolTypography.CARD, NC.WHITE, 500).apply {
+            insInfo.addView(txt(nextInst.provider, PoolTypography.CARD, NC.WHITE, 500).apply {
                 gravity = Gravity.RIGHT
                 setPadding(0, dp(act, 4), 0, 0)
+            })
+            insInfo.addView(txt(Money.fmt(nextInst.instAmount), PoolTypography.CARD, NC.WHITE, 500).apply {
+                gravity = Gravity.RIGHT
+                layoutDirection = View.LAYOUT_DIRECTION_LTR
+                setSingleLine(false)
             })
             insCard.addView(insInfo, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
