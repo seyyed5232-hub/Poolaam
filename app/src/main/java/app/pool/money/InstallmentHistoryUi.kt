@@ -55,7 +55,7 @@ private class HistoryTimelineFrame(context: android.content.Context) : FrameLayo
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val x = width - historyDp(context, 4f).toFloat()
-        canvas.drawLine(x, historyDp(context, 7f).toFloat(), x, height - historyDp(context, 10f), linePaint)
+        canvas.drawLine(x, historyDp(context, 7f).toFloat(), x, height.toFloat() - historyDp(context, 10f).toFloat(), linePaint)
     }
 }
 
