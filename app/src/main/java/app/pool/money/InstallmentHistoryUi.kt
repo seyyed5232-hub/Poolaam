@@ -327,9 +327,15 @@ internal fun MainActivity.buildInstallmentHistory(c: LinearLayout) {
     c.addView(filterRow, LinearLayout.LayoutParams(-1, -2).apply {
         bottomMargin = historyDp(this@buildInstallmentHistory, 2f)
     })
-    c.addView(label("رویدادها", 12f, Color.rgb(238, 238, 238), 500).apply {
+    val sectionHead = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        layoutDirection = View.LAYOUT_DIRECTION_RTL
         setPadding(historyDp(this@buildInstallmentHistory, 1f), historyDp(this@buildInstallmentHistory, 18f), 0, historyDp(this@buildInstallmentHistory, 2f))
-    })
+        addView(label("رویدادها", 12f, Color.rgb(238, 238, 238), 500), LinearLayout.LayoutParams(0, -2, 1f))
+        addView(label("جدیدترین ابتدا", 10f, Color.rgb(119, 119, 119)))
+    }
+    c.addView(sectionHead)
     // The filter row is interactive; only the timeline contents are replaced on selection.
     c.addView(timeline, LinearLayout.LayoutParams(-1, -2))
     renderTimeline()
