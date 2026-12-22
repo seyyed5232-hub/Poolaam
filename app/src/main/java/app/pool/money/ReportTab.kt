@@ -198,7 +198,7 @@ internal class ReportScreen(private val act: MainActivity) {
     private var rulerRail: RulerRailView? = null
     private var rangeTv: TextView? = null
 
-    private var currentHeroNum: TextView? = null
+    private var currentHeroNum: MechanicalNumberView? = null
     private var currentHeroLabel: TextView? = null
     private var currentHeroSub: TextView? = null
     private var currentStrip: ShareStripView? = null
@@ -435,17 +435,10 @@ internal class ReportScreen(private val act: MainActivity) {
         })
 
         // ✅ مبلغ: Space Grotesk Light (طبق HTML) و بولد
-        val heroNum = TextView(act).apply {
-            setTextColor(ReportTokens.text)
-            textSize = 50f
-            typeface = act.fontGroteskLightBold()
-            layoutDirection = View.LAYOUT_DIRECTION_LTR
-            gravity = Gravity.RIGHT
-            letterSpacing = ReportTokens.heroLetterSpacing
-            includeFontPadding = false
-            setLineSpacing(0f, ReportTokens.heroLineHeightMult)
-            text = fmtNum(heroValue())
-        }
+        val heroNum = MechanicalNumberView(
+            act, heroValue(), 50f, ReportTokens.text,
+            act.fontGroteskLightBold(), ReportTokens.heroLetterSpacing
+        )
         content.addView(heroNum, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
         val heroSub = TextView(act).apply {
@@ -961,19 +954,8 @@ internal class ReportScreen(private val act: MainActivity) {
         return col
     }
 
-    private fun animateHeroCount(tv: TextView, target: Long) {
-        if (motionOff) { tv.text = fmtNum(target); return }
-        val startText = tv.text?.toString()?.replace(",", "")?.toLongOrNull() ?: 0L
-        ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = ReportTokens.heroCount.toLong()
-            interpolator = ReportTokens.easeOutCubic
-            addUpdateListener {
-                val p = it.animatedValue as Float
-                val v = (startText + (target - startText) * p).toLong()
-                tv.text = fmtNum(v)
-            }
-            start()
-        }
+    private fun animateHeroCount(tv: MechanicalNumberView, target: Long) {
+        tv.setNumber(target, animate = !motionOff)
     }
 
     private fun openAccountSheet() {
