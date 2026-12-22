@@ -92,7 +92,7 @@ private fun MainActivity.fontSpaceMono(): Typeface {
 }
 
 private class RollingWordView(c: Context) : FrameLayout(c) {
-    private val ease = PathInterpolator(0.3f, 0.8f, 0.3f, 1f)
+    private val ease = PathInterpolator(0.18f, 0.88f, 0.24f, 1f)
     private val words = arrayOf("روز", "هفته", "ماه", "سال")
     private var index = 1
     private var tv: TextView
