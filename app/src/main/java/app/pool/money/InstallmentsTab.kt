@@ -68,22 +68,6 @@ private fun installmentMatchesCategory(inst: ExtraDb.Inst, categoryId: Long, cat
     inst.categoryId == categoryId ||
         normalizeInstallmentCategoryName(inst.provider) == normalizeInstallmentCategoryName(categoryName)
 
-private fun installmentHasUnpaidDueInMonth(inst: ExtraDb.Inst, year: Int, month: Int): Boolean {
-    if (!isInstallmentScheduleValid(inst) || inst.paidCount >= inst.totalCount) return false
-    val current = Jalali.fromMillis(System.currentTimeMillis()) ?: return false
-    val currentIndex = current.jy * 12 + current.jm - 1
-    val targetIndex = year * 12 + month - 1
-    var dueTs = inst.firstDueTs
-    repeat((inst.totalCount - inst.paidCount).coerceAtLeast(0)) {
-        val date = installmentDueDate(dueTs) ?: return false
-        val dueIndex = date.jy * 12 + date.jm - 1
-        if (maxOf(currentIndex, dueIndex) == targetIndex) return true
-        dueTs = try { advanceInstallmentDue(dueTs, inst.intervalDays, inst.anchorDay) }
-        catch (_: IllegalArgumentException) { return false }
-    }
-    return false
-}
-
 internal fun installmentDueDate(ts: Long): Jalali.JDate? {
     if (ts <= 0L) return null
     return try { Jalali.fromMillis(ts) } catch (_: IllegalArgumentException) { null }
@@ -481,6 +465,19 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         ).apply { bottomMargin = iDp(act, 10f) })
         providerCards.add(providerName to card)
     }
+    val categoryViews = ArrayList<Triple<Long?, String, TextView>>()
+    fun refreshCategoryCounts() {
+        categoryViews.forEach { (id, name, view) ->
+            val count = all.count { inst ->
+                val inCategory = id == null || installmentMatchesCategory(inst, id, name)
+                val index = all.indexOf(inst)
+                val selected = selectedMonth?.let { forecast.getOrNull(it) }
+                val inMonth = monthFilterers.getOrNull(index)?.invoke(selected?.year, selected?.month) ?: (selected == null)
+                inCategory && inMonth
+            }
+            view.text = if (id == null) "■  همه  ${iFa(count)}" else "$name  ${iFa(count)}"
+        }
+    }
     fun applyPlanFilters() {
         val q = searchInput.text?.toString()?.trim().orEmpty()
         val selected = selectedMonth?.let { forecast.getOrNull(it) }
@@ -499,22 +496,6 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             }) View.VISIBLE else View.GONE
         }
     }
-    forecastView.onMonth = { index ->
-        selectedMonth = if (selectedMonth == index) null else index
-        forecastView.selected = selectedMonth
-        forecastView.invalidate()
-        refreshCategoryCounts()
-        applyPlanFilters()
-    }
-    applyPlanFilters()
-    searchInput.addTextChangedListener(object : android.text.TextWatcher {
-        override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-            applyPlanFilters()
-        }
-        override fun afterTextChanged(s: android.text.Editable?) = Unit
-    })
-
     // Persistent category filters; selecting one never changes installment data.
     val categoryTitle = LinearLayout(act).apply {
         orientation = LinearLayout.HORIZONTAL
@@ -544,19 +525,6 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     val categoryRow = LinearLayout(act).apply {
         orientation = LinearLayout.HORIZONTAL
         layoutDirection = View.LAYOUT_DIRECTION_RTL
-    }
-    val categoryViews = ArrayList<Triple<Long?, String, TextView>>()
-    fun refreshCategoryCounts() {
-        categoryViews.forEach { (id, name, view) ->
-            val count = all.count { inst ->
-                val inCategory = id == null || installmentMatchesCategory(inst, id, name)
-                val inMonth = selectedMonth?.let { monthIndex ->
-                    forecast.getOrNull(monthIndex)?.let { installmentHasUnpaidDueInMonth(inst, it.year, it.month) } ?: false
-                } ?: true
-                inCategory && inMonth
-            }
-            view.text = if (id == null) "■  همه  ${iFa(count)}" else "$name  ${iFa(count)}"
-        }
     }
     fun addCategoryChip(id: Long?, name: String) {
         val chip = TextView(act).apply {
@@ -591,6 +559,22 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     categories.forEach { addCategoryChip(it.id, it.name) }
     refreshCategoryCounts()
     categoryScroll.addView(categoryRow)
+    forecastView.onMonth = { index ->
+        selectedMonth = if (selectedMonth == index) null else index
+        forecastView.selected = selectedMonth
+        forecastView.invalidate()
+        refreshCategoryCounts()
+        applyPlanFilters()
+    }
+    applyPlanFilters()
+    searchInput.addTextChangedListener(object : android.text.TextWatcher {
+        override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+            applyPlanFilters()
+        }
+        override fun afterTextChanged(s: android.text.Editable?) = Unit
+    })
+
     c.addView(categoryScroll, LinearLayout.LayoutParams(-1, -2).apply {
         bottomMargin = iDp(act, 14f)
     })
