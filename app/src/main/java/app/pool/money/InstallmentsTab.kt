@@ -662,24 +662,27 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             scroll?.post {
                 val overflow = (cardForFit.bottom - scroll.height).coerceAtLeast(0)
                 if (overflow > 0) {
-                    val componentReduction = minOf(
-                        (overflow + 3) / 4,
-                        iDp(act, 6f)
-                    )
+                    val halfOverflow = (overflow + 1) / 2
+                    val firstGapReduction = minOf(halfOverflow, iDp(act, 18f))
+                    val secondGapReduction = minOf(halfOverflow, iDp(act, 12f))
+                    val modeReduction = (firstGapReduction + 1) / 2
+                    val summaryTopReduction = firstGapReduction / 2
+                    val summaryBottomReduction = (secondGapReduction + 1) / 2
+                    val summaryMarginReduction = secondGapReduction / 2
                     val modeParams = modeBar.layoutParams as? LinearLayout.LayoutParams
                     if (modeParams != null) {
-                        modeParams.bottomMargin = (iDp(act, 8f) - componentReduction).coerceAtLeast(0)
+                        modeParams.bottomMargin = (iDp(act, 8f) - modeReduction).coerceAtLeast(0)
                         modeBar.layoutParams = modeParams
                     }
                     summaryCard.setPadding(
                         0,
-                        (iDp(act, 10f) - componentReduction).coerceAtLeast(0),
+                        (iDp(act, 10f) - summaryTopReduction).coerceAtLeast(0),
                         0,
-                        (iDp(act, 6f) - componentReduction).coerceAtLeast(0)
+                        (iDp(act, 6f) - summaryBottomReduction).coerceAtLeast(0)
                     )
                     val summaryParams = summaryCard.layoutParams as? LinearLayout.LayoutParams
                     if (summaryParams != null) {
-                        summaryParams.bottomMargin = (iDp(act, 6f) - componentReduction).coerceAtLeast(0)
+                        summaryParams.bottomMargin = (iDp(act, 6f) - summaryMarginReduction).coerceAtLeast(0)
                         summaryCard.layoutParams = summaryParams
                     }
                 }
@@ -1137,7 +1140,7 @@ private fun buildInstallmentCard(
             meta.addView(TextView(act).apply {
                 text = statusText
                 setTextColor(
-                    if (!isPaid && (isNext || daysLeft <= 3)) Color.parseColor("#FF2D3A")
+                    if (!isPaid && daysLeft <= 3) Color.parseColor("#FF2D3A")
                     else Color.parseColor("#8C8C8C")
                 )
                 textSize = 12f
