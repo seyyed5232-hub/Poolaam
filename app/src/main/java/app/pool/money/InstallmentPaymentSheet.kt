@@ -54,97 +54,81 @@ internal fun MainActivity.showInstallmentPaymentSheet(
             typeface = this@showInstallmentPaymentSheet.fontText(if (bold) 700 else 400)
             includeFontPadding = false
         }
-    root.addView(label("پرداخت قسط ${installment.paidCount + 1} از ${installment.totalCount}", PoolTypography.BODY, Color.rgb(145,145,145)))
-    root.addView(label("${installment.provider} · ${installment.title}", PoolTypography.LARGE_TITLE, Color.WHITE, true).apply {
-        setPadding(0, ipsDp(this@showInstallmentPaymentSheet, 12f), 0, ipsDp(this@showInstallmentPaymentSheet, 18f))
+    val muted = Color.rgb(136,136,136)
+    val white = Color.rgb(238,238,238)
+    val header = LinearLayout(this).apply {
+        orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_RTL
+        gravity=Gravity.CENTER_VERTICAL
+    }
+    header.addView(label(installment.title,23f,white,true),LinearLayout.LayoutParams(0,-2,1f))
+    header.addView(label("پرداخت قسط",13f,muted))
+    root.addView(header)
+    val moneyRow=LinearLayout(this).apply {
+        orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_RTL
+        gravity=Gravity.BOTTOM
+        setPadding(0,ipsDp(this@showInstallmentPaymentSheet,22f),0,ipsDp(this@showInstallmentPaymentSheet,4f))
+    }
+    moneyRow.addView(label(String.format(Locale.US,"%,d",installment.instAmount),46f,white,true).apply {
+        typeface=android.graphics.Typeface.create(fontMono(),android.graphics.Typeface.BOLD)
+        paint.isFakeBoldText=true
+        layoutDirection=View.LAYOUT_DIRECTION_LTR
     })
-    root.addView(label(String.format(Locale.US, "%,d", installment.instAmount), 48f, Color.WHITE).apply {
-        typeface = this@showInstallmentPaymentSheet.fontMono()
-        gravity = Gravity.RIGHT
-        layoutDirection = View.LAYOUT_DIRECTION_LTR
+    moneyRow.addView(label("تومان",14f,muted).apply {
+        setPadding(ipsDp(this@showInstallmentPaymentSheet,8f),0,0,ipsDp(this@showInstallmentPaymentSheet,7f))
     })
-    root.addView(label("تومان", PoolTypography.CARD, Color.WHITE).apply {
-        gravity = Gravity.RIGHT
-        setPadding(0, ipsDp(this@showInstallmentPaymentSheet, 4f), 0, ipsDp(this@showInstallmentPaymentSheet, 18f))
+    root.addView(moneyRow)
+    var nextDue=installment.firstDueTs
+    try { repeat(installment.paidCount.coerceIn(0,36)) { nextDue=advanceInstallmentDue(nextDue,30,installment.anchorDay) } } catch (_: Throwable) {}
+    root.addView(label(installment.provider+" · سررسید "+Jalali.formatShort(nextDue),14f,muted).apply {
+        setPadding(0,0,0,ipsDp(this@showInstallmentPaymentSheet,18f))
     })
-    val divider = View(this).apply { setBackgroundColor(Color.rgb(42,42,42)) }
-    root.addView(divider, LinearLayout.LayoutParams(-1, ipsDp(this, 1f)))
-    fun detail(title: String, value: String) {
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(0, ipsDp(this@showInstallmentPaymentSheet, 12f), 0, ipsDp(this@showInstallmentPaymentSheet, 12f))
+    val details=LinearLayout(this).apply {
+        orientation=LinearLayout.VERTICAL
+        background=ipsBackground(Color.rgb(22,22,22),24f,this@showInstallmentPaymentSheet)
+        setPadding(ipsDp(this@showInstallmentPaymentSheet,18f),ipsDp(this@showInstallmentPaymentSheet,4f),
+            ipsDp(this@showInstallmentPaymentSheet,18f),ipsDp(this@showInstallmentPaymentSheet,4f))
+    }
+    fun detail(title:String,value:String) {
+        if(details.childCount>0) details.addView(View(this).apply { setBackgroundColor(Color.rgb(34,34,34)) },
+            LinearLayout.LayoutParams(-1,ipsDp(this,1f)))
+        val row=LinearLayout(this).apply {
+            orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL
+            setPadding(0,ipsDp(this@showInstallmentPaymentSheet,14f),0,ipsDp(this@showInstallmentPaymentSheet,14f))
         }
-        row.addView(label(title, PoolTypography.BODY, Color.rgb(135,135,135)), LinearLayout.LayoutParams(0, -2, 1f))
-        row.addView(label(value, PoolTypography.CARD, Color.WHITE))
-        root.addView(row)
+        row.addView(label(title,14f,muted),LinearLayout.LayoutParams(0,-2,1f))
+        row.addView(label(value,15f,white))
+        details.addView(row)
     }
-    detail("سررسید", Jalali.formatIso(installment.firstDueTs).substringBefore(" "))
-    detail("باقی‌مانده بعد از پرداخت", "${installment.totalCount - installment.paidCount - 1} قسط")
-    root.addView(View(this).apply { setBackgroundColor(Color.rgb(42,42,42)) },
-        LinearLayout.LayoutParams(-1, ipsDp(this, 1f)))
-    root.addView(label("□  این پرداخت در دفتر تراکنش‌ها ثبت نمی‌شود", PoolTypography.CAPTION, Color.rgb(145,145,145)).apply {
-        setPadding(0, ipsDp(this@showInstallmentPaymentSheet, 16f), 0, ipsDp(this@showInstallmentPaymentSheet, 18f))
+    detail("قسط", "${installment.paidCount+1} از ${installment.totalCount}")
+    val days=((nextDue-Jalali.todayStart())/86400000L).toInt()
+    detail("سررسید",when { days==0 -> "امروز"; days>0 -> "$days روز دیگه"; else -> "${-days} روز معوق" })
+    val remaining=saturatingMultiplyNonNegative(installment.instAmount,(installment.totalCount-installment.paidCount-1).coerceAtLeast(0).toLong())
+    detail("مانده بعد از پرداخت",String.format(Locale.US,"%,d",remaining))
+    root.addView(details)
+    root.addView(label("فقط همین قسط پرداخت‌شده علامت می‌خوره و تراکنشی تو دفتر ثبت نمی‌شه.",13f,muted).apply {
+        setPadding(0,ipsDp(this@showInstallmentPaymentSheet,12f),0,ipsDp(this@showInstallmentPaymentSheet,16f))
     })
-    // Swipe right-to-left to confirm; accessibility services can activate directly.
-    val swipe = android.widget.FrameLayout(this).apply {
-        background = ipsBackground(Color.rgb(27,27,27), 22f, this@showInstallmentPaymentSheet)
-        contentDescription = "بکش برای تأیید پرداخت"
-        isFocusable = true
+    val actions=LinearLayout(this).apply {
+        orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_RTL
     }
-    val prompt = label("بکش برای تأیید پرداخت", PoolTypography.CARD, Color.rgb(145,145,145)).apply {
-        gravity = Gravity.CENTER
-    }
-    swipe.addView(prompt, android.widget.FrameLayout.LayoutParams(-1,-1))
-    val thumb = label("‹", 32f, Color.BLACK, true).apply {
-        gravity = Gravity.CENTER
-        background = ipsBackground(Color.WHITE, 17f, this@showInstallmentPaymentSheet)
-    }
-    val inset = ipsDp(this, 6f)
-    swipe.addView(thumb, android.widget.FrameLayout.LayoutParams(ipsDp(this,52f), ipsDp(this,52f), Gravity.RIGHT or Gravity.CENTER_VERTICAL).apply { rightMargin = inset })
-    var submitted = false
-    fun finishPayment() {
-        if (submitted) return
-        submitted = true
-        if (confirmPayment()) { dialog.dismissSmoothSheet { onPaid() } }
-        else { submitted = false; thumb.animate().translationX(0f).setDuration(260L)
-                    .setInterpolator(android.view.animation.PathInterpolator(0.18f, 0.88f, 0.24f, 1f)).start() }
-    }
-    swipe.setOnClickListener {
-        // Explicit accessibility activation is supported without requiring a drag.
-        run {
-            val manager = getSystemService(android.content.Context.ACCESSIBILITY_SERVICE) as android.view.accessibility.AccessibilityManager
-            if (manager.isTouchExplorationEnabled) finishPayment()
-        }
-    }
-    var downX = 0f
-    swipe.setOnTouchListener { _, event ->
-        val distance = (swipe.width - thumb.width - 2 * inset).coerceAtLeast(1).toFloat()
-        when (event.actionMasked) {
-            android.view.MotionEvent.ACTION_DOWN -> { downX = event.rawX; true }
-            android.view.MotionEvent.ACTION_MOVE -> {
-                thumb.translationX = (event.rawX - downX).coerceIn(-distance, 0f); true
+    var submitted=false
+    val confirm=label("تأیید پرداخت",15f,Color.BLACK,true).apply {
+        gravity=Gravity.CENTER; background=ipsBackground(white,20f,this@showInstallmentPaymentSheet)
+        setOnClickListener {
+            if(!submitted) {
+                submitted=true
+                if(confirmPayment()) dialog.dismissSmoothSheet { onPaid() } else submitted=false
             }
-            android.view.MotionEvent.ACTION_UP -> {
-                if (-thumb.translationX >= distance * 0.8f) finishPayment()
-                else thumb.animate().translationX(0f).setDuration(260L)
-                    .setInterpolator(android.view.animation.PathInterpolator(0.18f, 0.88f, 0.24f, 1f)).start()
-                true
-            }
-            android.view.MotionEvent.ACTION_CANCEL -> { thumb.animate().translationX(0f).setDuration(260L)
-                    .setInterpolator(android.view.animation.PathInterpolator(0.18f, 0.88f, 0.24f, 1f)).start(); true }
-            else -> false
         }
     }
-    root.addView(swipe, LinearLayout.LayoutParams(-1, ipsDp(this,64f)))
-    root.addView(label("انصراف", PoolTypography.BODY, Color.rgb(145,145,145)).apply {
-        gravity = Gravity.CENTER
-        setPadding(0, ipsDp(this@showInstallmentPaymentSheet, 14f), 0, ipsDp(this@showInstallmentPaymentSheet, 6f))
-        isClickable = true
+    val cancel=label("انصراف",15f,white).apply {
+        gravity=Gravity.CENTER; background=ipsBackground(Color.rgb(26,26,26),20f,this@showInstallmentPaymentSheet)
         setOnClickListener { dialog.dismissSmoothSheet() }
-    })
-    root.gestureExclusionView = swipe
+    }
+    actions.addView(confirm,LinearLayout.LayoutParams(0,ipsDp(this,56f),1f).apply { marginEnd=ipsDp(this@showInstallmentPaymentSheet,5f) })
+    actions.addView(cancel,LinearLayout.LayoutParams(0,ipsDp(this,56f),1f).apply { marginStart=ipsDp(this@showInstallmentPaymentSheet,5f) })
+    root.addView(actions)
+    root.onDismissRequest = { dialog.dismissSmoothSheet() }
     root.onDismissRequest = { dialog.dismissSmoothSheet() }
     dialog.setContentView(root)
     dialog.window?.apply {
