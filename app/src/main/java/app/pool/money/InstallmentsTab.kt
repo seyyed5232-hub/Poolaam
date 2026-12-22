@@ -574,17 +574,57 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         setPadding(iDp(act, 4f), iDp(act, 4f), iDp(act, 4f), iDp(act, 4f))
     }
     val modeButtons = ArrayList<Pair<String, TextView>>()
+    var modeHasBeenSelected = false
     fun selectMode(mode: String) {
+        val changed = mode != selectedMode
+        val animateChange = modeHasBeenSelected && changed
+        val previousSection = if (selectedMode == "قسط") installmentSection else personalSection
+        val nextSection = if (mode == "قسط") installmentSection else personalSection
+
         modeButtons.forEach { (key, button) ->
             val selected = key == mode
-            button.background = roundBg(if (selected) Color.WHITE else Color.TRANSPARENT, 0, 11)
-            button.setTextColor(if (selected) Color.BLACK else ReportTokens.muted)
+            button.animate().cancel()
+            if (animateChange) {
+                button.animate().alpha(0.35f).scaleX(0.97f).scaleY(0.97f)
+                    .setDuration(75L).setInterpolator(INST_EASE)
+                    .withEndAction {
+                        button.background = roundBg(if (selected) Color.WHITE else Color.TRANSPARENT, 0, 11)
+                        button.setTextColor(if (selected) Color.BLACK else ReportTokens.muted)
+                        button.animate().alpha(1f).scaleX(1f).scaleY(1f)
+                            .setDuration(220L).setInterpolator(INST_EASE).start()
+                    }.start()
+            } else {
+                button.alpha = 1f
+                button.scaleX = 1f
+                button.scaleY = 1f
+                button.background = roundBg(if (selected) Color.WHITE else Color.TRANSPARENT, 0, 11)
+                button.setTextColor(if (selected) Color.BLACK else ReportTokens.muted)
+            }
         }
+
         selectedMode = mode
         act.installmentsMode = mode
         val installmentsMode = mode == "قسط"
-        installmentSection.visibility = if (installmentsMode) View.VISIBLE else View.GONE
-        personalSection.visibility = if (installmentsMode) View.GONE else View.VISIBLE
+        if (animateChange && previousSection !== nextSection) {
+            previousSection.animate().cancel()
+            previousSection.visibility = View.GONE
+            nextSection.animate().cancel()
+            nextSection.alpha = 0f
+            nextSection.translationY = iDpf(act, 7f)
+            nextSection.visibility = View.VISIBLE
+            nextSection.animate().alpha(1f).translationY(0f)
+                .setDuration(240L).setInterpolator(INST_EASE).start()
+        } else {
+            installmentSection.visibility = if (installmentsMode) View.VISIBLE else View.GONE
+            personalSection.visibility = if (installmentsMode) View.GONE else View.VISIBLE
+            if (animateChange) {
+                nextSection.animate().cancel()
+                nextSection.alpha = 0.72f
+                nextSection.translationY = iDpf(act, 4f)
+                nextSection.animate().alpha(1f).translationY(0f)
+                    .setDuration(210L).setInterpolator(INST_EASE).start()
+            }
+        }
         summaryCard.visibility = if (installmentsMode) View.VISIBLE else View.GONE
         searchInput.hint = if (installmentsMode) "جست‌وجوی عنوان یا دسته‌بندی" else "جست‌وجوی نام شخص یا بابت"
         searchInput.visibility = if (searchExpanded) View.VISIBLE else View.GONE
@@ -593,6 +633,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         categoryScroll.visibility = if (installmentsMode) View.VISIBLE else View.GONE
         nextDueCard?.visibility = if (installmentsMode) View.VISIBLE else View.GONE
         if (!installmentsMode) buildDebtClaimSection(personalSection, mode == "طلب", searchInput.text.toString())
+        modeHasBeenSelected = true
     }
     listOf("قسط", "بدهی", "طلب").forEach { mode ->
         val button = TextView(act).apply {
