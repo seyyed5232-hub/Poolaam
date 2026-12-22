@@ -184,10 +184,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         textSize = 12f
         typeface = act.fontText(400)
     })
-    summaryCard.addView(MechanicalNumberView(
-        act, totalRemaining, 50f, ReportTokens.text, act.fontMono(),
-        numberLetterSpacing = 0f, animateOnFirstDisplay = true
-    ).apply {
+    summaryCard.addView(act.hero(iFmt(totalRemaining), 50f, ReportTokens.text).apply {
         setPadding(0, iDp(act, 5f), 0, 0)
     })
     summaryCard.addView(TextView(act).apply {
