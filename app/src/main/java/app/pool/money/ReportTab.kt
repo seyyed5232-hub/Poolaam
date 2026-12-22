@@ -1036,10 +1036,10 @@ internal class ReportScreen(private val act: MainActivity) {
             setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
             setGravity(Gravity.BOTTOM)
             addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            attributes = attributes.apply { dimAmount = 0.72f }
+            attributes = attributes.apply { dimAmount = 0.65f }
         }
         dlg.setCanceledOnTouchOutside(true)
-        dlg.show()
+        dlg.showSmoothSheet()
     }
 }
 
