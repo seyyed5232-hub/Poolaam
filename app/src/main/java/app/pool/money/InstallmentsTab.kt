@@ -186,7 +186,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     })
     summaryCard.addView(MechanicalNumberView(
         act, totalRemaining, 50f, ReportTokens.text, act.fontMono(),
-        letterSpacing = 0f, animateOnFirstDisplay = true
+        numberLetterSpacing = 0f, animateOnFirstDisplay = true
     ).apply {
         setPadding(0, iDp(act, 5f), 0, 0)
     })
