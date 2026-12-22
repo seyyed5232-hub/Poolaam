@@ -379,10 +379,14 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     c.addView(header, LinearLayout.LayoutParams(-1, 0))
 
     // ===== کارت‌های سرویس =====
-    val providerMap = LinkedHashMap<String, MutableList<ExtraDb.Inst>>()
+    // Group plans by normalized provider name so spacing/ZWNJ variants
+    // of the same category never create duplicate headers.
+    val providerMap = LinkedHashMap<String, Pair<String, MutableList<ExtraDb.Inst>>>()
     for (i in all) {
-        val key = (i.provider ?: "").ifBlank { "قسط" }
-        providerMap.getOrPut(key) { ArrayList() }.add(i)
+        val displayName = (i.provider ?: "").ifBlank { "قسط" }
+        val key = normalizeInstallmentCategoryName(displayName).ifBlank { "قسط" }
+        val group = providerMap.getOrPut(key) { displayName to ArrayList() }
+        group.second.add(i)
     }
 
     val providerCol = LinearLayout(act).apply {
@@ -401,11 +405,11 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     // Sort service groups by the earliest valid unpaid due date in each group.
     // sortedBy is stable: groups with no usable due date, or equal due dates,
     // retain their original database/insertion order.
-    val orderedProviderGroups = providerMap.entries.sortedBy { (_, items) ->
+    val orderedProviderGroups = providerMap.values.sortedBy { (_, items) ->
         items.mapNotNull(::installmentNextDueSortKey).minOrNull() ?: Long.MAX_VALUE
     }
 
-    for ((providerName, items) in orderedProviderGroups.map { it.key to it.value }) {
+    for ((providerName, items) in orderedProviderGroups) {
         val card = LinearLayout(act).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
@@ -425,6 +429,14 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             gravity = Gravity.CENTER_VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
         }
+        providerRow.addView(View(act).apply {
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(Color.parseColor("#E5202A"))
+            }
+        }, LinearLayout.LayoutParams(iDp(act, 8f), iDp(act, 8f)).apply {
+            marginEnd = iDp(act, 7f)
+        })
         providerRow.addView(TextView(act).apply {
             text = providerName
             setTextColor(ReportTokens.text)
@@ -468,7 +480,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         val body = LinearLayout(act).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(iDp(act, 14f), iDp(act, 22f), iDp(act, 14f), iDp(act, 4f))
+            setPadding(iDp(act, 14f), iDp(act, 16f), iDp(act, 14f), iDp(act, 4f))
         }
         // Within each service, overdue/nearest unpaid installments come first.
         // Invalid or finished schedules remain visible at the end and cannot
@@ -495,7 +507,15 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             body.addView(itemView, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = iDp(act, 10f) })
+            ))
+            if (inst !== orderedItems.lastOrNull()) {
+                body.addView(View(act).apply {
+                    setBackgroundColor(Color.parseColor("#242424"))
+                }, LinearLayout.LayoutParams(-1, iDp(act, 1f)).apply {
+                    topMargin = iDp(act, 5f)
+                    bottomMargin = iDp(act, 12f)
+                })
+            }
         }
         card.addView(body)
 
@@ -505,7 +525,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         providerCol.addView(card, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = iDp(act, 10f) })
+        ).apply { bottomMargin = iDp(act, 22f) })
         providerCards.add(providerName to card)
     }
     val categoryViews = ArrayList<Triple<Long?, String, TextView>>()
@@ -809,18 +829,6 @@ private fun buildInstallmentCard(
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         layoutDirection = View.LAYOUT_DIRECTION_RTL
-    }
-    run {
-        titleGroup.addView(FrameLayout(act).apply {
-            addView(View(act).apply {
-                background = android.graphics.drawable.GradientDrawable().apply {
-                    shape = android.graphics.drawable.GradientDrawable.OVAL
-                    setColor(Color.parseColor("#E5202A"))
-                }
-            }, FrameLayout.LayoutParams(iDp(act, 10f), iDp(act, 10f), Gravity.CENTER))
-        }, LinearLayout.LayoutParams(iDp(act, 16f), iDp(act, 16f)).apply {
-            marginEnd = iDp(act, 4f)
-        })
     }
     titleGroup.addView(TextView(act).apply {
         text = inst.title.ifBlank { "قسط" }
