@@ -532,23 +532,32 @@ internal fun MainActivity.showInstallmentEditSheet(
             paint.isFakeBoldText=true
         })
         header.addView(headerText,LinearLayout.LayoutParams(-1,-2))
-        body.addView(header)
+        // Every major section uses the same explicit 16dp vertical gap.
+        fun addEvenlySpacedSection(view:View) {
+            if(body.childCount>0) body.addView(View(act),LinearLayout.LayoutParams(1,esDp(act,16)))
+            body.addView(view)
+        }
+        addEvenlySpacedSection(header)
         amountLabel.textSize=13f
         amountLabel.setTextColor(Color.rgb(190,190,190))
-        // Keep the label-to-value spacing consistent with the title label and input below.
         amountLabel.setPadding(0,0,0,esDp(act,6))
-        body.addView(amountLabel,LinearLayout.LayoutParams(-1,-2).apply { topMargin=esDp(act,16) })
         amount.textSize=44f
         amount.setHintTextColor(Color.rgb(90,90,90))
         amount.typeface=android.graphics.Typeface.create(act.fontMono(),android.graphics.Typeface.BOLD)
         amount.paint.isFakeBoldText=true
         currencyLabel.textSize=13f
         amountRow.setPadding(0,0,0,0)
-        body.addView(amountRow,LinearLayout.LayoutParams(-1,-2))
-        // Nudge the amount and its currency slightly lower without shifting surrounding sections.
-        amountRow.translationY=esDp(act,3).toFloat()
+        amountRow.translationY=0f
+        val amountBlock=LinearLayout(act).apply {
+            orientation=LinearLayout.VERTICAL
+            addView(amountLabel,LinearLayout.LayoutParams(-1,-2))
+            addView(amountRow,LinearLayout.LayoutParams(-1,-2))
+        }
+        addEvenlySpacedSection(amountBlock)
         // Horizontal service chips directly below the amount, without an extra heading.
-        body.addView(providerScroll,LinearLayout.LayoutParams(-1,esDp(act,44)).apply { topMargin=esDp(act,16) })
+        addEvenlySpacedSection(providerScroll.apply {
+            layoutParams=LinearLayout.LayoutParams(-1,esDp(act,44))
+        })
         titleWrap.removeAllViews()
         titleWrap.orientation=LinearLayout.VERTICAL
         titleWrap.gravity=Gravity.RIGHT
@@ -561,16 +570,16 @@ internal fun MainActivity.showInstallmentEditSheet(
         titleEdit.background=esBg(chip,esDp(act,14))
         titleEdit.setPadding(esDp(act,14),0,esDp(act,14),0)
         titleWrap.addView(titleEdit,LinearLayout.LayoutParams(-1,esDp(act,48)))
-        body.addView(titleWrap,LinearLayout.LayoutParams(-1,-2).apply { topMargin=esDp(act,16) })
+        addEvenlySpacedSection(titleWrap)
         fields.removeView(totalRow)
         (totalRow.getChildAt(0) as? TextView)?.setTextColor(white)
         (newDueRow.getChildAt(0) as? TextView)?.setTextColor(white)
         totalRow.background=null
         totalRow.setPadding(0,0,0,0)
-        body.addView(totalRow,LinearLayout.LayoutParams(-1,-2).apply { topMargin=esDp(act,16) })
+        addEvenlySpacedSection(totalRow)
         newDueRow.background=null
         newDueRow.setPadding(0,0,0,0)
-        body.addView(newDueRow,LinearLayout.LayoutParams(-1,-2).apply { topMargin=esDp(act,16) })
+        addEvenlySpacedSection(newDueRow)
         summary.background=null
         summary.setPadding(0,esDp(act,12),0,0)
         val rule=View(act).apply {
@@ -580,7 +589,7 @@ internal fun MainActivity.showInstallmentEditSheet(
                 setStroke(esDp(act,1),Color.rgb(65,65,65),esDp(act,4).toFloat(),esDp(act,4).toFloat())
             }
         }
-        body.addView(rule,LinearLayout.LayoutParams(-1,esDp(act,1)).apply { topMargin=esDp(act,16) })
+        addEvenlySpacedSection(rule)
         body.addView(summary)
     } else {
         header.removeAllViews()
