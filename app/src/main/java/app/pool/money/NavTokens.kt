@@ -29,11 +29,11 @@ object NavTokens {
     const val chipMaxWidth = 52
 
     // زمان‌ها (ms)
-    const val expandDuration = 600
-    const val idleFade = 250
+    const val expandDuration = 650
+    const val idleFade = 300
     const val contentInDelay = 350
     const val contentInDur = 500
-    const val contentOutDur = 150
+    const val contentOutDur = 220
     const val msgHoldMs = 3600L
     const val msgFadeMs = 650L
     const val msgStartDelay = 600L
