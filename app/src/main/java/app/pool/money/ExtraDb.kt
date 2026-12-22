@@ -95,7 +95,8 @@ object ExtraDb {
         val dueAt: Long?, val note: String
     )
     data class PersonSettlement(
-        val id: Long, val entryId: Long, val amount: Long, val settledAt: Long, val note: String
+        val id: Long, val entryId: Long, val amount: Long, val settledAt: Long, val note: String,
+        val personName: String = "", val direction: String = ""
     )
     data class Asset(val id: Long, val kind: String, val amount: Long)
 
@@ -248,8 +249,28 @@ object ExtraDb {
             d.execSQL(
                 "CREATE TABLE IF NOT EXISTS person_settlements (" +
                     "id INTEGER PRIMARY KEY AUTOINCREMENT, entry_id INTEGER NOT NULL, amount INTEGER NOT NULL CHECK(amount>0), " +
-                    "settled_at INTEGER NOT NULL, note TEXT NOT NULL DEFAULT '')"
+                    "settled_at INTEGER NOT NULL, note TEXT NOT NULL DEFAULT '', " +
+                    "person_name TEXT NOT NULL DEFAULT '', direction TEXT NOT NULL DEFAULT '')"
             )
+            fun ensureSettlementColumn(name: String, declaration: String) {
+                val exists = d.rawQuery("PRAGMA table_info(person_settlements)", null).use { cur ->
+                    var found = false
+                    while (cur.moveToNext()) if (cur.getString(1) == name) found = true
+                    found
+                }
+                if (!exists) d.execSQL("ALTER TABLE person_settlements ADD COLUMN $name $declaration")
+            }
+            ensureSettlementColumn("person_name", "TEXT NOT NULL DEFAULT ''")
+            ensureSettlementColumn("direction", "TEXT NOT NULL DEFAULT ''")
+            if (!migrationApplied("person_settlement_snapshots_v1", "person_settlement_snapshots_v1")) {
+                d.execSQL(
+                    "UPDATE person_settlements SET " +
+                        "person_name=COALESCE((SELECT p.name FROM person_entries e JOIN people p ON p.id=e.person_id WHERE e.id=person_settlements.entry_id),''), " +
+                        "direction=COALESCE((SELECT e.direction FROM person_entries e WHERE e.id=person_settlements.entry_id),'') " +
+                        "WHERE person_name='' OR direction=''"
+                )
+                markMigration("person_settlement_snapshots_v1")
+            }
             d.execSQL("CREATE INDEX IF NOT EXISTS person_settlements_entry ON person_settlements(entry_id,settled_at,id)")
             if (!migrationApplied("person_ledger_v1", "person_ledger_v1")) {
                 val legacyRows = ArrayList<Triple<Long, Long, String>>()
@@ -712,22 +733,28 @@ object ExtraDb {
         var remaining: Long? = null
         d.beginTransaction()
         try {
+            data class EntrySnapshot(val remaining: Long, val personName: String, val direction: String)
             val current = d.rawQuery(
-                "SELECT remaining_amount FROM person_entries WHERE id=?",
+                "SELECT e.remaining_amount,p.name,e.direction FROM person_entries e " +
+                    "JOIN people p ON p.id=e.person_id WHERE e.id=?",
                 arrayOf(entryId.toString())
-            ).use { if (it.moveToFirst()) it.getLong(0) else null }
-            if (current != null && current > 0L) {
-                val applied = minOf(payment, current)
-                val next = current - applied
+            ).use { cur ->
+                if (cur.moveToFirst()) EntrySnapshot(cur.getLong(0),cur.getString(1),cur.getString(2)) else null
+            }
+            if (current != null && current.remaining > 0L) {
+                val applied = minOf(payment, current.remaining)
+                val next = current.remaining - applied
                 val changed = d.update("person_entries", ContentValues().apply {
                     put("remaining_amount", next)
-                }, "id=? AND remaining_amount=?", arrayOf(entryId.toString(), current.toString())) == 1
+                }, "id=? AND remaining_amount=?", arrayOf(entryId.toString(), current.remaining.toString())) == 1
                 if (changed) {
                     val settlementId = d.insert("person_settlements", null, ContentValues().apply {
                         put("entry_id", entryId)
                         put("amount", applied)
                         put("settled_at", System.currentTimeMillis())
                         put("note", note.trim())
+                        put("person_name", current.personName)
+                        put("direction", current.direction)
                     })
                     if (settlementId > 0L) {
                         remaining = next
@@ -745,11 +772,12 @@ object ExtraDb {
         ensure(c)
         val out = ArrayList<PersonSettlement>()
         db(c).rawQuery(
-            "SELECT id,entry_id,amount,settled_at,note FROM person_settlements WHERE entry_id=? ORDER BY settled_at DESC,id DESC",
+            "SELECT id,entry_id,amount,settled_at,note,person_name,direction FROM person_settlements WHERE entry_id=? ORDER BY settled_at DESC,id DESC",
             arrayOf(entryId.toString())
         ).use { cur ->
             while (cur.moveToNext()) out.add(PersonSettlement(
-                cur.getLong(0),cur.getLong(1),cur.getLong(2),cur.getLong(3),cur.getString(4) ?: ""
+                cur.getLong(0),cur.getLong(1),cur.getLong(2),cur.getLong(3),cur.getString(4) ?: "",
+                cur.getString(5) ?: "",cur.getString(6) ?: ""
             ))
         }
         return out
