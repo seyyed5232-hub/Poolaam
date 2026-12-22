@@ -697,9 +697,10 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
                 hint = "عنوان · دسته · زیرمجموعه‌ها"
             ) { newNote ->
                 if (!Repo.updateNote(act, t.id, newNote)) return@showNothingInput
-                dlg.dismiss()
-                act.showTxDetailsSheet(t.copy(note = newNote), accName)
-                act.refresh(false)
+                dlg.dismissSmoothSheet {
+                    act.showTxDetailsSheet(t.copy(note = newNote), accName)
+                    act.refresh(false)
+                }
             }
         }
     }
@@ -726,8 +727,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
                 if (deleted) {
                     Notifier.cancel(act, t.id)
                     transferPeer?.let { Notifier.cancel(act, it.id) }
-                    dlg.dismiss()
-                    act.refresh(true)
+                    dlg.dismissSmoothSheet { act.refresh(true) }
                 } else {
                     Toast.makeText(act, "حذف تراکنش انجام نشد؛ دوباره تلاش کن.", Toast.LENGTH_SHORT).show()
                 }
@@ -757,8 +757,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
                 if (Repo.setSaved(act, t.id)) {
                     Notifier.cancel(act, t.id)
                     Repo.transferPeerForTransaction(act, t.id)?.let { Notifier.cancel(act, it.id) }
-                    dlg.dismiss()
-                    act.refresh(true)
+                    dlg.dismissSmoothSheet { act.refresh(true) }
                 } else {
                     Toast.makeText(act, "ثبت تراکنش انجام نشد؛ دوباره تلاش کن.", Toast.LENGTH_SHORT).show()
                 }
@@ -774,7 +773,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
         act.refresh(false)
     }
 
-    root.onDismissRequest = { dlg.dismiss() }
+    root.onDismissRequest = { dlg.dismissSmoothSheet() }
     applySpaceMonoDigits(root)
 
     dlg.setContentView(root)
