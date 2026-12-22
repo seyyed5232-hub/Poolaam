@@ -79,8 +79,15 @@ private fun esGlyph(c: android.content.Context, kind: String, color: Int, size: 
         layoutParams = LinearLayout.LayoutParams(esDp(c,40),esDp(c,40))
     }
 
-internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
+internal fun MainActivity.showInstallmentEditSheet(
+    inst: ExtraDb.Inst? = null,
+    initialProvider: String = "",
+    initialCategoryId: Long? = null
+) {
     val act=this
+    val isNew = inst == null
+    val initialDueTs = inst?.firstDueTs ?: (Jalali.todayStart() + 5L * 86400000L)
+    val initialDueText = Jalali.formatIso(initialDueTs).substringBefore(" ")
     val dlg=Dialog(this)
     dlg.requestWindowFeature(Window.FEATURE_NO_TITLE)
     val white=ReportTokens.text; val muted=ReportTokens.muted
@@ -93,27 +100,27 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
     handleArea.addView(handle,FrameLayout.LayoutParams(esDp(act,36),esDp(act,3),Gravity.CENTER))
     root.addView(handleArea,LinearLayout.LayoutParams(-1,esDp(act,20)))
 
-    var provider=inst.provider
-    var categoryId=inst.categoryId ?: ExtraDb.installmentCategories(act).firstOrNull { it.name.equals(inst.provider, true) }?.id
-    var total=inst.totalCount.coerceIn(1,36)
-    var paid=inst.paidCount.coerceIn(0,total)
+    var provider=inst?.provider ?: initialProvider
+    var categoryId=inst?.categoryId ?: initialCategoryId ?: ExtraDb.installmentCategories(act).firstOrNull { it.name.equals(provider, true) }?.id
+    var total=inst?.totalCount?.coerceIn(1,36) ?: 1
+    var paid=inst?.paidCount?.coerceIn(0,total) ?: 0
     var saved=false
-    var remindBefore=inst.remindBefore
-    var remindDue=inst.remindDue
-    var remindAfter=inst.remindAfter
+    var remindBefore=inst?.remindBefore ?: true
+    var remindDue=inst?.remindDue ?: true
+    var remindAfter=inst?.remindAfter ?: true
 
     val scroll=ScrollView(this).apply { isVerticalScrollBarEnabled=false; clipToPadding=false }
     val body=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; setPadding(0,esDp(act,8),0,esDp(act,18)) }
     val header=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL }
     val headerText=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL }
-    val providerTitle=esText(act,provider,16f,white)
+    val providerTitle=esText(act,provider.ifBlank { if(isNew) "دسته‌بندی را انتخاب کن" else "" },16f,white)
     headerText.addView(providerTitle)
-    headerText.addView(esText(act,inst.title,12f,muted).apply { setPadding(0,esDp(act,4),0,0) })
+    headerText.addView(esText(act,if(isNew) "افزودن قسط جدید" else inst!!.title,12f,muted).apply { setPadding(0,esDp(act,4),0,0) })
     header.addView(headerText,LinearLayout.LayoutParams(-1,-2))
     body.addView(header)
 
     val amountRow=LinearLayout(act).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_LTR; gravity=Gravity.RIGHT or Gravity.CENTER_VERTICAL; setPadding(0,esDp(act,18),0,0) }
-    val amount=EditText(this).apply { setText(inst.instAmount.toString()); setTextColor(white); setHintTextColor(muted); textSize=PoolTypography.HERO; typeface=act.fontMono(); inputType=InputType.TYPE_CLASS_NUMBER; setSingleLine(true); background=null; gravity=Gravity.RIGHT or Gravity.CENTER_VERTICAL; textDirection=View.TEXT_DIRECTION_LTR; includeFontPadding=true; minWidth=0; setPadding(0,esDp(act,3),0,esDp(act,8)) }
+    val amount=EditText(this).apply { setText(inst?.instAmount?.toString() ?: ""); setTextColor(white); setHintTextColor(muted); textSize=PoolTypography.HERO; typeface=act.fontMono(); inputType=InputType.TYPE_CLASS_NUMBER; setSingleLine(true); background=null; gravity=Gravity.RIGHT or Gravity.CENTER_VERTICAL; textDirection=View.TEXT_DIRECTION_LTR; includeFontPadding=true; minWidth=0; setPadding(0,esDp(act,3),0,esDp(act,8)) }
     val currencyLabel=esText(act,"تومان",17f,muted).apply {
         gravity=Gravity.CENTER
         setPadding(0,0,esDp(act,10),0)
@@ -137,7 +144,7 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
     fun updateProgress() {
         total=total.coerceIn(1,36); paid=paid.coerceIn(0,total)
         val remaining=(total-paid).coerceAtLeast(0)
-        val currentAmount=(amount.text.toString().replace(",","").toLongOrNull() ?: inst.instAmount).coerceAtLeast(0L)
+        val currentAmount=(amount.text.toString().replace(",","").toLongOrNull() ?: (inst?.instAmount ?: 0L)).coerceAtLeast(0L)
         val totalValue=saturatingMultiplyNonNegative(currentAmount,total.toLong())
         val remainingValue=saturatingMultiplyNonNegative(currentAmount,remaining.toLong())
         summary.text=esNumericText(act,total.toString()+" قسط  ·  باقی‌مانده "+String.format("%,d",remainingValue)+" از "+String.format("%,d",totalValue))
@@ -227,7 +234,7 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
         addView(esText(act,s,12f,muted),LinearLayout.LayoutParams(0,-2,1f).apply { marginStart=esDp(act,10) })
     }
     fun divider()=fields.addView(View(act).apply { setBackgroundColor(Color.rgb(42,42,42)) },LinearLayout.LayoutParams(-1,esDp(act,1)))
-    val titleEdit=EditText(this).apply { setText(inst.title); setTextColor(white); setHintTextColor(muted); textSize=PoolTypography.CARD; typeface=act.fontText(400); hint="مثلاً هدفون"; setSingleLine(true); background=null; gravity=Gravity.LEFT or Gravity.CENTER_VERTICAL; inputType=InputType.TYPE_CLASS_TEXT }
+    val titleEdit=EditText(this).apply { setText(inst?.title ?: ""); setTextColor(white); setHintTextColor(muted); textSize=PoolTypography.CARD; typeface=act.fontText(400); hint="مثلاً هدفون"; setSingleLine(true); background=null; gravity=Gravity.LEFT or Gravity.CENTER_VERTICAL; inputType=InputType.TYPE_CLASS_TEXT }
     val titleWrap=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; setPadding(0,esDp(act,9),0,esDp(act,9)); addView(label("عنوان خرید","bag"),LinearLayout.LayoutParams(0,-2,1f)); titleEdit.gravity=Gravity.LEFT or Gravity.CENTER_VERTICAL; titleEdit.setPadding(esDp(act,4),0,0,0); addView(titleEdit,LinearLayout.LayoutParams(0,esDp(act,42),1f)) }
     fields.addView(titleWrap); divider()
 
@@ -246,7 +253,7 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
     val paidRow=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; addView(label("پرداخت‌شده","check"),LinearLayout.LayoutParams(0,-2,1f)); addView(stepper(paidVal,{paid=(paid-1).coerceAtLeast(0);paidVal.text=paid.toString();updateProgress()},{paid=(paid+1).coerceAtMost(total);paidVal.text=paid.toString();updateProgress()})); setPadding(0,esDp(act,10),0,esDp(act,10)) }
     fields.addView(paidRow); divider()
 
-    val due=EditText(this).apply { setText(Jalali.formatIso(inst.firstDueTs).substringBefore(" ")); setTextColor(white); setHintTextColor(muted); textSize=PoolTypography.CARD; typeface=act.fontMono(); hint="۱۴۰۵/۰۹/۲۴"; setSingleLine(true); background=null; inputType=InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_DATE; gravity=Gravity.LEFT or Gravity.CENTER_VERTICAL }
+    val due=EditText(this).apply { setText(initialDueText); setTextColor(white); setHintTextColor(muted); textSize=PoolTypography.CARD; typeface=act.fontMono(); hint="۱۴۰۵/۰۹/۲۴"; setSingleLine(true); background=null; inputType=InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_DATE; gravity=Gravity.LEFT or Gravity.CENTER_VERTICAL }
     fields.addView(LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; setPadding(0,esDp(act,10),0,esDp(act,10)); addView(label("سررسید بعدی","calendar"),LinearLayout.LayoutParams(0,-2,1f)); due.gravity=Gravity.LEFT or Gravity.CENTER_VERTICAL; due.setPadding(esDp(act,4),0,0,0); addView(due,LinearLayout.LayoutParams(0,esDp(act,42),1f)) })
     divider()
 
@@ -311,16 +318,25 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
         addView(esGlyph(act,"trash",red,16),LinearLayout.LayoutParams(esDp(act,40),esDp(act,40)))
         addView(esText(act,"حذف قسط",12f,red).apply { gravity=Gravity.CENTER },LinearLayout.LayoutParams(-2,-2).apply { marginStart=esDp(act,8) })
     }
+    save.text = if(isNew) "ثبت قسط" else "ذخیره تغییرات"
+    delete.visibility = if(isNew) View.GONE else View.VISIBLE
     footer.addView(save,LinearLayout.LayoutParams(0,esDp(act,50),1f).apply { marginEnd=esDp(act,6) })
     footer.addView(delete,LinearLayout.LayoutParams(0,esDp(act,50),1f).apply { marginStart=esDp(act,6) })
     root.addView(footer)
 
-    fun dirty()=provider!=inst.provider || titleEdit.text.toString().trim()!=inst.title ||
-        amount.text.toString().replace(",","").trim().toLongOrNull()!=inst.instAmount ||
-        total!=inst.totalCount || paid!=inst.paidCount ||
-        due.text.toString().trim()!=Jalali.formatIso(inst.firstDueTs).substringBefore(" ") ||
-        remindBefore!=inst.remindBefore || remindDue!=inst.remindDue ||
-        remindAfter!=inst.remindAfter || categoryId!=inst.categoryId
+    fun dirty(): Boolean = if(isNew) {
+        provider.isNotBlank() || titleEdit.text.toString().isNotBlank() ||
+            amount.text.toString().isNotBlank() || total != 1 || paid != 0 ||
+            due.text.toString().trim() != initialDueText || !remindBefore || !remindDue || !remindAfter ||
+            categoryId != initialCategoryId
+    } else {
+        provider != inst!!.provider || titleEdit.text.toString().trim() != inst.title ||
+            amount.text.toString().replace(",","").trim().toLongOrNull() != inst.instAmount ||
+            total != inst.totalCount || paid != inst.paidCount ||
+            due.text.toString().trim() != Jalali.formatIso(inst.firstDueTs).substringBefore(" ") ||
+            remindBefore != inst.remindBefore || remindDue != inst.remindDue ||
+            remindAfter != inst.remindAfter || categoryId != inst.categoryId
+    }
     var isDismissing=false
     var sheetShown=false
     fun animateDismiss() {
@@ -377,19 +393,28 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
         if(provider.isBlank() || name.isBlank() || amt<=0L || amt>Long.MAX_VALUE/total.toLong() || total !in 1..36 || paid !in 0..total || dueTs==null) {
             toast("اطلاعات قسط کامل یا معتبر نیست"); return@setOnClickListener
         }
-        if(ExtraDb.updateInst(act,inst.id,provider,name,amt,total,paid,dueTs,30,
-            inst.paymentAccount,remindBefore,remindDue,remindAfter,categoryId)) {
-            saved=true; animateDismiss(); toast("تغییرات قسط ذخیره شد"); refresh(true)
-        } else toast("ذخیره تغییرات انجام نشد")
+        val stored = if(isNew) {
+            ExtraDb.addInst(act,provider,name,amt,total,dueTs,30,categoryId,remindBefore,remindDue,remindAfter) > 0L
+        } else {
+            ExtraDb.updateInst(act,inst!!.id,provider,name,amt,total,paid,dueTs,30,
+                inst.paymentAccount,remindBefore,remindDue,remindAfter,categoryId)
+        }
+        if(stored) {
+            saved=true
+            animateDismiss()
+            toast(if(isNew) "قسط جدید اضافه شد" else "تغییرات قسط ذخیره شد")
+            refresh(true)
+        } else toast(if(isNew) "ثبت قسط انجام نشد" else "ذخیره تغییرات انجام نشد")
     }
     delete.setOnClickListener {
+        if(isNew) return@setOnClickListener
         act.showNothingConfirm(
             "حذف قسط",
-            message = "«"+inst.title+"» از فهرست اقساط حذف شود؟ این کار قابل بازگشت نیست.",
+            message = "«"+inst!!.title+"» از فهرست اقساط حذف شود؟ این کار قابل بازگشت نیست.",
             positive = "حذف",
             negative = "انصراف"
         ) {
-            if(ExtraDb.deleteInst(act,inst.id)) { animateDismiss(); toast("قسط حذف شد"); refresh(true) } else toast("حذف قسط انجام نشد")
+            if(ExtraDb.deleteInst(act,inst!!.id)) { animateDismiss(); toast("قسط حذف شد"); refresh(true) } else toast("حذف قسط انجام نشد")
         }
     }
 
