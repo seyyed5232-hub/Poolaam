@@ -433,7 +433,7 @@ internal class ReportScreen(private val act: MainActivity) {
         val heroNum = object : TextView(act), NativeHeroDigits {}.apply {
             setTextColor(ReportTokens.text)
             textSize = 50f
-            typeface = act.fontHero()
+            typeface = act.resources.getFont(R.font.space_grotesk_light)
             letterSpacing = -0.02f
             layoutDirection = View.LAYOUT_DIRECTION_LTR
             gravity = Gravity.RIGHT
