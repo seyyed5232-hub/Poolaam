@@ -29,7 +29,7 @@ internal fun MainActivity.buildPeopleLedgerSection(target: LinearLayout) {
         setPadding(ledgerDp(this@buildPeopleLedgerSection, 16f), ledgerDp(this@buildPeopleLedgerSection, 16f), ledgerDp(this@buildPeopleLedgerSection, 16f), ledgerDp(this@buildPeopleLedgerSection, 14f))
     }
     summary.addView(text("خالص حساب اشخاص", 12f, ReportTokens.muted))
-    val net = claim - debt
+    val net = saturatingAdd(claim, -debt)
     summary.addView(TextView(this).apply {
         this.text = (if (net > 0) "+" else if (net < 0) "−" else "") + Money.fmt(if (net == Long.MIN_VALUE) Long.MAX_VALUE else kotlin.math.abs(net))
         setTextColor(Color.WHITE); textSize = 30f; typeface = fontMono(); layoutDirection = View.LAYOUT_DIRECTION_LTR
