@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
+import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -220,7 +221,10 @@ class MainActivity : Activity() {
         if (animate && !sameTabRefresh) {
             scroll.alpha = 0f
             scroll.translationY = dp(this, 10).toFloat()
-            scroll.animate().alpha(1f).translationY(0f).setDuration(160).start()
+            scroll.animate().alpha(1f).translationY(0f)
+                .setDuration(340L)
+                .setInterpolator(PathInterpolator(0.18f, 0.88f, 0.24f, 1f))
+                .start()
         }
     }
 
