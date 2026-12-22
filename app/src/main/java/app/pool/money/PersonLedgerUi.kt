@@ -510,7 +510,10 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
     val scroll=ScrollView(this)
     val body=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL }
     scroll.addView(body)
-    body.addView(ledgerText(if(entry==null) "ثبت بدهی / طلب" else "ویرایش مورد", PoolTypography.TITLE,Color.WHITE,600))
+    val header=LinearLayout(ctx).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; gravity=Gravity.CENTER_VERTICAL }
+    header.addView(ledgerText(entry?.personName ?: "مورد جدید",23f,Color.WHITE,700),LinearLayout.LayoutParams(0,-2,1f))
+    header.addView(ledgerText(if(entry==null) "ثبت بدهی / طلب" else if(claim) "طلب" else "بدهی",13f,LEDGER_MUTED))
+    body.addView(header)
 
     val switch=LinearLayout(this).apply {
         orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_RTL
@@ -530,9 +533,7 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
     claimView.setOnClickListener { isClaim=true; paintSwitch(); personPrompt?.text="کی بدهکاره؟"; saveButton?.text="ثبت طلب" }
     switch.addView(debt,LinearLayout.LayoutParams(0,ledgerDp(ctx,42f),1f))
     switch.addView(claimView,LinearLayout.LayoutParams(0,ledgerDp(ctx,42f),1f))
-    body.addView(switch,LinearLayout.LayoutParams(-1,-2).apply {
-        topMargin=ledgerDp(ctx,12f); bottomMargin=ledgerDp(ctx,12f)
-    })
+
     paintSwitch()
 
     fun editField(hintText:String, initial:String="", numeric:Boolean=false): EditText =
@@ -547,9 +548,21 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
                 ledgerDp(ctx,14f),ledgerDp(ctx,12f))
             setText(initial)
         }
-    body.addView(ledgerText("مبلغ · تومان", PoolTypography.CAPTION,LEDGER_MUTED))
+
     val amount=editField("مبلغ به تومان",entry?.originalAmount?.toString().orEmpty(),true)
-    body.addView(amount,LinearLayout.LayoutParams(-1,ledgerDp(ctx,68f)).apply { topMargin=ledgerDp(ctx,7f) })
+    amount.background=null
+    amount.setPadding(0,0,0,0)
+    amount.textSize=46f
+    amount.typeface=android.graphics.Typeface.create(fontMono(),android.graphics.Typeface.BOLD)
+    amount.paint.isFakeBoldText=true
+    amount.hint="0"
+    val moneyRow=LinearLayout(ctx).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; gravity=Gravity.CENTER_VERTICAL }
+    moneyRow.addView(amount,LinearLayout.LayoutParams(0,ledgerDp(ctx,64f),1f))
+    moneyRow.addView(ledgerText("تومان",14f,LEDGER_MUTED))
+    body.addView(moneyRow,LinearLayout.LayoutParams(-1,-2).apply { topMargin=ledgerDp(ctx,16f) })
+    if(entry==null) body.addView(ledgerText("مبلغ",13f,LEDGER_MUTED))
+    else body.addView(ledgerText("ثبت "+ledgerDate(entry.createdAt),13f,LEDGER_MUTED))
+    body.addView(switch,LinearLayout.LayoutParams(-1,-2).apply { topMargin=ledgerDp(ctx,14f); bottomMargin=ledgerDp(ctx,12f) })
 
     personPrompt=ledgerText(if(isClaim) "کی بدهکاره؟" else "به کی بدهکاری؟", PoolTypography.BODY,Color.WHITE,500).apply {
         setPadding(0,ledgerDp(ctx,12f),0,ledgerDp(ctx,6f))
@@ -645,8 +658,8 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
         }
     }
     saveButton=save
-    body.addView(save,LinearLayout.LayoutParams(-1,ledgerDp(ctx,52f)).apply { topMargin=ledgerDp(ctx,12f) })
-    if(entry!=null) body.addView(ledgerText("حذف مورد", PoolTypography.CAPTION,LEDGER_RED).apply {
+
+    val deleteAction=if(entry!=null) ledgerText("حذف مورد", 15f,LEDGER_RED).apply {
         gravity=Gravity.CENTER; setPadding(0,ledgerDp(ctx,16f),0,ledgerDp(ctx,8f))
         setOnClickListener {
             showNothingConfirm("حذف مورد","این مورد و تاریخچه تسویه‌های آن برای همیشه حذف می‌شوند. ادامه می‌دهی؟",
@@ -655,8 +668,12 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
                 else toast("حذف انجام نشد")
             }
         }
-    })
+    } else null
     root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
+    val footer=LinearLayout(ctx).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; setPadding(0,ledgerDp(ctx,14f),0,0) }
+    footer.addView(save,LinearLayout.LayoutParams(0,ledgerDp(ctx,54f),1.5f).apply { if(deleteAction!=null) marginEnd=ledgerDp(ctx,10f) })
+    if(deleteAction!=null) { deleteAction.background=ledgerRound(ctx,0xFF1A1A1A.toInt(),20f); footer.addView(deleteAction,LinearLayout.LayoutParams(0,ledgerDp(ctx,54f),1f)) }
+    root.addView(footer)
     dlg.setContentView(root)
     dlg.window?.apply {
         setBackgroundDrawableResource(android.R.color.transparent)
