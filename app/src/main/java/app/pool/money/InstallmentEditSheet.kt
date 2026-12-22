@@ -548,6 +548,8 @@ internal fun MainActivity.showInstallmentEditSheet(
         titleWrap.addView(titleEdit,LinearLayout.LayoutParams(-1,esDp(act,48)))
         body.addView(titleWrap,LinearLayout.LayoutParams(-1,-2).apply { topMargin=esDp(act,16) })
         fields.removeView(totalRow)
+        (totalRow.getChildAt(0) as? TextView)?.setTextColor(white)
+        (newDueRow.getChildAt(0) as? TextView)?.setTextColor(white)
         totalRow.background=null
         totalRow.setPadding(0,0,0,0)
         body.addView(totalRow,LinearLayout.LayoutParams(-1,-2).apply { topMargin=esDp(act,16) })
