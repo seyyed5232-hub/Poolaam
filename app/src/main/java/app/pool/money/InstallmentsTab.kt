@@ -943,7 +943,7 @@ private fun buildInstallmentCard(
     // مبلغ و خط‌کش در یک ردیف: مبلغ چپ، تیک‌ها راست.
     val amountAndRuler = LinearLayout(act).apply {
         orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
+        gravity = Gravity.BOTTOM
         layoutDirection = View.LAYOUT_DIRECTION_RTL
         setPadding(0, iDp(act, 30f), 0, 0)
     }
@@ -1089,7 +1089,7 @@ private fun buildInstallmentCard(
 
             if (isNext) {
                 row.setOnClickListener {
-                    performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    row.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                     val finalPayment = inst.paidCount + 1 >= inst.totalCount
                     act.showInstallmentPaymentSheet(
                         inst,
@@ -1122,7 +1122,7 @@ private fun buildInstallmentCard(
         }
         details.addView(rail, FrameLayout.LayoutParams(iDp(act, 1f), -1, Gravity.RIGHT).apply {
             rightMargin = iDp(act, 7f)
-            topMargin = iDp(act, 24f)
+            topMargin = iDp(act, 31f)
         })
         details.addView(timelineRows, FrameLayout.LayoutParams(-1, -2))
 
@@ -1311,8 +1311,8 @@ private class SegmentBarView(private val c: android.content.Context) : View(c) {
         if (total <= 0 || width <= 0 || height <= 0) return
         val w = width.toFloat()
         val h = height.toFloat()
-        val gap = iDpf(c, if (total >= 24) 2f else 8f)
-        val tickWidth = ((w - gap * (total - 1)) / total).coerceAtLeast(iDpf(c, 1.2f))
+        val gap = iDpf(c, if (total >= 24) 1.5f else 8f)
+        val tickWidth = minOf(iDpf(c, 3f), (w - gap * (total - 1)) / total).coerceAtLeast(iDpf(c, 1.2f))
         val shortHeight = iDpf(c, 8f).coerceAtMost(h)
         val longHeight = iDpf(c, 27f).coerceAtMost(h)
 
