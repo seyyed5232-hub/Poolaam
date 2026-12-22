@@ -179,7 +179,8 @@ internal fun MainActivity.showInstallmentEditSheet(
         val currentAmount=(amount.text.toString().replace(",","").toLongOrNull() ?: (inst?.instAmount ?: 0L)).coerceAtLeast(0L)
         val totalValue=saturatingMultiplyNonNegative(currentAmount,total.toLong())
         val remainingValue=saturatingMultiplyNonNegative(currentAmount,remaining.toLong())
-        val lastDue=try { advanceInstallmentDue(dueTs,30,inst?.anchorDay ?: 0) } catch (_: Throwable) { dueTs }
+        var lastDue=dueTs
+        try { repeat((total-1).coerceAtLeast(0)) { lastDue=advanceInstallmentDue(lastDue,30,inst?.anchorDay ?: 0) } } catch (_: Throwable) { lastDue=dueTs }
         summary.text=esNumericText(act,"جمع خرید · تا "+Jalali.formatShort(lastDue)+"   "+String.format("%,d",totalValue))
         progress.removeAllViews()
         updateMonths()
@@ -312,11 +313,9 @@ internal fun MainActivity.showInstallmentEditSheet(
         val columns=if(total>6) 4 else 3
         monthGrid.columnCount=columns
         for(index in 0 until total) {
-            val ts=try { advanceInstallmentDue(dueTs,30,inst?.anchorDay ?: 0) .let { first -> 
-                var value=first
-                repeat(index) { value=advanceInstallmentDue(value,30,inst?.anchorDay ?: 0) }
-                value
-            } } catch (_: Throwable) { dueTs + index*30L*86400000L }
+            var ts=dueTs
+            try { repeat(index) { ts=advanceInstallmentDue(ts,30,inst?.anchorDay ?: 0) } }
+            catch (_: Throwable) { ts=dueTs + index*30L*86400000L }
             val jd=Jalali.fromMillis(ts)
             val paidMonth=index<paid
             val overdue=!paidMonth && ts<Jalali.todayStart()
