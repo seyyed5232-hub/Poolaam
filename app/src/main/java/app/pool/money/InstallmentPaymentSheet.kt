@@ -141,11 +141,11 @@ internal fun MainActivity.showInstallmentPaymentSheet(
     dialog.setContentView(root)
     dialog.window?.apply {
         setBackgroundDrawableResource(android.R.color.transparent)
-        setLayout(WindowManager.LayoutParams.MATCH_PARENT, (this@showInstallmentPaymentSheet.resources.displayMetrics.heightPixels * 0.88f).toInt())
+        setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
         setGravity(Gravity.BOTTOM)
         addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         attributes = attributes.apply { dimAmount = 0.72f }
     }
     dialog.show()
-    dialog.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT, (resources.displayMetrics.heightPixels * 0.88f).toInt())
+    dialog.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
 }
