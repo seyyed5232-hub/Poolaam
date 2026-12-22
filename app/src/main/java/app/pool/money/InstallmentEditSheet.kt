@@ -277,14 +277,39 @@ internal fun MainActivity.showInstallmentEditSheet(
     val totalVal=esText(act,total.toString(),16f,white).apply { gravity=Gravity.CENTER; typeface=act.fontMono() }
     val paidVal=esText(act,paid.toString(),16f,white).apply { gravity=Gravity.CENTER; typeface=act.fontMono() }
     fun stepper(value:TextView,minus:()->Unit,plus:()->Unit):View {
-        val row=LinearLayout(act).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER }
-        fun btn(t:String,cb:()->Unit)=esText(act,t,20f,white).apply { gravity=Gravity.CENTER; background=esBg(chip,esDp(act,9)); setOnClickListener { cb() } }
+        // Compact, high-contrast counter matching the reference sheet rather than the old plain row.
+        val row=LinearLayout(act).apply {
+            orientation=LinearLayout.HORIZONTAL
+            gravity=Gravity.CENTER
+            background=esBg(Color.rgb(25,25,25),esDp(act,13))
+            setPadding(esDp(act,4),esDp(act,4),esDp(act,4),esDp(act,4))
+        }
+        fun btn(t:String,cb:()->Unit)=esText(act,t,20f,white).apply {
+            gravity=Gravity.CENTER
+            background=GradientDrawable().apply {
+                setColor(Color.rgb(39,39,39))
+                cornerRadius=esDp(act,10).toFloat()
+                setStroke(esDp(act,1),Color.rgb(65,65,65))
+            }
+            isClickable=true
+            isFocusable=true
+            setOnClickListener { performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); cb() }
+        }
         row.addView(btn("−",minus),LinearLayout.LayoutParams(esDp(act,34),esDp(act,34)))
-        row.addView(value,LinearLayout.LayoutParams(esDp(act,42),-1))
+        row.addView(value,LinearLayout.LayoutParams(esDp(act,42),esDp(act,34)))
         row.addView(btn("+",plus),LinearLayout.LayoutParams(esDp(act,34),esDp(act,34)))
         return row
     }
-    val totalRow=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; addView(label("تعداد اقساط","layers"),LinearLayout.LayoutParams(0,-2,1f)); addView(stepper(totalVal,{total=(total-1).coerceAtLeast(1);paid=paid.coerceAtMost(total);totalVal.text=total.toString();paidVal.text=paid.toString();updateProgress()},{total=(total+1).coerceAtMost(36);totalVal.text=total.toString();updateProgress()})); setPadding(0,esDp(act,10),0,esDp(act,10)) }
+    val totalRow=LinearLayout(this).apply {
+        orientation=LinearLayout.HORIZONTAL
+        gravity=Gravity.CENTER_VERTICAL
+        layoutDirection=View.LAYOUT_DIRECTION_RTL
+        addView(label("تعداد اقساط","layers"),LinearLayout.LayoutParams(0,-2,1f))
+        addView(stepper(totalVal,
+            { total=(total-1).coerceAtLeast(1); paid=paid.coerceAtMost(total); totalVal.text=total.toString(); paidVal.text=paid.toString(); updateProgress() },
+            { total=(total+1).coerceAtMost(36); totalVal.text=total.toString(); updateProgress() }))
+        setPadding(0,esDp(act,14),0,esDp(act,14))
+    }
     fields.addView(totalRow); divider()
     val paidRow=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; addView(label("تعداد اقساط پرداخت‌شده","check"),LinearLayout.LayoutParams(0,-2,1f)); addView(stepper(paidVal,{paid=(paid-1).coerceAtLeast(0);paidVal.text=paid.toString();updateProgress()},{paid=(paid+1).coerceAtMost(total);paidVal.text=paid.toString();updateProgress()})); setPadding(0,esDp(act,10),0,esDp(act,10)) }
 
@@ -300,7 +325,48 @@ internal fun MainActivity.showInstallmentEditSheet(
             }
         }
     }
-    val dueRow=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; setPadding(0,esDp(act,10),0,esDp(act,10)); addView(label(if(isNew) "اولین سررسید" else "سررسید بعدی","calendar"),LinearLayout.LayoutParams(0,-2,1f)); due.gravity=Gravity.LEFT or Gravity.CENTER_VERTICAL; due.setPadding(esDp(act,4),0,0,0); addView(due,LinearLayout.LayoutParams(0,esDp(act,42),1f)) }
+    val dueRow=LinearLayout(this).apply {
+        orientation=LinearLayout.HORIZONTAL
+        gravity=Gravity.CENTER_VERTICAL
+        layoutDirection=View.LAYOUT_DIRECTION_RTL
+        setPadding(0,esDp(act,10),0,esDp(act,10))
+        addView(label(if(isNew) "سررسید بعدی" else "سررسید بعدی","calendar"),LinearLayout.LayoutParams(0,-2,1f))
+        due.gravity=Gravity.CENTER
+        due.background=GradientDrawable().apply {
+            setColor(Color.rgb(25,25,25))
+            cornerRadius=esDp(act,12).toFloat()
+            setStroke(esDp(act,1),Color.rgb(58,58,58))
+        }
+        due.setPadding(esDp(act,13),0,esDp(act,13),0)
+        addView(due,LinearLayout.LayoutParams(-2,esDp(act,42)))
+        isClickable=true
+        setOnClickListener { due.performClick() }
+    }
+    val newDueRow=LinearLayout(this).apply {
+        orientation=LinearLayout.HORIZONTAL
+        gravity=Gravity.CENTER_VERTICAL
+        layoutDirection=View.LAYOUT_DIRECTION_RTL
+        setPadding(0,esDp(act,10),0,esDp(act,10))
+        addView(esText(act,"اولین سررسید",13f,muted),LinearLayout.LayoutParams(0,-2,1f))
+        val dateButton=LinearLayout(act).apply {
+            orientation=LinearLayout.HORIZONTAL
+            gravity=Gravity.CENTER
+            layoutDirection=View.LAYOUT_DIRECTION_RTL
+            background=GradientDrawable().apply {
+                setColor(Color.rgb(25,25,25))
+                cornerRadius=esDp(act,12).toFloat()
+                setStroke(esDp(act,1),Color.rgb(58,58,58))
+            }
+            setPadding(esDp(act,12),0,esDp(act,12),0)
+            addView(esText(act,"▦",15f,muted).apply { gravity=Gravity.CENTER },LinearLayout.LayoutParams(-2,-1))
+            addView(due,LinearLayout.LayoutParams(-2,esDp(act,42)).apply { marginStart=esDp(act,7) })
+            isClickable=true
+            setOnClickListener { due.performClick() }
+        }
+        due.background=null
+        due.setPadding(0,0,0,0)
+        newDueRow.addView(dateButton,LinearLayout.LayoutParams(-2,esDp(act,42)))
+    }
     fields.addView(dueRow)
     divider()
 
@@ -446,7 +512,7 @@ internal fun MainActivity.showInstallmentEditSheet(
         body.addView(header)
         body.addView(amountLabel)
         body.addView(amountRow)
-        body.addView(esText(act,"سرویس",12f,muted).apply { setPadding(0,esDp(act,16),0,esDp(act,8)) })
+        body.addView(esText(act,"سرویس",13f,muted).apply { setPadding(0,esDp(act,18),0,esDp(act,9)) })
         body.addView(providerScroll,LinearLayout.LayoutParams(-1,esDp(act,42)))
         titleWrap.removeAllViews()
         titleWrap.orientation=LinearLayout.VERTICAL
@@ -457,14 +523,14 @@ internal fun MainActivity.showInstallmentEditSheet(
         titleWrap.addView(titleEdit,LinearLayout.LayoutParams(-1,esDp(act,48)))
         body.addView(titleWrap)
         body.addView(totalRow)
-        body.addView(dueRow)
+        body.addView(newDueRow)
         val summaryDivider=View(act).apply {
             background=android.graphics.drawable.GradientDrawable().apply {
                 setColor(Color.TRANSPARENT)
                 setStroke(esDp(act,1),Color.rgb(65,65,65),esDp(act,4).toFloat(),esDp(act,4).toFloat())
             }
         }
-        body.addView(summaryDivider,LinearLayout.LayoutParams(-1,esDp(act,1)).apply { topMargin=esDp(act,10) })
+        body.addView(summaryDivider,LinearLayout.LayoutParams(-1,esDp(act,1)).apply { topMargin=esDp(act,12) })
         body.addView(summary)
     } else {
         header.removeAllViews()
