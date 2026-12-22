@@ -430,7 +430,7 @@ internal class ReportScreen(private val act: MainActivity) {
         })
 
         // ✅ مبلغ: Space Grotesk Light (طبق HTML) و بولد
-        val heroNum = TextView(act).apply {
+        val heroNum = object : TextView(act), NativeHeroDigits {}.apply {
             setTextColor(ReportTokens.text)
             textSize = 50f
             typeface = act.fontHero()
