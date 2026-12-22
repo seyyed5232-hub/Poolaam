@@ -1,5 +1,6 @@
 package app.pool.money
 
+import android.animation.ValueAnimator
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -1193,31 +1194,78 @@ private class InstallmentForecastView(
     }
     private var downX = 0f
     private var downY = 0f
+    private var lastX = 0f
     private var dragged = false
+    private var scrollOffset = 0f
+    private var snapAnimator: ValueAnimator? = null
+    private val monthStep get() = iDpf(context, 56f)
+    private val horizontalPadding get() = iDpf(context, 8f)
+    private val contentWidth: Float
+        get() = if (months.size > 6) maxOf(width.toFloat(), horizontalPadding * 2f + monthStep * months.size) else width.toFloat()
+    private val maxScroll: Float get() = (contentWidth - width).coerceAtLeast(0f)
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        scrollOffset = maxScroll
+    }
+
+    private fun snapToNearestMonth() {
+        if (maxScroll <= 0f || months.size <= 6) {
+            scrollOffset = 0f
+            invalidate()
+            return
+        }
+        val step = monthStep
+        val monthShift = ((maxScroll - scrollOffset) / step).toInt()
+        val nearest = kotlin.math.round((maxScroll - scrollOffset) / step).toInt()
+            .coerceIn(0, months.lastIndex)
+        val target = (maxScroll - nearest * step).coerceIn(0f, maxScroll)
+        snapAnimator?.cancel()
+        snapAnimator = ValueAnimator.ofFloat(scrollOffset, target).apply {
+            duration = 180L
+            interpolator = android.view.animation.DecelerateInterpolator()
+            addUpdateListener { scrollOffset = it.animatedValue as Float; invalidate() }
+            start()
+        }
+    }
 
     override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
         if (months.isEmpty()) return false
         when (event.actionMasked) {
             android.view.MotionEvent.ACTION_DOWN -> {
-                downX = event.x; downY = event.y; dragged = false
+                snapAnimator?.cancel()
+                downX = event.x; lastX = event.x; downY = event.y; dragged = false
                 return true
             }
             android.view.MotionEvent.ACTION_MOVE -> {
-                if (kotlin.math.abs(event.x - downX) > iDpf(context, 18f) ||
-                    kotlin.math.abs(event.y - downY) > iDpf(context, 18f)) dragged = true
+                val dx = event.x - lastX
+                if (kotlin.math.abs(event.x - downX) > iDpf(context, 8f) &&
+                    kotlin.math.abs(event.x - downX) > kotlin.math.abs(event.y - downY)) dragged = true
+                if (dragged && maxScroll > 0f) {
+                    // Month zero (current month) stays on the right; dragging right reveals later months.
+                    scrollOffset = (scrollOffset - dx).coerceIn(0f, maxScroll)
+                    invalidate()
+                }
+                lastX = event.x
                 return true
             }
             android.view.MotionEvent.ACTION_UP -> {
-                if (!dragged) {
-                    val left = iDpf(context, 8f)
-                    val slot = (width - left * 2f) / months.size.coerceAtLeast(1)
-                    val index = ((width - left - event.x) / slot).toInt().coerceIn(0, months.lastIndex)
+                if (dragged) {
+                    snapToNearestMonth()
+                } else {
+                    val pad = horizontalPadding
+                    val slot = if (months.size > 6) monthStep else (width - pad * 2f) / months.size.coerceAtLeast(1)
+                    val virtualX = event.x + scrollOffset
+                    val index = ((contentWidth - pad - virtualX) / slot).toInt().coerceIn(0, months.lastIndex)
                     performClick()
                     onMonth?.invoke(index)
                 }
                 return true
             }
-            android.view.MotionEvent.ACTION_CANCEL -> return true
+            android.view.MotionEvent.ACTION_CANCEL -> {
+                if (dragged) snapToNearestMonth()
+                return true
+            }
         }
         return true
     }
@@ -1229,7 +1277,7 @@ private class InstallmentForecastView(
         if (months.isEmpty()) return
         val w = width.toFloat()
         val h = height.toFloat()
-        val pad = iDpf(context, 8f)
+        val pad = horizontalPadding
         val headerY = iDpf(context, 17f)
         val plotTop = iDpf(context, 35f)
         val labelBase = h - iDpf(context, 17f)
@@ -1244,7 +1292,7 @@ private class InstallmentForecastView(
         valuePaint.color = Color.WHITE
         canvas.drawText(iFmt(chosen.amount), pad, headerY + iDpf(context, 1f), valuePaint)
 
-        // Uniform, non-fading dotted field, matching the home hero texture.
+        // Fixed dotted texture; only the month columns and labels move horizontally.
         val spacing = iDpf(context, 9f)
         dotPaint.alpha = 42
         var dy = plotTop
@@ -1258,9 +1306,12 @@ private class InstallmentForecastView(
         }
 
         val maxAmount = months.maxOfOrNull { it.amount }?.coerceAtLeast(1L) ?: 1L
-        val slot = (w - pad * 2f) / months.size
+        val slot = if (months.size > 6) monthStep else (w - pad * 2f) / months.size
+        canvas.save()
+        canvas.clipRect(0f, plotTop - iDpf(context, 2f), w, h)
+        canvas.translate(-scrollOffset, 0f)
         months.forEachIndexed { index, month ->
-            val x = w - pad - slot * (index + 0.5f)
+            val x = contentWidth - pad - slot * (index + 0.5f)
             val amount = month.amount.coerceAtLeast(0L)
             val y = if (amount == 0L) bottom else bottom - plotHeight *
                 (amount.toDouble() / maxAmount.toDouble()).toFloat().coerceIn(0f, 1f)
@@ -1270,15 +1321,15 @@ private class InstallmentForecastView(
             linePaint.strokeWidth = iDpf(context, 3f)
             linePaint.strokeCap = Paint.Cap.ROUND
             linePaint.color = when {
-                isUrgent -> Color.parseColor("#FF2D3A")
+                isUrgent && !isSelected -> Color.parseColor("#FF2D3A")
                 isSelected -> Color.WHITE
                 else -> Color.argb(153, 255, 255, 255)
             }
             if (amount > 0L) canvas.drawLine(x, bottom, x, y, linePaint)
             linePaint.style = Paint.Style.FILL
             linePaint.color = when {
-                isUrgent -> Color.parseColor("#FF2D3A")
                 isSelected -> Color.WHITE
+                isUrgent -> Color.parseColor("#FF2D3A")
                 amount == 0L -> Color.rgb(105,105,105)
                 else -> Color.argb(153,255,255,255)
             }
@@ -1295,6 +1346,7 @@ private class InstallmentForecastView(
                 textPaint.textSize = iDpf(context, 11f)
             }
         }
+        canvas.restore()
         // The dotted field itself provides the baseline texture; no extra ruler is drawn.
     }
 }
