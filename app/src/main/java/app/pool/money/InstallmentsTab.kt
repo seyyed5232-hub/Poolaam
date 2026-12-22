@@ -100,7 +100,7 @@ internal fun MainActivity.buildInstallments(c: LinearLayout) {
 
 private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     val act = this
-    var selectedMode = "قسط"
+    var selectedMode = act.installmentsMode
     var searchExpanded = false
     c.setBackgroundColor(Color.BLACK)
     val all = ExtraDb.insts(act)
@@ -581,6 +581,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             button.setTextColor(if (selected) Color.BLACK else ReportTokens.muted)
         }
         selectedMode = mode
+        act.installmentsMode = mode
         val installmentsMode = mode == "قسط"
         installmentSection.visibility = if (installmentsMode) View.VISIBLE else View.GONE
         personalSection.visibility = if (installmentsMode) View.GONE else View.VISIBLE
@@ -661,7 +662,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
 
     // ===== صفحه‌های مستقل بدهی و طلب =====
     c.addView(personalSection)
-    selectMode("قسط")
+    selectMode(act.installmentsMode)
 
     // ===== دکمه شناور (AddLever) =====
 
