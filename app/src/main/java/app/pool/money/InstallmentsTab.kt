@@ -196,8 +196,25 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         typeface = act.fontText(400)
         setPadding(0, iDp(act, 8f), 0, 0)
     })
-    val forecastView = InstallmentForecastView(act, forecast)
-    summaryCard.addView(forecastView, LinearLayout.LayoutParams(-1, iDp(act, 112f)))
+    val currentMonthIndex = forecast.firstOrNull()?.let { it.year * 12 + it.month - 1 } ?: 0
+    val urgentMonthIndices = all.asSequence()
+        .filter { it.active && isInstallmentScheduleValid(it) && it.paidCount < it.totalCount }
+        .mapNotNull { inst ->
+            val dueDate = installmentDueDate(inst.firstDueTs) ?: return@mapNotNull null
+            val dueCal = java.util.Calendar.getInstance().apply { timeInMillis = inst.firstDueTs }
+            val nowCal = java.util.Calendar.getInstance()
+            fun dayStart(cal: java.util.Calendar): Long {
+                cal.set(java.util.Calendar.HOUR_OF_DAY, 0); cal.set(java.util.Calendar.MINUTE, 0)
+                cal.set(java.util.Calendar.SECOND, 0); cal.set(java.util.Calendar.MILLISECOND, 0)
+                return cal.timeInMillis
+            }
+            val daysUntil = kotlin.math.floor((dayStart(dueCal) - dayStart(nowCal)) / 86400000.0).toInt()
+            if (daysUntil <= 3) dueDate.jy * 12 + dueDate.jm - 1 - currentMonthIndex else null
+        }
+        .filter { it >= 0 && it < forecast.size }
+        .toSet()
+    val forecastView = InstallmentForecastView(act, forecast, urgentMonthIndices)
+    summaryCard.addView(forecastView, LinearLayout.LayoutParams(-1, iDp(act, 180f)))
     c.addView(summaryCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = iDp(act, 14f) })
 
     val nextInstallment = all.filter { it.active && isInstallmentScheduleValid(it) && it.paidCount < it.totalCount }
@@ -462,7 +479,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         ).apply { bottomMargin = iDp(act, 10f) })
         providerCards.add(providerName to card)
     }
-    var selectedMonth: Int? = null
+    var selectedMonth: Int? = 0
     fun matchesMonth(inst: ExtraDb.Inst): Boolean {
         val target = selectedMonth ?: return true
         if (!inst.active || !isInstallmentScheduleValid(inst)) return false
@@ -1017,60 +1034,133 @@ private fun LinearLayout.childrenForMode(mode: String) {
 
 private class InstallmentForecastView(
     context: android.content.Context,
-    private val months: List<InstallmentForecastMonth>
+    private val months: List<InstallmentForecastMonth>,
+    private val urgentMonthIndices: Set<Int>
 ) : View(context) {
     var onMonth: ((Int) -> Unit)? = null
-    var selected: Int? = null
+    var selected: Int? = 0
+    private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = iDpf(context, 11f)
+        typeface = Fonts.vazir(context, 400) ?: Typeface.create("sans-serif", Typeface.NORMAL)
+    }
+    private val valuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = iDpf(context, 15f)
+        typeface = context.fontMono()
+    }
+    private val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = iDpf(context, 12f)
+        typeface = Fonts.vazir(context, 400) ?: Typeface.create("sans-serif", Typeface.NORMAL)
+    }
+    private var downX = 0f
+    private var downY = 0f
+    private var dragged = false
+
     override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
-        if (months.isEmpty() || width <= 0) return false
-        if (event.actionMasked == android.view.MotionEvent.ACTION_UP) {
-            val index = ((width - event.x) / (width.toFloat() / months.size)).toInt().coerceIn(0, months.lastIndex)
-            performClick(); onMonth?.invoke(index)
+        if (months.isEmpty()) return false
+        when (event.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> {
+                downX = event.x; downY = event.y; dragged = false
+                return true
+            }
+            android.view.MotionEvent.ACTION_MOVE -> {
+                if (kotlin.math.abs(event.x - downX) > iDpf(context, 18f) ||
+                    kotlin.math.abs(event.y - downY) > iDpf(context, 18f)) dragged = true
+                return true
+            }
+            android.view.MotionEvent.ACTION_UP -> {
+                if (!dragged) {
+                    val left = iDpf(context, 8f)
+                    val slot = (width - left * 2f) / months.size.coerceAtLeast(1)
+                    val index = ((width - left - event.x) / slot).toInt().coerceIn(0, months.lastIndex)
+                    performClick()
+                    onMonth?.invoke(index)
+                }
+                return true
+            }
+            android.view.MotionEvent.ACTION_CANCEL -> return true
         }
         return true
     }
+
     override fun performClick(): Boolean { super.performClick(); return true }
-    private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = iDpf(context, 1.5f) }
-    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        textSize = iDpf(context, 12f)
-        typeface = Typeface.create("sans-serif", Typeface.NORMAL)
-    }
-    private val valuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        textSize = iDpf(context, 11f)
-        typeface = Typeface.create("monospace", Typeface.NORMAL)
-    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         if (months.isEmpty()) return
         val w = width.toFloat()
         val h = height.toFloat()
-        val bottom = h - iDpf(context, 28f)
-        val top = iDpf(context, 12f)
+        val pad = iDpf(context, 8f)
+        val headerY = iDpf(context, 17f)
+        val plotTop = iDpf(context, 35f)
+        val labelBase = h - iDpf(context, 5f)
+        val bottom = labelBase - iDpf(context, 20f)
+        val plotHeight = (bottom - plotTop).coerceAtLeast(iDpf(context, 35f))
+        val selectedIndex = (selected ?: 0).coerceIn(0, months.lastIndex)
+        val chosen = months[selectedIndex]
+        headerPaint.textAlign = Paint.Align.RIGHT
+        headerPaint.color = Color.rgb(145,145,145)
+        canvas.drawText(Jalali.monthName(chosen.month), w - pad, headerY, headerPaint)
+        valuePaint.textAlign = Paint.Align.LEFT
+        valuePaint.color = Color.WHITE
+        canvas.drawText(iFmt(chosen.amount), pad, headerY + iDpf(context, 1f), valuePaint)
+
+        // Uniform, non-fading dotted field, matching the home hero texture.
+        val spacing = iDpf(context, 9f)
+        dotPaint.alpha = 42
+        var dy = plotTop
+        while (dy <= bottom) {
+            var dx = pad
+            while (dx <= w - pad) {
+                canvas.drawCircle(dx, dy, iDpf(context, 1.1f), dotPaint)
+                dx += spacing
+            }
+            dy += spacing
+        }
+
         val maxAmount = months.maxOfOrNull { it.amount }?.coerceAtLeast(1L) ?: 1L
-        val slot = w / months.size
+        val slot = (w - pad * 2f) / months.size
         months.forEachIndexed { index, month ->
-            val x = w - slot * (index + 0.5f)
-            val ratio = (month.amount.toDouble() / maxAmount.toDouble()).toFloat().coerceIn(0f, 1f)
-            val y = bottom - (bottom - top) * ratio
-            val active = index == (selected ?: 0)
-            linePaint.color = if (active) ReportTokens.red else Color.rgb(115, 115, 115)
-            canvas.drawLine(x, bottom, x, y, linePaint)
-            linePaint.style = Paint.Style.FILL
-            canvas.drawCircle(x, y, iDpf(context, 3.5f), linePaint)
+            val x = w - pad - slot * (index + 0.5f)
+            val amount = month.amount.coerceAtLeast(0L)
+            val y = if (amount == 0L) bottom else bottom - plotHeight *
+                (amount.toDouble() / maxAmount.toDouble()).toFloat().coerceIn(0f, 1f)
+            val isSelected = index == selectedIndex
+            val isUrgent = index in urgentMonthIndices
             linePaint.style = Paint.Style.STROKE
-            textPaint.color = Color.rgb(125, 125, 125)
+            linePaint.strokeWidth = iDpf(context, 3f)
+            linePaint.strokeCap = Paint.Cap.ROUND
+            linePaint.color = when {
+                isUrgent -> Color.parseColor("#FF2D3A")
+                isSelected -> Color.WHITE
+                else -> Color.argb(153, 255, 255, 255)
+            }
+            if (amount > 0L) canvas.drawLine(x, bottom, x, y, linePaint)
+            linePaint.style = Paint.Style.FILL
+            linePaint.color = when {
+                isUrgent -> Color.parseColor("#FF2D3A")
+                isSelected -> Color.WHITE
+                amount == 0L -> Color.rgb(105,105,105)
+                else -> Color.argb(153,255,255,255)
+            }
+            canvas.drawCircle(x, y, iDpf(context, 7f), linePaint)
             textPaint.textAlign = Paint.Align.CENTER
-            canvas.drawText(Jalali.monthName(month.month), x, h - iDpf(context, 14f), textPaint)
-            valuePaint.color = Color.rgb(145, 145, 145)
-            valuePaint.textAlign = Paint.Align.CENTER
-            val compact = if (month.amount >= 1_000_000L) String.format(Locale.US, "%.1fM", month.amount / 1_000_000.0)
-                else if (month.amount >= 1_000L) String.format(Locale.US, "%.0fK", month.amount / 1_000.0)
-                else month.amount.toString()
-            canvas.drawText(compact, x, h - iDpf(context, 1f), valuePaint)
+            textPaint.color = if (isSelected) Color.WHITE else Color.rgb(135,135,135)
+            val monthName = Jalali.monthName(month.month).let {
+                if (it == "اردیبهشت" && slot < textPaint.measureText(it) + iDpf(context, 5f)) "اردیـ" else it
+            }
+            canvas.drawText(monthName, x, labelBase, textPaint)
+            if (index == 0) {
+                textPaint.textSize = iDpf(context, 9f)
+                canvas.drawText("این ماه", x, labelBase + iDpf(context, 12f), textPaint)
+                textPaint.textSize = iDpf(context, 11f)
+            }
         }
         linePaint.style = Paint.Style.STROKE
-        linePaint.color = Color.rgb(45, 45, 45)
-        canvas.drawLine(0f, bottom, w, bottom, linePaint)
+        linePaint.strokeWidth = iDpf(context, 1f)
+        linePaint.color = Color.rgb(65,65,65)
+        canvas.drawLine(pad, bottom, w - pad, bottom, linePaint)
     }
 }
 
