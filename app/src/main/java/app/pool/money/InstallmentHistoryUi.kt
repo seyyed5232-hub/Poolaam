@@ -3,6 +3,7 @@ package app.pool.money
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
@@ -30,6 +31,12 @@ private fun historyFa(value: Int): String = value.toString().map { ch ->
 }.joinToString("")
 
 private fun historyAmount(value: Long): String = String.format(Locale.US, "%,d", value)
+
+private fun MainActivity.historyGrotesk(): Typeface = try {
+    Typeface.createFromAsset(assets, "space_grotesk_light.ttf")
+} catch (_: Throwable) {
+    Typeface.create("sans-serif-light", Typeface.NORMAL)
+}
 
 private fun historyBackground(color: Int, radius: Float, stroke: Int? = null): GradientDrawable =
     GradientDrawable().apply {
@@ -116,7 +123,7 @@ internal fun MainActivity.buildInstallmentHistory(c: LinearLayout) {
         text = value
         textSize = size
         setTextColor(color)
-        typeface = fontText(weight)
+        typeface = this@buildInstallmentHistory.fontText(weight)
         includeFontPadding = false
         layoutDirection = View.LAYOUT_DIRECTION_RTL
     }
@@ -135,7 +142,7 @@ internal fun MainActivity.buildInstallmentHistory(c: LinearLayout) {
             text = "HISTORY"
             textSize = 19f
             setTextColor(Color.rgb(238, 238, 238))
-            typeface = fontGrotesk(600)
+            typeface = historyGrotesk()
             layoutDirection = View.LAYOUT_DIRECTION_LTR
             includeFontPadding = false
         })
@@ -158,7 +165,7 @@ internal fun MainActivity.buildInstallmentHistory(c: LinearLayout) {
             refresh(true)
         }
     }
-    top.addView(back, LinearLayout.LayoutParams(historyDp(this, 38f), historyDp(this, 38f)))
+    top.addView(back, LinearLayout.LayoutParams(historyDp(this@buildInstallmentHistory, 38f), historyDp(this@buildInstallmentHistory, 38f)))
     c.addView(top)
 
     val summary = LinearLayout(this).apply {
@@ -175,7 +182,7 @@ internal fun MainActivity.buildInstallmentHistory(c: LinearLayout) {
         text = historyAmount(total)
         textSize = 36f
         setTextColor(Color.rgb(238, 238, 238))
-        typeface = fontGrotesk(400)
+        typeface = historyGrotesk()
         letterSpacing = -0.035f
         layoutDirection = View.LAYOUT_DIRECTION_LTR
         gravity = Gravity.LEFT
@@ -195,6 +202,7 @@ internal fun MainActivity.buildInstallmentHistory(c: LinearLayout) {
         layoutDirection = View.LAYOUT_DIRECTION_RTL
     }
     val filterNames = listOf("همه", "اقساط", "بدهی", "طلب")
+    val timeline = HistoryTimelineFrame(this)
     fun renderTimeline() {
         val selected = installmentsHistoryFilter
         filterRow.removeAllViews()
@@ -203,7 +211,7 @@ internal fun MainActivity.buildInstallmentHistory(c: LinearLayout) {
             val chip = TextView(this).apply {
                 text = name
                 textSize = 10f
-                typeface = fontText(500)
+                typeface = this@buildInstallmentHistory.fontText(500)
                 setTextColor(if (active) Color.BLACK else Color.rgb(153, 153, 153))
                 gravity = Gravity.CENTER
                 includeFontPadding = false
@@ -227,7 +235,6 @@ internal fun MainActivity.buildInstallmentHistory(c: LinearLayout) {
         }
 
         val visible = if (selected == "همه") sortedEvents else sortedEvents.filter { it.type == selected }
-        val timeline = HistoryTimelineFrame(this)
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
@@ -275,7 +282,7 @@ internal fun MainActivity.buildInstallmentHistory(c: LinearLayout) {
                 }
                 dayRow.addView(View(this).apply {
                     background = historyBackground(Color.rgb(102, 102, 102), 100f)
-                }, LinearLayout.LayoutParams(historyDp(this, 7f), historyDp(this, 7f)).apply {
+                }, LinearLayout.LayoutParams(historyDp(this@buildInstallmentHistory, 7f), historyDp(this@buildInstallmentHistory, 7f)).apply {
                     marginEnd = historyDp(this@buildInstallmentHistory, 8f)
                 })
                 dayRow.addView(label(dateTitle, 10f, Color.rgb(136, 136, 136)))
@@ -294,7 +301,7 @@ internal fun MainActivity.buildInstallmentHistory(c: LinearLayout) {
                     }
                     card.addView(View(this).apply {
                         background = historyBackground(Color.parseColor("#E5202A"), 100f)
-                    }, LinearLayout.LayoutParams(historyDp(this, 8f), historyDp(this, 8f)).apply {
+                    }, LinearLayout.LayoutParams(historyDp(this@buildInstallmentHistory, 8f), historyDp(this@buildInstallmentHistory, 8f)).apply {
                         marginEnd = historyDp(this@buildInstallmentHistory, 11f)
                     })
                     val main = LinearLayout(this).apply {
@@ -309,7 +316,7 @@ internal fun MainActivity.buildInstallmentHistory(c: LinearLayout) {
                     card.addView(TextView(this).apply {
                         text = historyAmount(event.amount)
                         textSize = 13f
-                        typeface = fontMono()
+                        typeface = this@buildInstallmentHistory.fontMono()
                         setTextColor(Color.rgb(238, 238, 238))
                         layoutDirection = View.LAYOUT_DIRECTION_LTR
                         gravity = Gravity.CENTER_VERTICAL or Gravity.LEFT
@@ -326,16 +333,15 @@ internal fun MainActivity.buildInstallmentHistory(c: LinearLayout) {
 
         timeline.removeAllViews()
         timeline.addView(content, FrameLayout.LayoutParams(-1, -2))
-        c.removeView(timeline)
-        c.addView(timeline, LinearLayout.LayoutParams(-1, -2))
     }
 
     c.addView(filterRow, LinearLayout.LayoutParams(-1, -2).apply {
-        bottomMargin = historyDp(this, 2f)
+        bottomMargin = historyDp(this@buildInstallmentHistory, 2f)
     })
     c.addView(label("رویدادها", 12f, Color.rgb(238, 238, 238), 500).apply {
         setPadding(historyDp(this@buildInstallmentHistory, 1f), historyDp(this@buildInstallmentHistory, 18f), 0, historyDp(this@buildInstallmentHistory, 2f))
     })
-    // The filter row is interactive; rebuilding only the timeline preserves the selected filter.
+    // The filter row is interactive; only the timeline contents are replaced on selection.
+    c.addView(timeline, LinearLayout.LayoutParams(-1, -2))
     renderTimeline()
 }
