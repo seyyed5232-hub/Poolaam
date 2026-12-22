@@ -170,7 +170,7 @@ private fun MainActivity.buildPersonLedgerEmptyState(isClaim: Boolean): LinearLa
     })
     val marker = TextView(this).apply {
         text=if(isClaim) "+" else "−"
-        textSize=18f
+        textSize=PoolTypography.TITLE
         setTextColor(Color.WHITE)
         typeface=fontMono()
         gravity=Gravity.CENTER
@@ -224,7 +224,7 @@ private fun MainActivity.buildPersonLedgerEmptyState(isClaim: Boolean): LinearLa
     fun part(value: String,color: Int)=TextView(this).apply {
         text=value
         setTextColor(color)
-        textSize=19f
+        textSize=PoolTypography.TITLE
         typeface=fontText(400)
         gravity=Gravity.CENTER
         includeFontPadding=false
@@ -236,7 +236,7 @@ private fun MainActivity.buildPersonLedgerEmptyState(isClaim: Boolean): LinearLa
     root.addView(TextView(this).apply {
         text=if(isClaim) "اولین طلبت رو از همین‌جا اضافه کن." else "اولین بدهی‌ات رو از همین‌جا اضافه کن."
         setTextColor(0xFF777777.toInt())
-        textSize=12f
+        textSize=PoolTypography.CAPTION
         typeface=fontText(400)
         gravity=Gravity.CENTER
         textAlignment=View.TEXT_ALIGNMENT_CENTER
@@ -267,15 +267,15 @@ internal fun MainActivity.buildDebtClaimSection(target: LinearLayout, isClaim: B
         orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL
         setPadding(0,ledgerDp(this@buildDebtClaimSection,10f),0,ledgerDp(this@buildDebtClaimSection,15f))
     }
-    heroBlock.addView(ledgerText(if (isClaim) "جمع طلب‌هات" else "جمع بدهی‌هات",13f,LEDGER_MUTED))
+    heroBlock.addView(ledgerText(if (isClaim) "جمع طلب‌هات" else "جمع بدهی‌هات", PoolTypography.BODY,LEDGER_MUTED))
     heroBlock.addView(hero(String.format(Locale.US,"%,d",total),50f,Color.WHITE).apply {
         gravity = Gravity.RIGHT
         setPadding(0,ledgerDp(this@buildDebtClaimSection,3f),0,0)
     })
-    heroBlock.addView(ledgerText("تومان · " + ledgerFa(people) + " نفر " + if (isClaim) "بدهکارت" else "طلبکارت",13f,LEDGER_MUTED))
+    heroBlock.addView(ledgerText("تومان · " + ledgerFa(people) + " نفر " + if (isClaim) "بدهکارت" else "طلبکارت", PoolTypography.BODY,LEDGER_MUTED))
     target.addView(heroBlock)
 
-    target.addView(ledgerText("سررسیدهای ۳۰ روز آینده",12f,LEDGER_MUTED).apply {
+    target.addView(ledgerText("سررسیدهای ۳۰ روز آینده", PoolTypography.CAPTION,LEDGER_MUTED).apply {
         setPadding(0,ledgerDp(this@buildDebtClaimSection,9f),0,ledgerDp(this@buildDebtClaimSection,5f))
     })
     target.addView(LedgerRuler(this,dueDays),LinearLayout.LayoutParams(-1,ledgerDp(this,42f)))
@@ -283,7 +283,7 @@ internal fun MainActivity.buildDebtClaimSection(target: LinearLayout, isClaim: B
     val future = Calendar.getInstance().apply { timeInMillis=today; add(Calendar.DAY_OF_YEAR,30) }.timeInMillis
     val past = Calendar.getInstance().apply { timeInMillis=today; add(Calendar.DAY_OF_YEAR,-7) }.timeInMillis
     listOf(ledgerDate(future),"امروز",ledgerDate(past)).forEachIndexed { index,s ->
-        labels.addView(ledgerText(s,10f,LEDGER_MUTED).apply {
+        labels.addView(ledgerText(s, PoolTypography.CAPTION,LEDGER_MUTED).apply {
             layoutDirection = View.LAYOUT_DIRECTION_LTR
             gravity = if(index==0) Gravity.LEFT else if(index==1) Gravity.CENTER else Gravity.RIGHT
         },LinearLayout.LayoutParams(0,-2,1f))
@@ -294,7 +294,7 @@ internal fun MainActivity.buildDebtClaimSection(target: LinearLayout, isClaim: B
 
     if (visible.isEmpty()) {
         if (query.isNotBlank()) {
-            target.addView(ledgerText("موردی پیدا نشد.",13f,LEDGER_MUTED).apply {
+            target.addView(ledgerText("موردی پیدا نشد.", PoolTypography.BODY,LEDGER_MUTED).apply {
                 gravity=Gravity.CENTER
                 setPadding(0,ledgerDp(this@buildDebtClaimSection,32f),0,ledgerDp(this@buildDebtClaimSection,32f))
             })
@@ -310,9 +310,9 @@ internal fun MainActivity.buildDebtClaimSection(target: LinearLayout, isClaim: B
     val claimTotal=ExtraDb.personEntries(this).filter { it.direction=="claim" && it.remainingAmount>0 }.fold(0L){a,e->saturatingAdd(a,e.remainingAmount)}
     val net=saturatingAdd(claimTotal,-debtTotal)
     val netRow=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; gravity=Gravity.CENTER_VERTICAL; setPadding(0,ledgerDp(this@buildDebtClaimSection,18f),0,ledgerDp(this@buildDebtClaimSection,10f)) }
-    netRow.addView(ledgerText("خالص (طلب − بدهی)",11f,LEDGER_MUTED),LinearLayout.LayoutParams(0,-2,1f))
+    netRow.addView(ledgerText("خالص (طلب − بدهی)", PoolTypography.CAPTION,LEDGER_MUTED),LinearLayout.LayoutParams(0,-2,1f))
     val magnitude=if(net==Long.MIN_VALUE) Long.MAX_VALUE else kotlin.math.abs(net)
-    netRow.addView(ledgerMoney(magnitude,15f,if(net<0) LEDGER_RED else Color.WHITE).apply {
+    netRow.addView(ledgerMoney(magnitude, PoolTypography.CARD,if(net<0) LEDGER_RED else Color.WHITE).apply {
         text=(if(net>0) "+" else if(net<0) "−" else "")+String.format(Locale.US,"%,d",magnitude)
     })
     target.addView(netRow)
@@ -331,9 +331,9 @@ private fun MainActivity.personEntryCard(e: ExtraDb.PersonEntry, isClaim: Boolea
     val nameRow=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL }
     nameRow.addView(View(this).apply { background=GradientDrawable().apply { shape=GradientDrawable.OVAL; setColor(if(settled) 0xFF444444.toInt() else 0xFFE5202A.toInt()) } },
         LinearLayout.LayoutParams(ledgerDp(this,7f),ledgerDp(this,7f)).apply { marginEnd=ledgerDp(this@personEntryCard,7f) })
-    nameRow.addView(ledgerText(e.personName,18f,if(settled) LEDGER_MUTED else 0xFFEEEEEE.toInt(),500))
+    nameRow.addView(ledgerText(e.personName, PoolTypography.TITLE,if(settled) LEDGER_MUTED else 0xFFEEEEEE.toInt(),500))
     identity.addView(nameRow)
-    if(e.note.isNotBlank()) identity.addView(ledgerText(e.note,12f,LEDGER_MUTED).apply { setPadding(0,ledgerDp(this@personEntryCard,5f),0,0) })
+    if(e.note.isNotBlank()) identity.addView(ledgerText(e.note, PoolTypography.CAPTION,LEDGER_MUTED).apply { setPadding(0,ledgerDp(this@personEntryCard,5f),0,0) })
     top.addView(identity,LinearLayout.LayoutParams(0,-2,1f))
     if(!settled) {
         val edit=FrameLayout(this).apply {
@@ -347,8 +347,8 @@ private fun MainActivity.personEntryCard(e: ExtraDb.PersonEntry, isClaim: Boolea
     }
     card.addView(top)
     val amountRow=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_LTR; gravity=Gravity.CENTER_VERTICAL; setPadding(0,ledgerDp(this@personEntryCard,11f),0,ledgerDp(this@personEntryCard,10f)) }
-    amountRow.addView(ledgerMoney(if(settled) e.originalAmount else e.remainingAmount,22f,if(settled) LEDGER_MUTED else Color.WHITE).apply { text=(if(isClaim) "+" else "−")+String.format(Locale.US,"%,d",if(settled) e.originalAmount else e.remainingAmount) })
-    amountRow.addView(ledgerText("تومان",11f,LEDGER_MUTED).apply { setPadding(ledgerDp(this@personEntryCard,6f),0,0,0) })
+    amountRow.addView(ledgerMoney(if(settled) e.originalAmount else e.remainingAmount, PoolTypography.LARGE_TITLE,if(settled) LEDGER_MUTED else Color.WHITE).apply { text=(if(isClaim) "+" else "−")+String.format(Locale.US,"%,d",if(settled) e.originalAmount else e.remainingAmount) })
+    amountRow.addView(ledgerText("تومان", PoolTypography.CAPTION,LEDGER_MUTED).apply { setPadding(ledgerDp(this@personEntryCard,6f),0,0,0) })
     card.addView(amountRow)
     card.addView(LedgerTimeline(this,e.createdAt,if(settled) null else e.dueAt),LinearLayout.LayoutParams(-1,ledgerDp(this,4f)).apply { bottomMargin=ledgerDp(this@personEntryCard,10f) })
     val status=when {
@@ -359,8 +359,8 @@ private fun MainActivity.personEntryCard(e: ExtraDb.PersonEntry, isClaim: Boolea
         else -> "سررسید "+ledgerDate(e.dueAt)+" · "+ledgerFa(ledgerDays(System.currentTimeMillis(),e.dueAt))+" روز دیگه"
     }
     val bottom=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL }
-    bottom.addView(ledgerText(status,11f,if(late) LEDGER_RED else LEDGER_MUTED),LinearLayout.LayoutParams(0,-2,1f))
-    if(!settled) bottom.addView(ledgerText(if(isClaim) "دریافت شد" else "پرداخت کردم",12f,Color.WHITE,500).apply {
+    bottom.addView(ledgerText(status, PoolTypography.CAPTION,if(late) LEDGER_RED else LEDGER_MUTED),LinearLayout.LayoutParams(0,-2,1f))
+    if(!settled) bottom.addView(ledgerText(if(isClaim) "دریافت شد" else "پرداخت کردم", PoolTypography.CAPTION,Color.WHITE,500).apply {
         gravity=Gravity.CENTER
         background=ledgerRound(this@personEntryCard,Color.TRANSPARENT,13f,0xFF444444.toInt())
         setPadding(ledgerDp(this@personEntryCard,14f),ledgerDp(this@personEntryCard,15f),ledgerDp(this@personEntryCard,14f),ledgerDp(this@personEntryCard,15f))
@@ -375,16 +375,16 @@ private fun MainActivity.showPersonEntryDetail(id: Long) {
     val claim=e.direction=="claim"
     val dlg=Dialog(this); dlg.requestWindowFeature(Window.FEATURE_NO_TITLE)
     val root=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; background=ledgerRound(this@showPersonEntryDetail,0xFF101010.toInt(),24f); setPadding(ledgerDp(this@showPersonEntryDetail,20f),ledgerDp(this@showPersonEntryDetail,20f),ledgerDp(this@showPersonEntryDetail,20f),ledgerDp(this@showPersonEntryDetail,18f)) }
-    root.addView(ledgerText(e.personName,20f,Color.WHITE,600))
-    root.addView(ledgerMoney(e.remainingAmount,38f).apply { setPadding(0,ledgerDp(this@showPersonEntryDetail,10f),0,0) })
-    root.addView(ledgerText("تومان · مبلغ اولیه "+Money.fmt(e.originalAmount),12f,LEDGER_MUTED))
-    root.addView(ledgerText("بابت  "+e.note.ifBlank { "—" },13f,0xFFDDDDDD.toInt()).apply { setPadding(0,ledgerDp(this@showPersonEntryDetail,18f),0,ledgerDp(this@showPersonEntryDetail,8f)) })
-    root.addView(ledgerText("تاریخ ثبت  "+ledgerDate(e.createdAt),12f,LEDGER_MUTED))
-    root.addView(ledgerText("سررسید  "+(e.dueAt?.let { ledgerDate(it) } ?: "بدون سررسید"),12f,LEDGER_MUTED).apply { setPadding(0,ledgerDp(this@showPersonEntryDetail,8f),0,ledgerDp(this@showPersonEntryDetail,12f)) })
-    root.addView(ledgerText("تاریخچه تسویه",13f,Color.WHITE,500).apply { setPadding(0,ledgerDp(this@showPersonEntryDetail,8f),0,ledgerDp(this@showPersonEntryDetail,8f)) })
+    root.addView(ledgerText(e.personName, PoolTypography.TITLE,Color.WHITE,600))
+    root.addView(ledgerMoney(e.remainingAmount, PoolTypography.HERO).apply { setPadding(0,ledgerDp(this@showPersonEntryDetail,10f),0,0) })
+    root.addView(ledgerText("تومان · مبلغ اولیه "+Money.fmt(e.originalAmount), PoolTypography.CAPTION,LEDGER_MUTED))
+    root.addView(ledgerText("بابت  "+e.note.ifBlank { "—" }, PoolTypography.BODY,0xFFDDDDDD.toInt()).apply { setPadding(0,ledgerDp(this@showPersonEntryDetail,18f),0,ledgerDp(this@showPersonEntryDetail,8f)) })
+    root.addView(ledgerText("تاریخ ثبت  "+ledgerDate(e.createdAt), PoolTypography.CAPTION,LEDGER_MUTED))
+    root.addView(ledgerText("سررسید  "+(e.dueAt?.let { ledgerDate(it) } ?: "بدون سررسید"), PoolTypography.CAPTION,LEDGER_MUTED).apply { setPadding(0,ledgerDp(this@showPersonEntryDetail,8f),0,ledgerDp(this@showPersonEntryDetail,12f)) })
+    root.addView(ledgerText("تاریخچه تسویه", PoolTypography.BODY,Color.WHITE,500).apply { setPadding(0,ledgerDp(this@showPersonEntryDetail,8f),0,ledgerDp(this@showPersonEntryDetail,8f)) })
     val history=ExtraDb.personSettlements(this,e.id)
-    if(history.isEmpty()) root.addView(ledgerText("هنوز تسویه‌ای ثبت نشده.",12f,LEDGER_MUTED))
-    history.forEach { h -> root.addView(ledgerText(ledgerDate(h.settledAt)+" · "+Money.fmt(h.amount)+" تومان",12f,LEDGER_MUTED)) }
+    if(history.isEmpty()) root.addView(ledgerText("هنوز تسویه‌ای ثبت نشده.", PoolTypography.CAPTION,LEDGER_MUTED))
+    history.forEach { h -> root.addView(ledgerText(ledgerDate(h.settledAt)+" · "+Money.fmt(h.amount)+" تومان", PoolTypography.CAPTION,LEDGER_MUTED)) }
     if(e.remainingAmount>0) {
         root.addView(ledgerAction("ویرایش",true) { dlg.dismiss(); showPersonEntryForm(claim,e) })
         root.addView(ledgerAction(if(claim) "دریافت شد" else "پرداخت کردم",false) { dlg.dismiss(); confirmPersonSettlement(e.id,e.remainingAmount,claim,e.personName) })
@@ -395,7 +395,7 @@ private fun MainActivity.showPersonEntryDetail(id: Long) {
     dlg.show()
 }
 
-private fun MainActivity.ledgerAction(label: String, primary: Boolean, action: () -> Unit)=ledgerText(label,13f,if(primary) Color.BLACK else Color.WHITE,500).apply {
+private fun MainActivity.ledgerAction(label: String, primary: Boolean, action: () -> Unit)=ledgerText(label, PoolTypography.BODY,if(primary) Color.BLACK else Color.WHITE,500).apply {
     gravity=Gravity.CENTER
     background=ledgerRound(this@ledgerAction,if(primary) Color.WHITE else 0xFF1A1A1A.toInt(),14f)
     setPadding(0,ledgerDp(this@ledgerAction,13f),0,ledgerDp(this@ledgerAction,13f))
@@ -440,7 +440,7 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
     val scroll=ScrollView(this)
     val body=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL }
     scroll.addView(body)
-    body.addView(ledgerText(if(entry==null) "ثبت بدهی / طلب" else "ویرایش مورد",18f,Color.WHITE,600))
+    body.addView(ledgerText(if(entry==null) "ثبت بدهی / طلب" else "ویرایش مورد", PoolTypography.TITLE,Color.WHITE,600))
 
     val switch=LinearLayout(this).apply {
         orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_RTL
@@ -448,8 +448,8 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
         setPadding(ledgerDp(ctx,4f),ledgerDp(ctx,4f),
             ledgerDp(ctx,4f),ledgerDp(ctx,4f))
     }
-    val debt=ledgerText("بدهی",13f,Color.WHITE,500).apply { gravity=Gravity.CENTER }
-    val claimView=ledgerText("طلب",13f,Color.WHITE,500).apply { gravity=Gravity.CENTER }
+    val debt=ledgerText("بدهی", PoolTypography.BODY,Color.WHITE,500).apply { gravity=Gravity.CENTER }
+    val claimView=ledgerText("طلب", PoolTypography.BODY,Color.WHITE,500).apply { gravity=Gravity.CENTER }
     fun paintSwitch() {
         debt.background=ledgerRound(ctx,if(!isClaim) Color.WHITE else Color.TRANSPARENT,16f)
         claimView.background=ledgerRound(ctx,if(isClaim) Color.WHITE else Color.TRANSPARENT,16f)
@@ -469,7 +469,7 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
         EditText(this).apply {
             hint=hintText; setHintTextColor(0xFF666666.toInt()); setTextColor(Color.WHITE)
             textSize=if(numeric) 30f else 14f
-            typeface=if(numeric) hero("0",30f,Color.WHITE).typeface else fontText(400)
+            typeface=if(numeric) hero("0", PoolTypography.FEATURE,Color.WHITE).typeface else fontText(400)
             inputType=if(numeric) android.text.InputType.TYPE_CLASS_NUMBER else android.text.InputType.TYPE_CLASS_TEXT
             setSingleLine(true); gravity=Gravity.RIGHT
             background=ledgerRound(ctx,0xFF181818.toInt(),14f)
@@ -477,11 +477,11 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
                 ledgerDp(ctx,14f),ledgerDp(ctx,12f))
             setText(initial)
         }
-    body.addView(ledgerText("مبلغ · تومان",12f,LEDGER_MUTED))
+    body.addView(ledgerText("مبلغ · تومان", PoolTypography.CAPTION,LEDGER_MUTED))
     val amount=editField("مبلغ به تومان",entry?.originalAmount?.toString().orEmpty(),true)
     body.addView(amount,LinearLayout.LayoutParams(-1,ledgerDp(ctx,68f)).apply { topMargin=ledgerDp(ctx,7f) })
 
-    personPrompt=ledgerText(if(isClaim) "کی بدهکاره؟" else "به کی بدهکاری؟",13f,Color.WHITE,500).apply {
+    personPrompt=ledgerText(if(isClaim) "کی بدهکاره؟" else "به کی بدهکاری؟", PoolTypography.BODY,Color.WHITE,500).apply {
         setPadding(0,ledgerDp(ctx,18f),0,ledgerDp(ctx,7f))
     }
     body.addView(personPrompt)
@@ -492,7 +492,7 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
     }.take(6)
     val chipRow=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_RTL }
     recent.forEach { p ->
-        val chip=ledgerText(p.name,11f,0xFFDDDDDD.toInt()).apply {
+        val chip=ledgerText(p.name, PoolTypography.CAPTION,0xFFDDDDDD.toInt()).apply {
             gravity=Gravity.CENTER; background=ledgerRound(ctx,0xFF1A1A1A.toInt(),18f)
             setPadding(ledgerDp(ctx,12f),ledgerDp(ctx,9f),
                 ledgerDp(ctx,12f),ledgerDp(ctx,9f))
@@ -502,7 +502,7 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
             marginEnd=ledgerDp(ctx,7f)
         })
     }
-    val addChip=ledgerText("+ جدید",11f,Color.WHITE).apply {
+    val addChip=ledgerText("+ جدید", PoolTypography.CAPTION,Color.WHITE).apply {
         gravity=Gravity.CENTER; background=ledgerRound(ctx,0xFF292929.toInt(),18f)
         setPadding(ledgerDp(ctx,12f),ledgerDp(ctx,9f),
             ledgerDp(ctx,12f),ledgerDp(ctx,9f))
@@ -525,12 +525,12 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
         topMargin=ledgerDp(ctx,8f); bottomMargin=ledgerDp(ctx,15f)
     })
 
-    body.addView(ledgerText("بابت",12f,LEDGER_MUTED).apply { setPadding(0,ledgerDp(ctx,4f),0,ledgerDp(ctx,7f)) })
+    body.addView(ledgerText("بابت", PoolTypography.CAPTION,LEDGER_MUTED).apply { setPadding(0,ledgerDp(ctx,4f),0,ledgerDp(ctx,7f)) })
     val note=editField("مثلاً سهم کرایه ویلا",entry?.note.orEmpty())
     body.addView(note,LinearLayout.LayoutParams(-1,ledgerDp(ctx,48f)))
-    body.addView(ledgerText("سررسید · اختیاری",12f,LEDGER_MUTED).apply { setPadding(0,ledgerDp(ctx,15f),0,ledgerDp(ctx,7f)) })
+    body.addView(ledgerText("سررسید · اختیاری", PoolTypography.CAPTION,LEDGER_MUTED).apply { setPadding(0,ledgerDp(ctx,15f),0,ledgerDp(ctx,7f)) })
     var due:Long?=entry?.dueAt
-    val dueButton=ledgerText(due?.let { ledgerDate(it) } ?: "انتخاب تاریخ شمسی",13f,Color.WHITE).apply {
+    val dueButton=ledgerText(due?.let { ledgerDate(it) } ?: "انتخاب تاریخ شمسی", PoolTypography.BODY,Color.WHITE).apply {
         gravity=Gravity.CENTER; background=ledgerRound(ctx,0xFF1A1A1A.toInt(),14f)
         setPadding(ledgerDp(ctx,12f),ledgerDp(ctx,13f),
             ledgerDp(ctx,12f),ledgerDp(ctx,13f))
@@ -546,12 +546,12 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
         }
     }
     body.addView(dueButton,LinearLayout.LayoutParams(-1,ledgerDp(ctx,48f)))
-    body.addView(ledgerText("پاک کردن سررسید",11f,LEDGER_MUTED).apply {
+    body.addView(ledgerText("پاک کردن سررسید", PoolTypography.CAPTION,LEDGER_MUTED).apply {
         setPadding(0,ledgerDp(ctx,8f),0,ledgerDp(ctx,13f))
         setOnClickListener { due=null; dueButton.text="انتخاب تاریخ شمسی" }
     })
 
-    val save=ledgerText(if(isClaim) "ثبت طلب" else "ثبت بدهی",14f,Color.BLACK,600).apply {
+    val save=ledgerText(if(isClaim) "ثبت طلب" else "ثبت بدهی", PoolTypography.BODY,Color.BLACK,600).apply {
         gravity=Gravity.CENTER; background=ledgerRound(ctx,Color.WHITE,16f)
         setPadding(0,ledgerDp(ctx,15f),0,ledgerDp(ctx,15f))
         setOnClickListener {
@@ -576,7 +576,7 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
     }
     saveButton=save
     body.addView(save,LinearLayout.LayoutParams(-1,ledgerDp(ctx,52f)).apply { topMargin=ledgerDp(ctx,17f) })
-    if(entry!=null) body.addView(ledgerText("حذف مورد",12f,LEDGER_RED).apply {
+    if(entry!=null) body.addView(ledgerText("حذف مورد", PoolTypography.CAPTION,LEDGER_RED).apply {
         gravity=Gravity.CENTER; setPadding(0,ledgerDp(ctx,16f),0,ledgerDp(ctx,8f))
         setOnClickListener {
             showNothingConfirm("حذف مورد","این مورد و تاریخچه تسویه‌های آن برای همیشه حذف می‌شوند. ادامه می‌دهی؟",
