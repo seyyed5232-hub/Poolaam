@@ -461,6 +461,17 @@ class IconView(c: Context) : View(c) {
                 cr(10f, 10f, 7f)
                 ln(15f, 15f, 21f, 21f)
             }
+            "history" -> {
+                cr(12f, 12f, 8f)
+                ln(12f, 7f, 12f, 12f)
+                ln(12f, 12f, 16f, 14f)
+                val path = Path().apply {
+                    moveTo(px(5f), py(5f))
+                    lineTo(px(3f), py(5f))
+                    lineTo(px(3f), py(8f))
+                }
+                canvas.drawPath(path, p)
+            }
             "filter" -> {
                 ln(4f, 6f, 20f, 6f)
                 ln(4f, 12f, 20f, 12f)
