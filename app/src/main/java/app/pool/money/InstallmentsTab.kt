@@ -117,14 +117,14 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         gravity = Gravity.RIGHT
     })
     top.addView(heading, LinearLayout.LayoutParams(0, -2, 1f))
-    val search = TextView(act).apply {
-        text = "⌕"
-        textSize = 24f
-        gravity = Gravity.CENTER
-        setTextColor(ReportTokens.text)
+    val search = FrameLayout(act).apply {
         background = roundBg(ReportTokens.card, 0, 12)
         isClickable = true
         isFocusable = true
+        addView(IconView(act).apply {
+            kind = "search"
+            color = Color.WHITE
+        }, FrameLayout.LayoutParams(iDp(act, 22f), iDp(act, 22f), Gravity.CENTER))
     }
     val add = TextView(act).apply {
         text = "+"
