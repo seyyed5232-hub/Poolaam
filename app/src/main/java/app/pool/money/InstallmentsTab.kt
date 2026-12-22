@@ -241,7 +241,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             gravity = Gravity.LEFT
             addView(TextView(act).apply {
                 text = days?.let { iFa(kotlin.math.abs(it.toLong())) } ?: "—"
-                textSize = 42f; typeface = act.fontMono(); setTextColor(ReportTokens.red)
+                textSize = 44f; typeface = android.graphics.Typeface.create(act.fontMono(), android.graphics.Typeface.BOLD); setTextColor(ReportTokens.red)
                 gravity = Gravity.LEFT
             }, LinearLayout.LayoutParams(-1, -2))
             addView(TextView(act).apply {
