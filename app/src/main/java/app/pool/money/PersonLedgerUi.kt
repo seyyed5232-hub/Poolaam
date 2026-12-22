@@ -207,7 +207,7 @@ private fun MainActivity.personEntryCard(e: ExtraDb.PersonEntry, isClaim: Boolea
         orientation=LinearLayout.VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL
         background=ledgerRound(this@personEntryCard,if(settled) 0xFF0D0D0D.toInt() else LEDGER_CARD,28f)
         setPadding(ledgerDp(this@personEntryCard,17f),ledgerDp(this@personEntryCard,16f),ledgerDp(this@personEntryCard,17f),ledgerDp(this@personEntryCard,15f))
-        if(!settled) setOnClickListener { showPersonEntryDetail(e.id) }
+        setOnClickListener { showPersonEntryDetail(e.id) }
     }
     val top=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL }
     val identity=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL }
@@ -230,7 +230,7 @@ private fun MainActivity.personEntryCard(e: ExtraDb.PersonEntry, isClaim: Boolea
     }
     card.addView(top)
     val amountRow=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_LTR; gravity=Gravity.CENTER_VERTICAL; setPadding(0,ledgerDp(this@personEntryCard,11f),0,ledgerDp(this@personEntryCard,10f)) }
-    amountRow.addView(ledgerMoney(e.remainingAmount,22f,if(settled) LEDGER_MUTED else Color.WHITE).apply { text=(if(isClaim) "+" else "−")+String.format(Locale.US,"%,d",e.remainingAmount) })
+    amountRow.addView(ledgerMoney(if(settled) e.originalAmount else e.remainingAmount,22f,if(settled) LEDGER_MUTED else Color.WHITE).apply { text=(if(isClaim) "+" else "−")+String.format(Locale.US,"%,d",if(settled) e.originalAmount else e.remainingAmount) })
     amountRow.addView(ledgerText("تومان",11f,LEDGER_MUTED).apply { setPadding(ledgerDp(this@personEntryCard,6f),0,0,0) })
     card.addView(amountRow)
     card.addView(LedgerTimeline(this,e.createdAt,if(settled) null else e.dueAt),LinearLayout.LayoutParams(-1,ledgerDp(this,4f)).apply { bottomMargin=ledgerDp(this@personEntryCard,10f) })
@@ -336,8 +336,8 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
         debt.setTextColor(if(!isClaim) Color.BLACK else LEDGER_MUTED)
         claimView.setTextColor(if(isClaim) Color.BLACK else LEDGER_MUTED)
     }
-    debt.setOnClickListener { isClaim=false; paintSwitch() }
-    claimView.setOnClickListener { isClaim=true; paintSwitch() }
+    debt.setOnClickListener { isClaim=false; paintSwitch(); personPrompt.text="به کی بدهکاری؟"; save.text="ثبت بدهی" }
+    claimView.setOnClickListener { isClaim=true; paintSwitch(); personPrompt.text="کی بدهکاره؟"; save.text="ثبت طلب" }
     switch.addView(debt,LinearLayout.LayoutParams(0,ledgerDp(this,42f),1f))
     switch.addView(claimView,LinearLayout.LayoutParams(0,ledgerDp(this,42f),1f))
     body.addView(switch,LinearLayout.LayoutParams(-1,-2).apply {
@@ -361,9 +361,10 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
     val amount=editField("مبلغ به تومان",entry?.originalAmount?.toString().orEmpty(),true)
     body.addView(amount,LinearLayout.LayoutParams(-1,ledgerDp(this,68f)).apply { topMargin=ledgerDp(this@showPersonEntryForm,7f) })
 
-    body.addView(ledgerText(if(isClaim) "کی بدهکاره؟" else "به کی بدهکاری؟",13f,Color.WHITE,500).apply {
+    val personPrompt=ledgerText(if(isClaim) "کی بدهکاره؟" else "به کی بدهکاری؟",13f,Color.WHITE,500).apply {
         setPadding(0,ledgerDp(this@showPersonEntryForm,18f),0,ledgerDp(this@showPersonEntryForm,7f))
-    })
+    }
+    body.addView(personPrompt)
     val person=editField("نام شخص",entry?.personName.orEmpty())
     body.addView(person,LinearLayout.LayoutParams(-1,ledgerDp(this,48f)))
     val recent=ExtraDb.people(this).sortedByDescending { p ->
@@ -440,12 +441,13 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
                 name.isBlank() -> toast("نام شخص را وارد کن")
                 amountValue<=0L -> toast("مبلغ باید بیشتر از صفر باشد")
                 entry==null -> {
-                    val id=ExtraDb.addPersonEntry(this,selectedPersonId,name,if(isClaim) "claim" else "debt",amountValue,due,note.text.toString())
+                    val chosenId=selectedPersonId?.takeIf { id -> ExtraDb.people(this).firstOrNull { it.id==id }?.name?.equals(name,true)==true }
+                    val id=ExtraDb.addPersonEntry(this,chosenId,name,if(isClaim) "claim" else "debt",amountValue,due,note.text.toString())
                     if(id>0L) { dlg.dismiss(); toast("ثبت شد"); refresh(true) } else toast("ثبت انجام نشد")
                 }
                 else -> {
                     val chosenId=selectedPersonId?.takeIf { id -> ExtraDb.people(this).firstOrNull { it.id==id }?.name?.equals(name,true)==true } ?: if(entry.personName.equals(name,true)) entry.personId else null
-                    val ok=ExtraDb.updatePersonEntry(this,entry.id,chosenId,name,amountValue,due,note.text.toString())
+                    val ok=ExtraDb.updatePersonEntry(this,entry.id,chosenId,name,amountValue,due,note.text.toString(),if(isClaim) "claim" else "debt")
                     if(ok) { dlg.dismiss(); toast("تغییرات ذخیره شد"); refresh(true) }
                     else toast("مبلغ جدید نمی‌تواند از مجموع تسویه‌های قبلی کمتر باشد")
                 }
