@@ -108,6 +108,7 @@ internal fun MainActivity.showInstallmentEditSheet(
     var remindBefore=inst?.remindBefore ?: true
     var remindDue=inst?.remindDue ?: true
     var remindAfter=inst?.remindAfter ?: true
+    var editProgressLabel: TextView? = null
 
     val scroll=ScrollView(this).apply { isVerticalScrollBarEnabled=false; clipToPadding=false }
     val body=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; setPadding(0,esDp(act,8),0,esDp(act,18)) }
@@ -184,9 +185,15 @@ internal fun MainActivity.showInstallmentEditSheet(
         try { repeat((total-1).coerceAtLeast(0)) { lastDue=advanceInstallmentDue(lastDue,30,inst?.anchorDay ?: 0) } } catch (_: Throwable) { lastDue=dueTs }
         summaryLabel.text=if(isNew) "جمع خرید · تا "+Jalali.formatShort(lastDue) else "مانده"
         summaryValue.text=esNumericText(act,String.format("%,d",if(isNew) totalValue else remainingValue))
+        editProgressLabel?.text="قسط "+(paid+1).coerceAtMost(total).toString()+" از "+total.toString()
         updateMonths()
     }
     updateProgress()
+    amount.addTextChangedListener(object : android.text.TextWatcher {
+        override fun beforeTextChanged(s:CharSequence?, start:Int, count:Int, after:Int) {}
+        override fun onTextChanged(s:CharSequence?, start:Int, before:Int, count:Int) {}
+        override fun afterTextChanged(s:android.text.Editable?) { updateProgress() }
+    })
 
     body.addView(esText(act,"سرویس",12f,muted).apply { setPadding(0,esDp(act,16),0,esDp(act,8)) })
     val providerRow=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_RTL }
@@ -261,11 +268,7 @@ internal fun MainActivity.showInstallmentEditSheet(
     })
 
     val fields=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; background=esBg(group,esDp(act,18)); setPadding(esDp(act,14),esDp(act,6),esDp(act,14),esDp(act,6)) }
-    fun label(s:String, glyph:String):View = LinearLayout(act).apply {
-        orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL
-        addView(esGlyph(act,glyph,muted,20))
-        addView(esText(act,s,12f,muted),LinearLayout.LayoutParams(0,-2,1f).apply { marginStart=esDp(act,10) })
-    }
+    fun label(s:String, glyph:String):View = esText(act,s,14f,muted)
     fun divider()=fields.addView(View(act).apply { setBackgroundColor(Color.rgb(42,42,42)) },LinearLayout.LayoutParams(-1,esDp(act,1)))
     val titleEdit=EditText(this).apply { setText(inst?.title ?: ""); setTextColor(white); setHintTextColor(muted); textSize=PoolTypography.CARD; typeface=act.fontText(400); hint="مثلاً هدفون"; setSingleLine(true); background=null; gravity=Gravity.LEFT or Gravity.CENTER_VERTICAL; inputType=InputType.TYPE_CLASS_TEXT }
     val titleWrap=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; setPadding(0,esDp(act,9),0,esDp(act,9)); addView(label("عنوان خرید","bag"),LinearLayout.LayoutParams(0,-2,1f)); titleEdit.gravity=Gravity.LEFT or Gravity.CENTER_VERTICAL; titleEdit.setPadding(esDp(act,4),0,0,0); addView(titleEdit,LinearLayout.LayoutParams(0,esDp(act,42),1f)) }
@@ -326,7 +329,7 @@ internal fun MainActivity.showInstallmentEditSheet(
     monthSection.addView(monthGrid,LinearLayout.LayoutParams(-1,-2))
     updateMonths = {
         monthGrid.removeAllViews()
-        val columns=if(total>6) 4 else 3
+        val columns=3
         monthGrid.columnCount=columns
         for(index in 0 until total) {
             var ts=dueTs
@@ -475,7 +478,9 @@ internal fun MainActivity.showInstallmentEditSheet(
             gravity=Gravity.CENTER_VERTICAL
             setPadding(0,esDp(act,5),0,0)
             addView(esText(act,provider,12f,muted),LinearLayout.LayoutParams(0,-2,1f))
-            addView(esText(act,"قسط اول از ${total.toString()}",12f,muted))
+            val progress=esText(act,"",12f,muted)
+            editProgressLabel=progress
+            addView(progress)
         }
         body.addView(editSubline)
         body.addView(amountRow,LinearLayout.LayoutParams(-1,-2).apply { topMargin=esDp(act,12) })
