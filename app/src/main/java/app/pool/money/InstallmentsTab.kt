@@ -162,7 +162,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         orientation = LinearLayout.VERTICAL
         layoutDirection = View.LAYOUT_DIRECTION_RTL
         background = android.graphics.drawable.ColorDrawable(Color.BLACK)
-        setPadding(0, iDp(act, 18f), 0, iDp(act, 12f))
+        setPadding(0, iDp(act, 10f), 0, iDp(act, 6f))
     }
     summaryCard.addView(TextView(act).apply {
         text = "مانده‌ی کل اقساط"
@@ -216,7 +216,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         .toSet()
     val forecastView = InstallmentForecastView(act, forecast, urgentMonthIndices)
     summaryCard.addView(forecastView, LinearLayout.LayoutParams(-1, iDp(act, 180f)))
-    c.addView(summaryCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = iDp(act, 14f) })
+    c.addView(summaryCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = iDp(act, 6f) })
 
     val nextInstallment = all.filter { it.active && isInstallmentScheduleValid(it) && it.paidCount < it.totalCount }
         .minByOrNull { it.firstDueTs }
@@ -637,7 +637,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         modeBar.addView(button, LinearLayout.LayoutParams(0, iDp(act, 40f), 1f))
     }
     c.addView(modeBar, LinearLayout.LayoutParams(-1, -2).apply {
-        bottomMargin = iDp(act, 16f)
+        bottomMargin = iDp(act, 8f)
     })
     // Keep the segmented mode selector directly below the header, as in the reference.
     c.removeView(modeBar)
