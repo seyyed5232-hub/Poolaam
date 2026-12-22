@@ -10,7 +10,6 @@ import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
-import java.util.Locale
 import kotlin.math.abs
 
 /**
@@ -160,7 +159,12 @@ internal class MechanicalNumberView(
         }
     }
 
-    private fun format(value: Long): String = String.format(Locale.US, "%,d", value)
+    private fun format(value: Long): String {
+        val digits = value.toString()
+        val sign = if (digits.startsWith("-")) "-" else ""
+        val unsigned = digits.removePrefix("-")
+        return sign + unsigned.reversed().chunked(3).joinToString(",").reversed()
+    }
 
     private fun motionDisabled(): Boolean = try {
         android.provider.Settings.Global.getFloat(
