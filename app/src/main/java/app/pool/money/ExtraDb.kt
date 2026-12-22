@@ -690,8 +690,9 @@ object ExtraDb {
     /** Update a ledger item while keeping already-recorded settlement history intact. */
     fun updatePersonEntry(
         c: Context, entryId: Long, personId: Long?, personName: String,
-        amount: Long, dueAt: Long?, note: String
+        amount: Long, dueAt: Long?, note: String, direction: String = ""
     ): Boolean {
+        if (direction.isNotBlank() && direction != "debt" && direction != "claim") return false
         val cleanName = personName.trim()
         if (cleanName.isBlank() || amount <= 0L) return false
         ensure(c)
@@ -726,6 +727,7 @@ object ExtraDb {
                     put("person_id", targetId)
                     put("original_amount", amount)
                     put("remaining_amount", amount - settled)
+                    if (direction.isNotBlank()) put("direction", direction)
                     if (dueAt == null) putNull("due_at") else put("due_at", dueAt)
                     put("note", note.trim())
                 }
