@@ -855,17 +855,13 @@ private fun buildInstallmentCard(
     val card = LinearLayout(act).apply {
         orientation = LinearLayout.VERTICAL
         layoutDirection = View.LAYOUT_DIRECTION_RTL
-        background = roundBg(ReportTokens.card, 0, 12)
-        setPadding(iDp(act, 14f), iDp(act, 14f), iDp(act, 14f), iDp(act, 14f))
+        background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
+        setPadding(iDp(act, 4f), iDp(act, 14f), iDp(act, 4f), iDp(act, 14f))
     }
 
     val row1 = LinearLayout(act).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        layoutDirection = View.LAYOUT_DIRECTION_RTL
-    }
-    val titleCol = LinearLayout(act).apply {
-        orientation = LinearLayout.VERTICAL
         layoutDirection = View.LAYOUT_DIRECTION_RTL
     }
     val purchaseTitleRow = LinearLayout(act).apply {
@@ -875,49 +871,27 @@ private fun buildInstallmentCard(
     }
     purchaseTitleRow.addView(TextView(act).apply {
         text = (inst.title ?: "").ifBlank { "قسط" }
-        setTextColor(ReportTokens.text)
-        textSize = 16f
-        typeface = act.fontText(400)
-        layoutDirection = View.LAYOUT_DIRECTION_RTL
+        setTextColor(ReportTokens.text); textSize = 18f; typeface = act.fontText(600)
     })
-    val editInstallmentButton = FrameLayout(act).apply {
-        background = roundBg(NC.CHIP, 0, 8)
-        isClickable = true
-        isFocusable = true
+    purchaseTitleRow.addView(FrameLayout(act).apply {
+        background = roundBg(NC.CHIP, 0, 10)
         contentDescription = "ویرایش ${inst.title ?: "قسط"}"
-        addView(IconView(act).apply {
-            kind = "pencil"
-            color = Color.WHITE
-            boxed = false
-        }, FrameLayout.LayoutParams(iDp(act, 16f), iDp(act, 16f), Gravity.CENTER))
-        setOnClickListener {
-            performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-            act.showInstallmentEditSheet(inst)
-        }
-    }
-    purchaseTitleRow.addView(editInstallmentButton, LinearLayout.LayoutParams(iDp(act, 30f), iDp(act, 30f)).apply {
-        marginStart = iDp(act, 8f)
-    })
-    titleCol.addView(purchaseTitleRow)
-    titleCol.addView(TextView(act).apply {
-        text = "$providerName · قسط"
-        setTextColor(Color.parseColor("#777777"))
-        textSize = 12f
-        typeface = act.fontText(400)
-        layoutDirection = View.LAYOUT_DIRECTION_RTL
-    })
-    row1.addView(titleCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        addView(IconView(act).apply { kind = "pencil"; color = Color.WHITE; boxed = false },
+            FrameLayout.LayoutParams(iDp(act, 16f), iDp(act, 16f), Gravity.CENTER))
+        setOnClickListener { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); act.showInstallmentEditSheet(inst) }
+    }, LinearLayout.LayoutParams(iDp(act, 30f), iDp(act, 30f)).apply { marginStart = iDp(act, 8f) })
+    row1.addView(purchaseTitleRow, LinearLayout.LayoutParams(0, -2, 1f))
     row1.addView(TextView(act).apply {
-        text = iFmt(inst.instAmount)
-        setTextColor(ReportTokens.text)
-        textSize = 15f
-        typeface = act.fontMono()
-        layoutDirection = View.LAYOUT_DIRECTION_LTR
-        gravity = Gravity.LEFT
+        text = iFmt(inst.instAmount); setTextColor(ReportTokens.text); textSize = 20f
+        typeface = act.fontMono(); layoutDirection = View.LAYOUT_DIRECTION_LTR
     })
     card.addView(row1)
-
-    // نوار قطعه‌ای
+    val nextDate = installmentDueDate(inst.firstDueTs)?.let { "${iFa(it.jd)} ${Jalali.monthName(it.jm)}" } ?: "نامعتبر"
+    card.addView(TextView(act).apply {
+        text = "$providerName · بعدی $nextDate · ${iFa((inst.totalCount - inst.paidCount).coerceAtLeast(0))} قسط مانده"
+        setTextColor(Color.parseColor("#8C8C8C")); textSize = 13f; typeface = act.fontText(400)
+        setPadding(0, iDp(act, 5f), 0, 0)
+    })
     val seg = SegmentBarView(act).apply {
         total = inst.totalCount.coerceAtLeast(0)
         paid = inst.paidCount.coerceAtLeast(0)
@@ -1033,6 +1007,37 @@ private fun buildInstallmentCard(
         })
     }
     card.addView(row2)
+    if (scheduleValid && inst.paidCount < inst.totalCount) {
+        val details = LinearLayout(act).apply {
+            orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL
+            visibility = View.GONE
+            setPadding(iDp(act, 10f), iDp(act, 8f), iDp(act, 10f), 0)
+        }
+        var due = inst.firstDueTs
+        val remaining = (inst.totalCount - inst.paidCount).coerceAtLeast(0)
+        for (index in 0 until minOf(remaining, 120)) {
+            val date = installmentDueDate(due) ?: break
+            details.addView(TextView(act).apply {
+                text = "${iFa(inst.paidCount + index + 1)} · ${iFa(date.jd)} ${Jalali.monthName(date.jm)}     |     ${iFmt(inst.instAmount)}"
+                setTextColor(if (index == 0) ReportTokens.red else Color.parseColor("#8C8C8C"))
+                textSize = 13f; typeface = act.fontText(400); setPadding(0, iDp(act, 6f), 0, iDp(act, 6f))
+            })
+            if (index < remaining - 1) {
+                due = try { advanceInstallmentDue(due, inst.intervalDays, inst.anchorDay) }
+                    catch (_: IllegalArgumentException) { break }
+            }
+        }
+        val toggle = TextView(act).apply {
+            text = "نمایش اقساط باقی‌مانده ↓"; textSize = 12f
+            setTextColor(Color.parseColor("#8C8C8C")); typeface = act.fontText(400)
+            setPadding(0, iDp(act, 8f), 0, iDp(act, 4f))
+            setOnClickListener {
+                details.visibility = if (details.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+                text = if (details.visibility == View.VISIBLE) "بستن فهرست ↑" else "نمایش اقساط باقی‌مانده ↓"
+            }
+        }
+        card.addView(toggle); card.addView(details)
+    }
 
     card.isLongClickable = false
 
