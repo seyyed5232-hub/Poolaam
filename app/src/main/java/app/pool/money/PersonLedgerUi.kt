@@ -144,7 +144,7 @@ internal fun MainActivity.buildDebtClaimSection(target: LinearLayout, isClaim: B
 
     val heroBlock = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL
-        setPadding(0,ledgerDp(this@buildDebtClaimSection,18f),0,ledgerDp(this@buildDebtClaimSection,15f))
+        setPadding(0,ledgerDp(this@buildDebtClaimSection,10f),0,ledgerDp(this@buildDebtClaimSection,15f))
     }
     heroBlock.addView(ledgerText(if (isClaim) "جمع طلب‌هات" else "جمع بدهی‌هات",13f,LEDGER_MUTED))
     heroBlock.addView(hero(String.format(Locale.US,"%,d",total),50f,Color.WHITE).apply {
