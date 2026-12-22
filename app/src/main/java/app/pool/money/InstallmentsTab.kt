@@ -363,6 +363,8 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     }
     val providerCards = ArrayList<Pair<String, LinearLayout>>()
     val itemViews = ArrayList<Pair<ExtraDb.Inst, View>>()
+    val monthFilterers = ArrayList<((Int?, Int?) -> Boolean)>()
+    var selectedMonth: Int? = null
     var selectedCategoryId: Long? = null
 
     for ((providerName, items) in providerMap) {
@@ -430,7 +432,9 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             setPadding(iDp(act, 14f), iDp(act, 22f), iDp(act, 14f), iDp(act, 4f))
         }
         for (inst in items.sortedBy { it.firstDueTs }) {
-            val itemView = buildInstallmentCard(inst, providerName, act) { _ ->
+            val itemView = buildInstallmentCard(inst, providerName, act, onMonthFilterReady = { filter ->
+                monthFilterers.add(filter)
+            }) { _ ->
                 try {
                     val changed = ExtraDb.markPaid(act, inst.id)
                     if (!changed) act.toast("این قسط قبلاً پرداخت شده یا دیگر قابل پرداخت نیست")
@@ -458,35 +462,14 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         ).apply { bottomMargin = iDp(act, 10f) })
         providerCards.add(providerName to card)
     }
-    var selectedMonth: Int? = 0
-    fun matchesMonth(inst: ExtraDb.Inst): Boolean {
-        val target = selectedMonth ?: return true
-        val month = forecast.getOrNull(target) ?: return false
-        if (!inst.active || !isInstallmentScheduleValid(inst) || inst.paidCount >= inst.totalCount) return false
-        val targetIndex = month.year * 12 + month.month - 1
-        val current = forecast.firstOrNull() ?: return false
-        val currentIndex = current.year * 12 + current.month - 1
-        var due = inst.firstDueTs
-        val remaining = (inst.totalCount - inst.paidCount).coerceAtLeast(0)
-        for (i in 0 until remaining) {
-            val date = installmentDueDate(due) ?: break
-            val dueIndex = date.jy * 12 + date.jm - 1
-            // Forecast groups overdue installments into the current month.
-            val projectedIndex = maxOf(currentIndex, dueIndex)
-            if (projectedIndex == targetIndex) return true
-            if (projectedIndex > targetIndex) return false
-            if (i < remaining - 1) due = try {
-                advanceInstallmentDue(due, inst.intervalDays, inst.anchorDay)
-            } catch (_: IllegalArgumentException) { break }
-        }
-        return false
-    }
     fun applyPlanFilters() {
         val q = searchInput.text?.toString()?.trim().orEmpty()
-        itemViews.forEach { (inst, item) ->
+        val selected = selectedMonth?.let { forecast.getOrNull(it) }
+        itemViews.forEachIndexed { index, (inst, item) ->
             val name = (inst.provider ?: "").ifBlank { "قسط" }
+            val monthMatches = monthFilterers.getOrNull(index)?.invoke(selected?.year, selected?.month) ?: (selected == null)
             item.visibility = if ((selectedCategoryId == null || inst.categoryId == selectedCategoryId) &&
-                (q.isBlank() || name.contains(q, true) || inst.title.contains(q, true)) && matchesMonth(inst)) View.VISIBLE else View.GONE
+                (q.isBlank() || name.contains(q, true) || inst.title.contains(q, true)) && monthMatches) View.VISIBLE else View.GONE
         }
         providerCards.forEach { (name, view) ->
             view.visibility = if (itemViews.any { (inst, item) ->
@@ -849,6 +832,7 @@ private fun buildInstallmentCard(
     inst: ExtraDb.Inst,
     providerName: String,
     act: MainActivity,
+    onMonthFilterReady: (((Int?, Int?) -> Boolean) -> Unit)? = null,
     onPay: (isFinalPayment: Boolean) -> Boolean
 ): LinearLayout {
     val card = LinearLayout(act).apply {
@@ -914,6 +898,7 @@ private fun buildInstallmentCard(
         marginStart = iDp(act, 8f)
     })
     card.addView(titleRow)
+    var subtitleView: View? = null
 
     // توضیح سررسید، زیر عنوان و کاملاً راست‌چین.
     if (valid) {
@@ -944,6 +929,7 @@ private fun buildInstallmentCard(
             typeface = act.fontText(400)
         }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = iDp(act, 10f) })
         card.addView(subtitle)
+        subtitleView = subtitle
     }
 
     // مبلغ و خط‌کش در یک ردیف: مبلغ چپ، تیک‌ها راست.
@@ -985,6 +971,10 @@ private fun buildInstallmentCard(
         marginStart = iDp(act, 8f)
     })
     card.addView(amountAndRuler)
+    var detailsView: View? = null
+    var toggleView: View? = null
+    val rowMonthKeys = ArrayList<Pair<Int, Int>?>()
+    val rowPaidStates = ArrayList<Boolean>()
 
     if (hasRemaining) {
         // firstDueTs همیشه تاریخ قسط بعدیِ پرداخت‌نشده است؛ برای تاریخچه،
@@ -1111,6 +1101,8 @@ private fun buildInstallmentCard(
                 bottomMargin = iDp(act, 5f)
             })
             rowViews.add(row)
+            rowMonthKeys.add(date.jy to date.jm)
+            rowPaidStates.add(isPaid)
             if (index < inst.totalCount - 1) {
                 dueForRow = try {
                     advanceInstallmentDue(dueForRow, inst.intervalDays, inst.anchorDay)
@@ -1137,6 +1129,7 @@ private fun buildInstallmentCard(
             if (index >= initiallyVisible) view.visibility = View.GONE
         }
         card.addView(details)
+        detailsView = details
 
         if (rowViews.size > initiallyVisible) {
             val toggle = TextView(act).apply {
@@ -1154,6 +1147,7 @@ private fun buildInstallmentCard(
                 }
             }
             card.addView(toggle)
+            toggleView = toggle
         }
     } else {
         card.addView(TextView(act).apply {
@@ -1165,6 +1159,38 @@ private fun buildInstallmentCard(
         })
     }
 
+    onMonthFilterReady?.invoke { year, month ->
+        if (year == null || month == null) {
+            titleRow.visibility = View.VISIBLE
+            subtitleView?.visibility = View.VISIBLE
+            amountAndRuler.visibility = View.VISIBLE
+            detailsView?.visibility = View.VISIBLE
+            toggleView?.visibility = View.VISIBLE
+            rowViews.forEachIndexed { index, view ->
+                view.visibility = if (index < 2) View.VISIBLE else View.GONE
+            }
+            true
+        } else {
+            titleRow.visibility = View.GONE
+            subtitleView?.visibility = View.GONE
+            amountAndRuler.visibility = View.GONE
+            detailsView?.visibility = if (rowViews.isEmpty()) View.GONE else View.VISIBLE
+            toggleView?.visibility = View.GONE
+            val current = Jalali.fromMillis(System.currentTimeMillis())
+            val currentIndex = current?.let { it.jy * 12 + it.jm - 1 } ?: Int.MIN_VALUE
+            val targetIndex = year * 12 + month - 1
+            var found = false
+            rowViews.forEachIndexed { index, view ->
+                val key = rowMonthKeys.getOrNull(index)
+                val dueIndex = key?.let { it.first * 12 + it.second - 1 }
+                val projectedIndex = dueIndex?.let { maxOf(currentIndex, it) }
+                val visible = rowPaidStates.getOrNull(index) == false && projectedIndex == targetIndex
+                view.visibility = if (visible) View.VISIBLE else View.GONE
+                if (visible) found = true
+            }
+            found
+        }
+    }
     return card
 }
 
@@ -1182,7 +1208,7 @@ private class InstallmentForecastView(
     private val urgentMonthIndices: Set<Int>
 ) : View(context) {
     var onMonth: ((Int) -> Unit)? = null
-    var selected: Int? = 0
+    var selected: Int? = null
     init {
         isClickable = true
         isFocusable = true
@@ -1326,7 +1352,7 @@ private class InstallmentForecastView(
             val amount = month.amount.coerceAtLeast(0L)
             val y = if (amount == 0L) bottom else bottom - plotHeight *
                 (amount.toDouble() / maxAmount.toDouble()).toFloat().coerceIn(0f, 1f)
-            val isSelected = index == selectedIndex
+            val isSelected = selected != null && index == selectedIndex
             val isUrgent = index in urgentMonthIndices
             linePaint.style = Paint.Style.STROKE
             linePaint.strokeWidth = iDpf(context, 3f)
