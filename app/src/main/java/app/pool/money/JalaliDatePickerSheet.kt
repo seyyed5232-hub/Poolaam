@@ -4,6 +4,7 @@ import android.app.Dialog
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.view.Window
 import android.view.WindowManager
@@ -39,7 +40,8 @@ internal fun MainActivity.showJalaliDatePicker(initialTs: Long, onSelected: (Lon
             gravity = Gravity.CENTER
         }
 
-    val root = LinearLayout(ctx).apply {
+    val root = SwipeDismissSheetLayout(ctx).apply {
+        onDismissRequest = { dialog.dismissSmoothSheet() }
         orientation = LinearLayout.VERTICAL
         layoutDirection = View.LAYOUT_DIRECTION_RTL
         background = GradientDrawable().apply {
@@ -129,21 +131,27 @@ internal fun MainActivity.showJalaliDatePicker(initialTs: Long, onSelected: (Lon
     val cancel = label("انصراف",PoolTypography.BODY.toFloat(),Color.WHITE,500).apply {
         background=rounded(Color.rgb(28,28,28),16f)
         isClickable=true
-        setOnClickListener { dialog.dismiss() }
+        setOnClickListener { dialog.dismissSmoothSheet() }
     }
     val confirm = label("انتخاب تاریخ",PoolTypography.BODY.toFloat(),Color.BLACK,700).apply {
         background=rounded(0xFFEDEDED.toInt(),16f)
         isClickable=true
         setOnClickListener {
             val ts=Jalali.toMillis(year,month,selectedDay)
-            dialog.dismiss()
-            onSelected(ts)
+            dialog.dismissSmoothSheet { onSelected(ts) }
         }
     }
     actions.addView(confirm,LinearLayout.LayoutParams(0,dp(52f),1.3f).apply { marginEnd=dp(5f) })
     actions.addView(cancel,LinearLayout.LayoutParams(0,dp(52f),1f).apply { marginStart=dp(5f) })
     root.addView(actions,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(14f) })
 
+    dialog.setCanceledOnTouchOutside(true)
+    dialog.setOnKeyListener { _, keyCode, event ->
+        if (keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) {
+            dialog.dismissSmoothSheet()
+            true
+        } else false
+    }
     dialog.setContentView(root)
     dialog.window?.apply {
         setBackgroundDrawableResource(android.R.color.transparent)
