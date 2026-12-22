@@ -8,6 +8,7 @@ import android.graphics.Typeface
 import android.text.Spannable
 import android.text.SpannableString
 import android.text.TextPaint
+import android.text.style.ForegroundColorSpan
 import android.text.style.MetricAffectingSpan
 import android.os.Handler
 import android.os.Looper
@@ -179,7 +180,10 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         setPadding(0, iDp(act, 5f), 0, 0)
     })
     summaryCard.addView(TextView(act).apply {
-        text = "تومان · ${iFa(remainingInstallmentCount)} قسط در ${iFa(planCount)} طرح"
+        val caption = "تومان · ${iFa(remainingInstallmentCount)} قسط در ${iFa(planCount)} طرح"
+        text = SpannableString(caption).apply {
+            setSpan(ForegroundColorSpan(Color.WHITE), 0, "تومان".length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
         setTextColor(Color.parseColor("#888888"))
         textSize = 14f
         typeface = act.fontText(400)
