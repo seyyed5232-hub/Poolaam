@@ -65,6 +65,7 @@ internal fun MainActivity.showJalaliDatePicker(initialTs: Long, onSelected: (Lon
         layoutDirection=View.LAYOUT_DIRECTION_RTL
     }
     val monthTitle = label("",16f,Color.WHITE,600)
+    var renderCalendar: () -> Unit = {}
     fun navButton(symbol: String, onClick: () -> Unit) = label(symbol,22f,Color.WHITE,500).apply {
         background=rounded(Color.rgb(28,28,28),12f)
         isClickable=true
@@ -95,7 +96,7 @@ internal fun MainActivity.showJalaliDatePicker(initialTs: Long, onSelected: (Lon
     root.addView(week)
     root.addView(calendar,LinearLayout.LayoutParams(-1,-2))
 
-    fun renderCalendar() {
+    renderCalendar = {
         monthTitle.text = "${Jalali.monthName(month)}  $year"
         calendar.removeAllViews()
         val firstTs = Jalali.toMillis(year,month,1)
