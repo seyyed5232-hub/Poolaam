@@ -135,7 +135,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         isClickable = true
         isFocusable = true
     }
-    top.addView(add, LinearLayout.LayoutParams(iDp(act, 46f), iDp(act, 46f)).apply { marginEnd = iDp(act, 16f) })
+    top.addView(add, LinearLayout.LayoutParams(iDp(act, 46f), iDp(act, 46f)).apply { marginEnd = iDp(act, 8f) })
     top.addView(search, LinearLayout.LayoutParams(iDp(act, 46f), iDp(act, 46f)))
     add.setOnClickListener { act.addInstDialog() }
     c.addView(top)
