@@ -102,7 +102,7 @@ internal fun MainActivity.showJalaliDatePicker(initialTs: Long, onSelected: (Lon
         val firstTs = Jalali.toMillis(year,month,1)
         val cal = Calendar.getInstance().apply { timeInMillis=firstTs }
         // Jalali weeks start on Saturday; Calendar.SATURDAY is 0 in this mapping.
-        val offset = (cal.get(Calendar.DAY_OF_WEEK) + 1) % 7
+        val offset = cal.get(Calendar.DAY_OF_WEEK) % 7
         val days = Jalali.daysInMonth(year,month)
         val cells = ((offset + days + 6) / 7) * 7
         for (index in 0 until cells) {
