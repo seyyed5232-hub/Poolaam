@@ -73,8 +73,10 @@ internal fun MainActivity.buildInstallmentHistory(c: LinearLayout) {
     ExtraDb.installmentPayments(this).forEach { payment ->
         val subtitle = if (payment.isLegacy) {
             "${payment.provider} · ${historyFa(payment.installmentNumber)} قسط پرداخت‌شده · تاریخ دقیق ثبت نشده"
+        } else if (payment.installmentNumber >= payment.totalCount) {
+            "${payment.provider} · قسط آخر پرداخت شد"
         } else {
-            "${payment.provider} · قسط ${historyFa(payment.installmentNumber)} از ${historyFa(payment.totalCount)}"
+            "${payment.provider} · قسط پرداخت شد"
         }
         events.add(
             PoolaamHistoryEvent(
