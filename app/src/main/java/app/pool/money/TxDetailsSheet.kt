@@ -785,5 +785,5 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
         attributes = attributes.apply { dimAmount = 0.65f }
     }
     dlg.setCanceledOnTouchOutside(true)
-    dlg.show()
+    dlg.showSmoothSheet()
 }
