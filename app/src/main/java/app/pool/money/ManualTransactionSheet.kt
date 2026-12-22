@@ -89,7 +89,7 @@ internal object ManualTransactionSheet {
             }
             root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
 
-            fun addChoice(text: String, selected: Boolean, onClick: () -> Unit, textOffsetY: Int = 0) {
+            fun addChoice(text: String, selected: Boolean, textOffsetY: Int = 0, onClick: () -> Unit) {
                 val row = LinearLayout(act).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
