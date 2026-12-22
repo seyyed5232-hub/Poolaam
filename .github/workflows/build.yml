@@ -87,7 +87,7 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
 
       - name: Publish direct APK download
-        if: github.ref == 'refs/heads/feat/installment-reminder-scheduling' || github.ref == 'refs/heads/feat/installments-empty-state'
+        if: github.ref == 'refs/heads/feat/installment-reminder-scheduling' || github.ref == 'refs/heads/feat/installments-empty-state' || github.ref == 'refs/heads/feat/installments-redesign'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: poolaam-debug-${{ github.run_number }}
