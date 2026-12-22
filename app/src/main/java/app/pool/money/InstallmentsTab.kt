@@ -377,7 +377,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         val head = LinearLayout(act).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(iDp(act, 14f), iDp(act, 16f), iDp(act, 14f), 0)
+            setPadding(iDp(act, 14f), iDp(act, 8f), iDp(act, 14f), 0)
         }
         val providerRow = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -418,7 +418,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         head.addView(View(act).apply {
             setBackgroundColor(Color.parseColor("#242424"))
         }, LinearLayout.LayoutParams(-1, iDp(act, 1f)).apply {
-            topMargin = iDp(act, 22f)
+            topMargin = iDp(act, 10f)
         })
         card.addView(head)
 
@@ -898,13 +898,13 @@ private fun buildInstallmentCard(
             kind = "pencil"
             color = Color.WHITE
             boxed = false
-        }, FrameLayout.LayoutParams(iDp(act, 18f), iDp(act, 18f), Gravity.CENTER))
+        }, FrameLayout.LayoutParams(iDp(act, 16f), iDp(act, 16f), Gravity.CENTER))
         setOnClickListener {
             performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             act.showInstallmentEditSheet(inst)
         }
     }
-    titleRow.addView(editButton, LinearLayout.LayoutParams(iDp(act, 44f), iDp(act, 44f)).apply {
+    titleRow.addView(editButton, LinearLayout.LayoutParams(iDp(act, 32f), iDp(act, 32f)).apply {
         marginStart = iDp(act, 8f)
     })
     card.addView(titleRow)
@@ -961,7 +961,7 @@ private fun buildInstallmentCard(
     amountColumn.addView(TextView(act).apply {
         text = iFmt(inst.instAmount)
         setTextColor(ReportTokens.text)
-        textSize = 22f
+        textSize = 18f
         typeface = act.fontMono()
         layoutDirection = View.LAYOUT_DIRECTION_LTR
         includeFontPadding = false
@@ -1040,7 +1040,7 @@ private fun buildInstallmentCard(
             info.addView(TextView(act).apply {
                 text = "${iFa(date.jd)} ${Jalali.monthName(date.jm)} ${iFa(date.jy)}"
                 setTextColor(ReportTokens.text)
-                textSize = 18f
+                textSize = 16f
                 typeface = act.fontText(600)
                 gravity = Gravity.RIGHT
                 includeFontPadding = false
