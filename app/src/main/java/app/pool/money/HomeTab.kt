@@ -785,7 +785,9 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 ))
 
-                val time = Jalali.formatTime(tx.ts)
+                val time = Jalali.formatTime(tx.ts).map { ch ->
+                    if (ch in '0'..'9') ('۰'.code + (ch - '0')).toChar() else ch
+                }.joinToString("")
                 val accName = rawAccounts.firstOrNull { it.id == tx.accountId }?.name ?: "حساب"
                 val sub = if (tx.groupId != null && tx.groupId in validTransferGroupsForHome) {
                     val peer = Repo.transferPeer(act, tx.groupId, tx.id)
