@@ -734,7 +734,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
                         "${Jalali.weekdayFa(day)} ${d.jd} ${Jalali.monthName(d.jm)}"
                     }
                 }
-                timelineCol.addView(txt(dayTitle, PoolTypography.BODY, NC.MUTED, 400).apply {
+                timelineCol.addView(act.nativeTxt(dayTitle, PoolTypography.BODY, NC.MUTED, 400).apply {
                     gravity = Gravity.RIGHT
                     setPadding(0, dp(act, 10), 0, dp(act, 8))
                 })
@@ -843,7 +843,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     val dateCol = LinearLayout(this)
     dateCol.orientation = LinearLayout.VERTICAL
     dateCol.gravity = Gravity.RIGHT
-    dateCol.addView(txt("${Jalali.weekdayFa(now)} ${jd.jd} ${Jalali.monthName(jd.jm)}", PoolTypography.BODY, NC.MUTED, 400).apply {
+    dateCol.addView(nativeTxt("${Jalali.weekdayFa(now)} ${jd.jd} ${Jalali.monthName(jd.jm)}", PoolTypography.BODY, NC.MUTED, 400).apply {
         gravity = Gravity.RIGHT
     })
     dateCol.addView(txt(greeting, PoolTypography.LARGE_TITLE, NC.WHITE, 300).apply {
