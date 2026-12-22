@@ -27,6 +27,7 @@ class MainActivity : Activity() {
     private lateinit var root: LinearLayout
     private lateinit var contentHost: FrameLayout
     private var bottomNav: BottomNavBar? = null
+    private var lastRenderedTab: Int? = null
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -153,9 +154,18 @@ class MainActivity : Activity() {
     internal fun toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_SHORT).show()
 
     internal fun refresh(animate: Boolean = false, preserveScrollY: Int? = null) {
-        val scroll = ScrollView(this)
-        scroll.setBackgroundColor(NC.BG)
-        scroll.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        // Rebuilding a tab replaces its ScrollView. Keep the current vertical
+        // position for same-tab data updates (payments, edits, settlements),
+        // but start at the top when the user actually switches tabs.
+        val sameTabRefresh = lastRenderedTab == tab
+        val previousScroll = contentHost.getChildAt(0) as? ScrollView
+        val targetScrollY = preserveScrollY
+            ?: if (sameTabRefresh) previousScroll?.scrollY else 0
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(NC.BG)
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            isSmoothScrollingEnabled = false
+        }
         val content = LinearLayout(this)
         content.orientation = LinearLayout.VERTICAL
         content.layoutDirection = View.LAYOUT_DIRECTION_RTL
@@ -186,13 +196,28 @@ class MainActivity : Activity() {
                 FrameLayout.LayoutParams.MATCH_PARENT
             )
         )
-        if (preserveScrollY != null) {
-            scroll.post { scroll.scrollTo(0, preserveScrollY.coerceAtLeast(0)) }
+        // Restore before the replacement view's first draw, avoiding even
+        // a one-frame flash at scroll position zero.
+        if (targetScrollY != null && targetScrollY > 0) {
+            val observer = scroll.viewTreeObserver
+            observer.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+                override fun onPreDraw(): Boolean {
+                    if (scroll.viewTreeObserver.isAlive) {
+                        scroll.viewTreeObserver.removeOnPreDrawListener(this)
+                    }
+                    scroll.scrollTo(0, targetScrollY.coerceAtLeast(0))
+                    return true
+                }
+            })
         }
 
+        lastRenderedTab = tab
         updateNav(false)
 
-        if (animate) {
+        // Keep the tab transition, but never animate same-tab refreshes:
+        // they are data updates and should feel like the existing page simply
+        // updated in place, without a fade/slide hiccup.
+        if (animate && !sameTabRefresh) {
             scroll.alpha = 0f
             scroll.translationY = dp(this, 10).toFloat()
             scroll.animate().alpha(1f).translationY(0f).setDuration(160).start()
