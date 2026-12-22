@@ -112,17 +112,8 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     heading.addView(TextView(act).apply {
         text = iNumericText("امروز ${iFa(today.jd)} ${Jalali.monthName(today.jm)}", act.fontMono())
         setTextColor(Color.parseColor("#8C8C8C"))
-        textSize = 13f
+        textSize = 18f
         typeface = act.fontText(400)
-        gravity = Gravity.RIGHT
-    })
-    heading.addView(TextView(act).apply {
-        text = android.text.SpannableString("■ اقساط").apply {
-            setSpan(android.text.style.ForegroundColorSpan(ReportTokens.red), 0, 1, android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
-        }
-        setTextColor(ReportTokens.text)
-        textSize = 34f
-        typeface = act.fontText(600)
         gravity = Gravity.RIGHT
     })
     top.addView(heading, LinearLayout.LayoutParams(0, -2, 1f))
@@ -144,8 +135,8 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         isClickable = true
         isFocusable = true
     }
-    top.addView(search, LinearLayout.LayoutParams(iDp(act, 46f), iDp(act, 46f)).apply { marginStart = iDp(act, 8f) })
-    top.addView(add, LinearLayout.LayoutParams(iDp(act, 46f), iDp(act, 46f)))
+    top.addView(add, LinearLayout.LayoutParams(iDp(act, 46f), iDp(act, 46f)).apply { marginStart = iDp(act, 8f) })
+    top.addView(search, LinearLayout.LayoutParams(iDp(act, 46f), iDp(act, 46f)))
     add.setOnClickListener { act.addInstDialog() }
     c.addView(top)
 
@@ -181,7 +172,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     summaryCard.addView(TextView(act).apply {
         text = iFmt(totalRemaining)
         setTextColor(ReportTokens.text)
-        textSize = 34f
+        textSize = 40f
         typeface = act.fontMono()
         layoutDirection = View.LAYOUT_DIRECTION_LTR
         gravity = Gravity.RIGHT
@@ -189,8 +180,8 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     })
     summaryCard.addView(TextView(act).apply {
         text = "تومان · ${iFa(remainingInstallmentCount)} قسط در ${iFa(planCount)} طرح"
-        setTextColor(Color.parseColor("#888888"))
-        textSize = 11f
+        setTextColor(Color.WHITE)
+        textSize = 14f
         typeface = act.fontText(400)
         setPadding(0, iDp(act, 3f), 0, iDp(act, 8f))
     })
@@ -230,7 +221,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             })
             addView(TextView(act).apply {
                 text = "${nextInstallment.provider} · ${nextInstallment.title}"
-                setTextColor(ReportTokens.text); textSize = 17f
+                setTextColor(ReportTokens.text); textSize = 19f
                 typeface = act.fontText(600)
             })
         }, LinearLayout.LayoutParams(0, -2, 1f))
@@ -247,14 +238,14 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         }
         nextRow.addView(LinearLayout(act).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
+            gravity = Gravity.LEFT
             addView(TextView(act).apply {
                 text = days?.let { iFa(kotlin.math.abs(it.toLong())) } ?: "—"
-                textSize = 38f; typeface = act.fontMono(); setTextColor(ReportTokens.red)
+                textSize = 42f; typeface = act.fontMono(); setTextColor(ReportTokens.red)
             })
             addView(TextView(act).apply {
                 text = when { days == null -> "سررسید"; days < 0 -> "روز گذشته"; days == 0 -> "امروز"; else -> "روز دیگر" }
-                textSize = 12f; setTextColor(ReportTokens.red); typeface = act.fontText(400)
+                textSize = 16f; setTextColor(ReportTokens.red); typeface = act.fontText(400)
             })
         })
         nextCard.addView(nextRow)
@@ -263,10 +254,10 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, iDp(act, 12f), 0, iDp(act, 10f))
         }
-        val count = nextInstallment.totalCount.coerceIn(1, 24)
+        val count = 5
         repeat(count) { index ->
             amountRow.addView(View(act).apply {
-                background = roundBg(if (index < nextInstallment.paidCount) Color.WHITE else if (index == nextInstallment.paidCount) ReportTokens.red else Color.rgb(68,68,68), 0, 2)
+                background = roundBg(if (index < (days ?: 0).coerceIn(0, 5)) ReportTokens.red else Color.rgb(68,68,68), 0, 2)
             }, LinearLayout.LayoutParams(iDp(act, 9f), iDp(act, 9f)).apply { marginEnd = iDp(act, 4f) })
         }
         amountRow.addView(TextView(act).apply {
@@ -336,7 +327,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         val card = LinearLayout(act).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            background = roundBg(ReportTokens.card, 0, 12)
+            background = roundBg(Color.BLACK, 0, 12)
         }
         card.clipChildren = true
         card.clipToPadding = true
@@ -1097,11 +1088,11 @@ private class InstallmentForecastView(
     override fun performClick(): Boolean { super.performClick(); return true }
     private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = iDpf(context, 1.5f) }
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        textSize = iDpf(context, 10f)
+        textSize = iDpf(context, 12f)
         typeface = Typeface.create("sans-serif", Typeface.NORMAL)
     }
     private val valuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        textSize = iDpf(context, 9f)
+        textSize = iDpf(context, 11f)
         typeface = Typeface.create("monospace", Typeface.NORMAL)
     }
     override fun onDraw(canvas: Canvas) {
