@@ -429,12 +429,12 @@ internal class ReportScreen(private val act: MainActivity) {
             gravity = Gravity.RIGHT
         })
 
-        // ✅ مبلغ: Space Grotesk Light (طبق HTML) و بولد
+        // Same hero typography as Home; preserve it across period changes.
         val heroNum = object : TextView(act), NativeHeroDigits {}.apply {
             setTextColor(ReportTokens.text)
             textSize = 50f
             typeface = act.fontHero()
-            letterSpacing = ReportTokens.heroLetterSpacing
+            letterSpacing = -0.02f
             layoutDirection = View.LAYOUT_DIRECTION_LTR
             gravity = Gravity.RIGHT
             includeFontPadding = false
