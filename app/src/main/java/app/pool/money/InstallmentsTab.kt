@@ -73,7 +73,7 @@ internal fun MainActivity.buildInstallments(c: LinearLayout) {
         }
         val tv = TextView(this).apply {
             text = "خطا در تب اقساط:\n${t.javaClass.simpleName}: ${t.message}\n$frames"
-            setTextColor(Color.RED)
+            setTextColor(ReportTokens.red)
             textSize = 12f
             typeface = fontText(400)
             setPadding(20, 20, 20, 20)
@@ -1084,7 +1084,7 @@ private class SegmentBarView(private val c: android.content.Context) : View(c) {
         for (j in 0 until total) {
             p.color = when {
                 j < paid -> Color.parseColor("#EEEEEE")
-                j == paid -> Color.parseColor("#E5202E")
+                j == paid -> ReportTokens.red
                 else -> Color.parseColor("#2E2E2E")
             }
             canvas.drawRoundRect(RectF(x, 0f, x + segW, h), r, r, p)
@@ -1122,7 +1122,7 @@ private class BalanceBarView(private val c: android.content.Context) : View(c) {
         canvas.drawRoundRect(RectF(halfW - claimW, cy - halfH, halfW, cy + halfH), r, r, p)
 
         // خط وسط قرمز
-        p.color = Color.parseColor("#E5202E")
+        p.color = ReportTokens.red
         canvas.drawRect(halfW - midW / 2f, cy - halfH - iDpf(c, 4f), halfW + midW / 2f, cy + halfH + iDpf(c, 4f), p)
     }
 }
