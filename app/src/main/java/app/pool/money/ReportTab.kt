@@ -1016,12 +1016,9 @@ internal class ReportScreen(private val act: MainActivity) {
                     ReportState.selectedRow = -1
                     saveAccountId(act, opt.first)
                     row.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                    row.postDelayed({
-                        dlg.dismiss()
-                        reload()
-                    }, 220)
+                    dlg.dismissSmoothSheet { reload() }
                 } else {
-                    dlg.dismiss()
+                    dlg.dismissSmoothSheet()
                 }
             }
             root.addView(row)
