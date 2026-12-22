@@ -468,10 +468,9 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     val categoryViews = ArrayList<Triple<Long?, String, TextView>>()
     fun refreshCategoryCounts() {
         categoryViews.forEach { (id, name, view) ->
-            val count = all.count { inst ->
+            val selected = selectedMonth?.let { forecast.getOrNull(it) }
+            val count = all.withIndex().count { (index, inst) ->
                 val inCategory = id == null || installmentMatchesCategory(inst, id, name)
-                val index = all.indexOf(inst)
-                val selected = selectedMonth?.let { forecast.getOrNull(it) }
                 val inMonth = monthFilterers.getOrNull(index)?.invoke(selected?.year, selected?.month) ?: (selected == null)
                 inCategory && inMonth
             }
