@@ -655,11 +655,12 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     // Keep the segmented mode selector directly below the header, as in the reference.
     c.removeView(modeBar)
     c.addView(modeBar, 2)
-    if (nextDueCard != null) {
+    val cardForFit = nextDueCard
+    if (cardForFit != null) {
         c.post {
             val scroll = c.parent as? ScrollView
             scroll?.post {
-                val overflow = (nextDueCard.bottom - scroll.height).coerceAtLeast(0)
+                val overflow = (cardForFit.bottom - scroll.height).coerceAtLeast(0)
                 if (overflow > 0) {
                     val componentReduction = minOf(
                         (overflow + 3) / 4,
@@ -951,7 +952,6 @@ private fun buildInstallmentCard(
         layoutDirection = View.LAYOUT_DIRECTION_RTL
     }
     val progress = StringBuilder()
-    val scheduleValid = isInstallmentScheduleValid(inst)
     if (!scheduleValid) {
         progress.append("اطلاعات قسط نامعتبر")
     } else {
