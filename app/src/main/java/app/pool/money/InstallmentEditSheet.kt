@@ -586,7 +586,6 @@ internal fun MainActivity.showInstallmentEditSheet(
             typeface=act.fontText(700)
             paint.isFakeBoldText=true
         },LinearLayout.LayoutParams(0,-2,1f))
-        header.addView(esText(act,"ویرایش قسط",13f,muted),LinearLayout.LayoutParams(-2,-2))
         body.addView(header)
         val editSubline=LinearLayout(act).apply {
             orientation=LinearLayout.HORIZONTAL
