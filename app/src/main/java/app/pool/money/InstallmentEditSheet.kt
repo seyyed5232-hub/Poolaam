@@ -478,7 +478,7 @@ internal fun MainActivity.showInstallmentEditSheet(
             gravity=Gravity.CENTER_VERTICAL
             setPadding(0,esDp(act,5),0,0)
             addView(esText(act,provider,12f,muted),LinearLayout.LayoutParams(0,-2,1f))
-            val progress=esText(act,"",12f,muted)
+            val progress=esText(act,"قسط "+(paid+1).coerceAtMost(total).toString()+" از "+total.toString(),12f,muted)
             editProgressLabel=progress
             addView(progress)
         }
