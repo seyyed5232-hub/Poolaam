@@ -311,7 +311,7 @@ internal fun MainActivity.showInstallmentEditSheet(
         orientation=LinearLayout.HORIZONTAL
         gravity=Gravity.CENTER_VERTICAL
         layoutDirection=View.LAYOUT_DIRECTION_RTL
-        addView(label("تعداد اقساط","layers"),LinearLayout.LayoutParams(0,-2,1f))
+        addView(label(if(isNew) "تعداد قسط" else "تعداد اقساط","layers"),LinearLayout.LayoutParams(0,-2,1f))
         addView(stepper(totalVal,
             { total=(total-1).coerceAtLeast(1); paid=paid.coerceAtMost(total); totalVal.text=total.toString(); paidVal.text=paid.toString(); updateProgress() },
             { total=(total+1).coerceAtMost(36); totalVal.text=total.toString(); updateProgress() }))
