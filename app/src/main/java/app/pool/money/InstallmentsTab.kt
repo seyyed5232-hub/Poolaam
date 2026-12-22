@@ -171,8 +171,26 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             color = Color.WHITE
         }, FrameLayout.LayoutParams(iDp(act, 22f), iDp(act, 22f), Gravity.CENTER))
     }
+    val history = FrameLayout(act).apply {
+        background = roundBg(ReportTokens.card, 0, 12)
+        isClickable = true
+        isFocusable = true
+        contentDescription = "History"
+        addView(IconView(act).apply {
+            kind = "history"
+            color = Color.WHITE
+        }, FrameLayout.LayoutParams(iDp(act, 22f), iDp(act, 22f), Gravity.CENTER))
+    }
     top.addView(add, LinearLayout.LayoutParams(iDp(act, 46f), iDp(act, 46f)).apply { marginEnd = iDp(act, 8f) })
-    top.addView(search, LinearLayout.LayoutParams(iDp(act, 46f), iDp(act, 46f)))
+    top.addView(search, LinearLayout.LayoutParams(iDp(act, 46f), iDp(act, 46f)).apply { marginEnd = iDp(act, 8f) })
+    top.addView(history, LinearLayout.LayoutParams(iDp(act, 46f), iDp(act, 46f)))
+    history.setOnClickListener {
+        android.app.AlertDialog.Builder(act)
+            .setTitle("History")
+            .setMessage("صفحه‌ی تاریخچه آماده‌ی طراحی نهایی است. بعد از انتخاب یکی از طرح‌ها، آن را به این بخش متصل می‌کنیم.")
+            .setPositiveButton("متوجه شدم", null)
+            .show()
+    }
     add.setOnClickListener {
         if (selectedMode == "قسط") act.addInstDialog()
         else act.showPersonEntryForm(selectedMode == "طلب")
