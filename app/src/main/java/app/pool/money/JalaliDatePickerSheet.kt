@@ -20,7 +20,12 @@ internal fun MainActivity.showJalaliDatePicker(initialTs: Long, onSelected: (Lon
     var year = date.jy
     var month = date.jm
     var selectedDay = date.jd
-    val dialog = Dialog(this)
+    val dialog = object : Dialog(this) {
+        override fun cancel() {
+            // Outside-tap cancellation should use the same fade/slide exit as the sheet.
+            dismissSmoothSheet()
+        }
+    }
     dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
 
     fun dp(v: Float) = (v * resources.displayMetrics.density + .5f).toInt()
