@@ -91,8 +91,9 @@ internal fun MainActivity.buildInstallmentHistory(c: LinearLayout) {
         val finalSettlementId = if (entry.remainingAmount == 0L) settlements.lastOrNull()?.id else null
         settlements.forEach { settlement ->
             val isFinal = settlement.id == finalSettlementId
-            val isDebt = entry.direction == "debt"
-            val title = if (isDebt) "تسویه بدهی با ${entry.personName}" else "دریافت از ${entry.personName}"
+            val isDebt = (settlement.direction.ifBlank { entry.direction }) == "debt"
+            val personName = settlement.personName.ifBlank { entry.personName }
+            val title = if (isDebt) "تسویه بدهی با $personName" else "دریافت از $personName"
             val typeLabel = if (isDebt) "بدهی" else "طلب"
             val stateLabel = if (isFinal) "تسویه کامل" else "تسویه جزئی"
             events.add(
