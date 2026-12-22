@@ -746,13 +746,10 @@ internal fun MainActivity.showInstallmentEditSheet(
     }
     delete.setOnClickListener {
         if(isNew) return@setOnClickListener
-        act.showNothingConfirm(
-            "حذف قسط",
-            message = "«"+inst!!.title+"» از فهرست اقساط حذف شود؟ این کار قابل بازگشت نیست.",
-            positive = "حذف",
-            negative = "انصراف"
-        ) {
-            if(ExtraDb.deleteInst(act,inst!!.id)) { animateDismiss(); toast("قسط حذف شد"); refresh(true) } else toast("حذف قسط انجام نشد")
+        act.showInstallmentDeleteSheet(inst!!) {
+            animateDismiss()
+            toast("قسط حذف شد")
+            refresh(true)
         }
     }
 
