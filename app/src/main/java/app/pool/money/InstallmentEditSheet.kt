@@ -323,7 +323,6 @@ internal fun MainActivity.showInstallmentEditSheet(
     val monthSection=LinearLayout(act).apply { orientation=LinearLayout.VERTICAL; visibility=if(isNew) View.GONE else View.VISIBLE }
     val monthGrid=android.widget.GridLayout(act).apply { columnCount=3; layoutDirection=View.LAYOUT_DIRECTION_RTL }
     monthSection.addView(monthGrid,LinearLayout.LayoutParams(-1,-2))
-    body.addView(monthSection,LinearLayout.LayoutParams(-1,-2).apply { topMargin=esDp(act,16) })
     updateMonths = {
         monthGrid.removeAllViews()
         val columns=if(total>6) 4 else 3
@@ -370,7 +369,7 @@ internal fun MainActivity.showInstallmentEditSheet(
     }
     updateMonths()
     body.addView(monthSection,body.indexOfChild(fields),LinearLayout.LayoutParams(-1,-2).apply { topMargin=esDp(act,12) })
-    if(isNew) body.addView(summary) else body.addView(summary,body.indexOfChild(fields))
+    if(isNew) body.addView(summary,body.indexOfChild(fields)+1) else body.addView(summary,body.indexOfChild(fields))
 
     val paidTitle=esText(act,"تعداد اقساط پرداخت‌شده",13f,muted).apply { setPadding(esDp(act,4),esDp(act,20),esDp(act,4),esDp(act,8)) }
     body.addView(paidTitle)
