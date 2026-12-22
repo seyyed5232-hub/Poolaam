@@ -430,15 +430,10 @@ internal class ReportScreen(private val act: MainActivity) {
         })
 
         // Same hero typography as Home; preserve it across period changes.
-        val heroNum = object : TextView(act), NativeHeroDigits {}.apply {
-            setTextColor(ReportTokens.text)
-            textSize = 50f
-            typeface = act.resources.getFont(R.font.space_grotesk_light)
-            letterSpacing = -0.02f
+        val heroNum = act.hero(fmtNum(heroValue()), 50f, ReportTokens.text).apply {
             layoutDirection = View.LAYOUT_DIRECTION_LTR
             gravity = Gravity.RIGHT
             includeFontPadding = false
-            text = fmtNum(heroValue())
         }
         content.addView(heroNum, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
