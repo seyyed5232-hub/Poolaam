@@ -365,7 +365,7 @@ internal fun MainActivity.showInstallmentEditSheet(
         }
         due.background=null
         due.setPadding(0,0,0,0)
-        newDueRow.addView(dateButton,LinearLayout.LayoutParams(-2,esDp(act,42)))
+        addView(dateButton,LinearLayout.LayoutParams(-2,esDp(act,42)))
     }
     fields.addView(dueRow)
     divider()
