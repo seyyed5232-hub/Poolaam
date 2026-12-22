@@ -514,6 +514,7 @@ internal fun MainActivity.showInstallmentEditSheet(
         headerText.addView(esText(act,"قسط تازه",22f,white,true).apply {
             gravity=Gravity.RIGHT or Gravity.CENTER_VERTICAL
             typeface=act.fontText(700)
+            paint.isFakeBoldText=true
         })
         header.addView(headerText,LinearLayout.LayoutParams(-1,-2))
         body.addView(header)
