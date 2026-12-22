@@ -86,23 +86,23 @@ object ReportTokens {
     const val bottomPadExtra = 16
 
     // ===== اندازه‌های متن (sp) =====
-    const val titleSize = 26f
-    const val subtitleSize = 12f
-    const val periodRangeSize = 13f
-    const val periodTabSize = 13f
-    const val heroLabelSize = 13f
-    const val heroBigSize = 52f
-    const val heroSubSize = 12f
-    const val stripHintSize = 12f
-    const val legendSize = 12f
-    const val legendPctSize = 12f
-    const val chipSize = 12f
-    const val rowLabelSize = 12.5f
-    const val rowAmountSize = 12f
-    const val txTitleSize = 12.5f
-    const val txAmountSize = 12f
-    const val sheetTitleSize = 13f
-    const val sheetRowSize = 15f
+    const val titleSize = PoolTypography.FEATURE
+    const val subtitleSize = PoolTypography.CAPTION
+    const val periodRangeSize = PoolTypography.BODY
+    const val periodTabSize = PoolTypography.BODY
+    const val heroLabelSize = PoolTypography.BODY
+    const val heroBigSize = PoolTypography.HERO
+    const val heroSubSize = PoolTypography.CAPTION
+    const val stripHintSize = PoolTypography.CAPTION
+    const val legendSize = PoolTypography.CAPTION
+    const val legendPctSize = PoolTypography.CAPTION
+    const val chipSize = PoolTypography.CAPTION
+    const val rowLabelSize = 12.5
+    const val rowAmountSize = PoolTypography.CAPTION
+    const val txTitleSize = 12.5
+    const val txAmountSize = PoolTypography.CAPTION
+    const val sheetTitleSize = PoolTypography.BODY
+    const val sheetRowSize = PoolTypography.CARD
 
     const val heroLetterSpacing = -0.02f
     const val heroLineHeightMult = 1.1f
