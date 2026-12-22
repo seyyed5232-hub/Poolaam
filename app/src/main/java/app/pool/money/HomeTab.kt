@@ -368,8 +368,8 @@ private class AccountsRailView(c: Context) : View(c) {
             return
         }
         overscrollAnim = ValueAnimator.ofFloat(overscroll, 0f).apply {
-            duration = 190
-            interpolator = DecelerateInterpolator()
+            duration = 260
+            interpolator = PathInterpolator(0.18f, 0.88f, 0.24f, 1f)
             addUpdateListener {
                 overscroll = it.animatedValue as Float
                 invalidate()
@@ -1104,7 +1104,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             smsAnimateNext = false
             stackWrap.alpha = 0f
             stackWrap.translationX = dp(act, 60).toFloat()
-            stackWrap.animate().alpha(1f).translationX(0f).setDuration(200).start()
+            stackWrap.animate().alpha(1f).translationX(0f).setDuration(320).setInterpolator(PathInterpolator(0.18f, 0.88f, 0.24f, 1f)).start()
         }
 
         pageCol.addView(stackWrap, LinearLayout.LayoutParams(
