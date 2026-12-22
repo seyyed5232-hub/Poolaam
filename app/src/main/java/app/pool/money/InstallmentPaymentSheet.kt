@@ -140,3 +140,73 @@ internal fun MainActivity.showInstallmentPaymentSheet(
     }
     dialog.showSmoothSheet()
 }
+
+internal fun MainActivity.showInstallmentDeleteSheet(inst: ExtraDb.Inst, onDeleted: () -> Unit) {
+    val dlg=Dialog(this)
+    dlg.requestWindowFeature(Window.FEATURE_NO_TITLE)
+    val root=SwipeDismissSheetLayout(this).apply {
+        orientation=LinearLayout.VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL
+        background=GradientDrawable().apply {
+            setColor(0xFF0E0E0E.toInt())
+            val r=ipsDp(this@showInstallmentDeleteSheet,24f).toFloat()
+            cornerRadii=floatArrayOf(r,r,r,r,0f,0f,0f,0f)
+        }
+        setPadding(ipsDp(this@showInstallmentDeleteSheet,18f),ipsDp(this@showInstallmentDeleteSheet,10f),ipsDp(this@showInstallmentDeleteSheet,18f),ipsDp(this@showInstallmentDeleteSheet,18f))
+    }
+    fun txt(v:String,size:Float,color:Int,weight:Int=400)=TextView(this).apply {
+        text=v; textSize=size; setTextColor(color); typeface=fontText(weight); includeFontPadding=false
+    }
+    root.addView(View(this).apply { background=ipsBackground(0xFF333333.toInt(),2f,this@showInstallmentDeleteSheet) },
+        LinearLayout.LayoutParams(ipsDp(this,36f),ipsDp(this,3f)).apply { gravity=Gravity.CENTER; bottomMargin=ipsDp(this@showInstallmentDeleteSheet,22f) })
+    val head=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; gravity=Gravity.CENTER_VERTICAL }
+    head.addView(txt(inst.title,23f,Color.WHITE,700),LinearLayout.LayoutParams(0,-2,1f))
+    head.addView(txt("حذف قسط",13f,0xFF888888.toInt()))
+    root.addView(head)
+    val money=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; gravity=Gravity.CENTER_VERTICAL; setPadding(0,ipsDp(this@showInstallmentDeleteSheet,22f),0,ipsDp(this@showInstallmentDeleteSheet,4f)) }
+    val total=saturatingMultiplyNonNegative(inst.instAmount,inst.totalCount.toLong())
+    val remaining=saturatingMultiplyNonNegative(inst.instAmount,(inst.totalCount-inst.paidCount).coerceAtLeast(0).toLong())
+    money.addView(txt(String.format(Locale.US,"%,d",total),46f,Color.WHITE,700).apply { typeface=fontMono(); paint.isFakeBoldText=true; layoutDirection=View.LAYOUT_DIRECTION_LTR })
+    money.addView(txt("تومان",14f,0xFFAAAAAA.toInt()).apply { setPadding(ipsDp(this@showInstallmentDeleteSheet,8f),0,0,0) })
+    root.addView(money)
+    root.addView(txt(inst.provider+" · "+inst.totalCount+" قسط",14f,0xFF888888.toInt()).apply { setPadding(0,0,0,ipsDp(this@showInstallmentDeleteSheet,18f)) })
+    val card=LinearLayout(this).apply {
+        orientation=LinearLayout.VERTICAL; background=ipsBackground(0xFF161616.toInt(),24f,this@showInstallmentDeleteSheet)
+        setPadding(ipsDp(this@showInstallmentDeleteSheet,18f),ipsDp(this@showInstallmentDeleteSheet,4f),ipsDp(this@showInstallmentDeleteSheet,18f),ipsDp(this@showInstallmentDeleteSheet,4f))
+    }
+    fun row(label:String,value:String) {
+        if(card.childCount>0) card.addView(View(this).apply { setBackgroundColor(0xFF222222.toInt()) },LinearLayout.LayoutParams(-1,ipsDp(this,1f)))
+        val line=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; gravity=Gravity.CENTER_VERTICAL; setPadding(0,ipsDp(this@showInstallmentDeleteSheet,14f),0,ipsDp(this@showInstallmentDeleteSheet,14f)) }
+        line.addView(txt(label,14f,0xFF888888.toInt()),LinearLayout.LayoutParams(0,-2,1f))
+        line.addView(txt(value,15f,Color.WHITE,500))
+        card.addView(line)
+    }
+    row("پرداخت‌شده",inst.paidCount.toString()+" از "+inst.totalCount)
+    row("مانده",String.format(Locale.US,"%,d",remaining))
+    root.addView(card)
+    root.addView(txt("با حذف، همه‌ی قسط‌ها و یادآورهای این خرید پاک می‌شن و برگشتی نداره.",13f,0xFF888888.toInt()).apply { setPadding(0,ipsDp(this@showInstallmentDeleteSheet,12f),0,ipsDp(this@showInstallmentDeleteSheet,16f)) })
+    val actions=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_RTL }
+    val cancel=txt("انصراف",15f,Color.BLACK,700).apply { gravity=Gravity.CENTER; background=ipsBackground(Color.WHITE,20f,this@showInstallmentDeleteSheet); setOnClickListener { dlg.dismissSmoothSheet() } }
+    var busy=false
+    val delete=txt("حذف قسط",15f,0xFFFF4752.toInt()).apply {
+        gravity=Gravity.CENTER; background=ipsBackground(0xFF1A1A1A.toInt(),20f,this@showInstallmentDeleteSheet)
+        setOnClickListener {
+            if(!busy) {
+                busy=true
+                if(ExtraDb.deleteInst(this@showInstallmentDeleteSheet,inst.id)) dlg.dismissSmoothSheet { onDeleted() }
+                else { busy=false; toast("حذف قسط انجام نشد") }
+            }
+        }
+    }
+    actions.addView(cancel,LinearLayout.LayoutParams(0,ipsDp(this,56f),1f).apply { marginEnd=ipsDp(this@showInstallmentDeleteSheet,5f) })
+    actions.addView(delete,LinearLayout.LayoutParams(0,ipsDp(this,56f),1f).apply { marginStart=ipsDp(this@showInstallmentDeleteSheet,5f) })
+    root.addView(actions)
+    root.onDismissRequest={ dlg.dismissSmoothSheet() }
+    dlg.setContentView(root)
+    dlg.window?.apply {
+        setBackgroundDrawableResource(android.R.color.transparent)
+        setLayout(WindowManager.LayoutParams.MATCH_PARENT,WindowManager.LayoutParams.WRAP_CONTENT)
+        setGravity(Gravity.BOTTOM); addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        attributes=attributes.apply { dimAmount=0.65f }
+    }
+    dlg.showSmoothSheet()
+}
