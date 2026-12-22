@@ -20,6 +20,7 @@ class MainActivity : Activity() {
     internal var reportMode = "ماه"
     internal var reportAccFilter: Long? = null
     internal var searchQuery = ""
+    internal var personLedgerFilter = "همه"
     private lateinit var root: LinearLayout
     private lateinit var contentHost: FrameLayout
     private var bottomNav: BottomNavBar? = null
