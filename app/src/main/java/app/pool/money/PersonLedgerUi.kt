@@ -298,6 +298,8 @@ private fun MainActivity.confirmPersonSettlement(id: Long, amount: Long, claim: 
 private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.PersonEntry? = null) {
     var isClaim = claim
     var selectedPersonId: Long? = entry?.personId
+    var personPrompt: TextView? = null
+    var saveButton: TextView? = null
     val dlg = Dialog(this)
     dlg.requestWindowFeature(Window.FEATURE_NO_TITLE)
     val root = LinearLayout(this).apply {
@@ -336,8 +338,8 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
         debt.setTextColor(if(!isClaim) Color.BLACK else LEDGER_MUTED)
         claimView.setTextColor(if(isClaim) Color.BLACK else LEDGER_MUTED)
     }
-    debt.setOnClickListener { isClaim=false; paintSwitch(); personPrompt.text="به کی بدهکاری؟"; save.text="ثبت بدهی" }
-    claimView.setOnClickListener { isClaim=true; paintSwitch(); personPrompt.text="کی بدهکاره؟"; save.text="ثبت طلب" }
+    debt.setOnClickListener { isClaim=false; paintSwitch(); personPrompt?.text="به کی بدهکاری؟"; saveButton?.text="ثبت بدهی" }
+    claimView.setOnClickListener { isClaim=true; paintSwitch(); personPrompt?.text="کی بدهکاره؟"; saveButton?.text="ثبت طلب" }
     switch.addView(debt,LinearLayout.LayoutParams(0,ledgerDp(this,42f),1f))
     switch.addView(claimView,LinearLayout.LayoutParams(0,ledgerDp(this,42f),1f))
     body.addView(switch,LinearLayout.LayoutParams(-1,-2).apply {
@@ -361,7 +363,7 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
     val amount=editField("مبلغ به تومان",entry?.originalAmount?.toString().orEmpty(),true)
     body.addView(amount,LinearLayout.LayoutParams(-1,ledgerDp(this,68f)).apply { topMargin=ledgerDp(this@showPersonEntryForm,7f) })
 
-    val personPrompt=ledgerText(if(isClaim) "کی بدهکاره؟" else "به کی بدهکاری؟",13f,Color.WHITE,500).apply {
+    personPrompt=ledgerText(if(isClaim) "کی بدهکاره؟" else "به کی بدهکاری؟",13f,Color.WHITE,500).apply {
         setPadding(0,ledgerDp(this@showPersonEntryForm,18f),0,ledgerDp(this@showPersonEntryForm,7f))
     }
     body.addView(personPrompt)
@@ -454,6 +456,7 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
             }
         }
     }
+    saveButton=save
     body.addView(save,LinearLayout.LayoutParams(-1,ledgerDp(this,52f)).apply { topMargin=ledgerDp(this@showPersonEntryForm,17f) })
     if(entry!=null) body.addView(ledgerText("حذف مورد",12f,LEDGER_RED).apply {
         gravity=Gravity.CENTER; setPadding(0,ledgerDp(this@showPersonEntryForm,16f),0,ledgerDp(this@showPersonEntryForm,8f))
