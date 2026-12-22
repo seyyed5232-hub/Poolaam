@@ -35,7 +35,7 @@ class AddLeverView(c: Context) : FrameLayout(c) {
 
     var onOpen: ((zone: Int) -> Unit)? = null
 
-    private val ease = PathInterpolator(0.3f, 0.8f, 0.3f, 1f)
+    private val ease = PathInterpolator(0.18f, 0.88f, 0.24f, 1f)
     private val haptic = this
 
     private val names = arrayOf("قسط", "بدهی", "طلب")
@@ -251,7 +251,7 @@ class AddLeverView(c: Context) : FrameLayout(c) {
         val targetThumb = if (newZone >= 0) thumbActive else thumbIdle
         colorAnim?.cancel()
         colorAnim = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 200
+            duration = 260
             val start = thumbColor
             addUpdateListener {
                 val p = it.animatedValue as Float
@@ -285,7 +285,7 @@ class AddLeverView(c: Context) : FrameLayout(c) {
     private fun updateCaption(newZone: Int) {
         if (!dragging) return
         caption.text = if (newZone >= 0) "رها کن · ${names.getOrNull(newZone) ?: "بخش"} جدید" else "بکش به چپ"
-        caption.animate().alpha(1f).setDuration(200).start()
+        caption.animate().alpha(1f).setDuration(240).start()
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -328,7 +328,7 @@ class AddLeverView(c: Context) : FrameLayout(c) {
                     // برگشت با 500ms NothingEase
                     anim?.cancel()
                     anim = ValueAnimator.ofFloat(xPos, 0f).apply {
-                        duration = 500
+                        duration = 600
                         interpolator = ease
                         addUpdateListener {
                             xPos = it.animatedValue as Float
@@ -349,7 +349,7 @@ class AddLeverView(c: Context) : FrameLayout(c) {
     private fun performNudge() {
         nudgeAnim?.cancel()
         nudgeAnim = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 730
+            duration = 800
             interpolator = PathInterpolator(0.3f, 0.8f, 0.3f, 1f)
             addUpdateListener {
                 val p = it.animatedValue as Float
