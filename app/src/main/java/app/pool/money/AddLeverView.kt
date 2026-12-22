@@ -304,7 +304,7 @@ class AddLeverView(c: Context) : FrameLayout(c) {
                 if (!dragging && kotlin.math.abs(dx) > dragSlop) {
                     dragging = true
                     parent?.requestDisallowInterceptTouchEvent(true)
-                    caption.animate().alpha(1f).setDuration(200).start()
+                    caption.animate().alpha(1f).setDuration(240).start()
                     updateCaption(lastZone)
                 }
                 if (dragging) {
@@ -317,7 +317,7 @@ class AddLeverView(c: Context) : FrameLayout(c) {
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 parent?.requestDisallowInterceptTouchEvent(false)
-                caption.animate().alpha(0f).setDuration(200).start()
+                caption.animate().alpha(0f).setDuration(240).start()
                 if (dragging) {
                     dragging = false
                     val z = computeZone(xPos)
