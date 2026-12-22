@@ -185,6 +185,15 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         typeface = act.fontText(400)
         setPadding(0, iDp(act, 3f), 0, iDp(act, 8f))
     })
+    summaryCard.addView(TextView(act).apply {
+        text = "بار ماه‌های آینده"
+        setTextColor(Color.parseColor("#888888"))
+        textSize = 11f
+        typeface = act.fontText(400)
+        setPadding(0, iDp(act, 8f), 0, 0)
+    })
+    val forecastView = InstallmentForecastView(act, forecast)
+    summaryCard.addView(forecastView, LinearLayout.LayoutParams(-1, iDp(act, 112f)))
     c.addView(summaryCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = iDp(act, 14f) })
 
     val nextInstallment = all.filter { it.active && isInstallmentScheduleValid(it) && it.paidCount < it.totalCount }
@@ -288,15 +297,6 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         })
     }
 
-    c.addView(TextView(act).apply {
-        text = "بار ماه‌های آینده"
-        setTextColor(Color.parseColor("#888888"))
-        textSize = 11f
-        typeface = act.fontText(400)
-        setPadding(0, iDp(act, 8f), 0, 0)
-    })
-    val forecastView = InstallmentForecastView(act, forecast)
-    c.addView(forecastView, LinearLayout.LayoutParams(-1, iDp(act, 112f)))
     // ===== Header: date =====
     val header = LinearLayout(act).apply {
         orientation = LinearLayout.HORIZONTAL
