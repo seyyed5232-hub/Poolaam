@@ -169,8 +169,8 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     val summaryCard = LinearLayout(act).apply {
         orientation = LinearLayout.VERTICAL
         layoutDirection = View.LAYOUT_DIRECTION_RTL
-        background = roundBg(ReportTokens.card, 0, 16)
-        setPadding(iDp(act, 16f), iDp(act, 16f), iDp(act, 16f), iDp(act, 12f))
+        background = android.graphics.drawable.ColorDrawable(Color.BLACK)
+        setPadding(0, iDp(act, 18f), 0, iDp(act, 12f))
     }
     summaryCard.addView(TextView(act).apply {
         text = "مانده‌ی کل اقساط"
@@ -204,7 +204,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     summaryCard.addView(InstallmentForecastView(act, forecast), LinearLayout.LayoutParams(-1, iDp(act, 112f)))
     c.addView(summaryCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = iDp(act, 14f) })
 
-    val nextInstallment = all.filter { isInstallmentScheduleValid(it) && it.paidCount < it.totalCount }
+    val nextInstallment = all.filter { it.active && isInstallmentScheduleValid(it) && it.paidCount < it.totalCount }
         .minByOrNull { it.firstDueTs }
     var nextDueCard: View? = null
     if (nextInstallment != null) {
@@ -505,7 +505,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     val categoryViews = ArrayList<Pair<Long?, TextView>>()
     fun addCategoryChip(id: Long?, name: String) {
         val chip = TextView(act).apply {
-            text = name
+            text = if (id == null) "■  همه  ${iFa(all.size)}" else "$name  ${iFa(all.count { it.categoryId == id })}"
             textSize = 12f
             typeface = act.fontText(400)
             gravity = Gravity.CENTER
