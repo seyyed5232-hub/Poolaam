@@ -328,6 +328,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         layoutDirection = View.LAYOUT_DIRECTION_RTL
     }
     val providerCards = ArrayList<Pair<String, LinearLayout>>()
+    val itemViews = ArrayList<Pair<ExtraDb.Inst, View>>()
     var selectedCategoryId: Long? = null
 
     for ((providerName, items) in providerMap) {
@@ -431,7 +432,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             setPadding(iDp(act, 14f), 0, iDp(act, 14f), iDp(act, 4f))
         }
         for (inst in items.sortedBy { it.firstDueTs }) {
-            body.addView(buildInstallmentCard(inst, providerName, act) { _ ->
+            val itemView = buildInstallmentCard(inst, providerName, act) { _ ->
                 try {
                     val changed = ExtraDb.markPaid(act, inst.id)
                     if (!changed) act.toast("این قسط قبلاً پرداخت شده یا دیگر قابل پرداخت نیست")
@@ -441,7 +442,9 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
                     act.toast("ثبت پرداخت ناموفق بود")
                     false
                 }
-            }, LinearLayout.LayoutParams(
+            }
+            itemViews.add(inst to itemView)
+            body.addView(itemView, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { bottomMargin = iDp(act, 10f) })
@@ -467,6 +470,9 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
                 val categoryMatch = selectedCategoryId == null ||
                     all.filter { it.provider == name }.any { it.categoryId == selectedCategoryId }
                 view.visibility = if (match && categoryMatch) View.VISIBLE else View.GONE
+                itemViews.filter { (inst, _) -> (inst.provider ?: "").ifBlank { "قسط" } == name }.forEach { (inst, item) ->
+                    item.visibility = if ((selectedCategoryId == null || inst.categoryId == selectedCategoryId) && (q.isBlank() || name.contains(q, true) || inst.title.contains(q, true))) View.VISIBLE else View.GONE
+                }
             }
         }
         override fun afterTextChanged(s: android.text.Editable?) = Unit
@@ -530,6 +536,9 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
                     val searchMatch = q.isBlank() || nameKey.contains(q, true) ||
                         all.filter { it.provider == nameKey }.any { it.title.contains(q, true) }
                     view.visibility = if (categoryMatch && searchMatch) View.VISIBLE else View.GONE
+                    itemViews.filter { (inst, _) -> (inst.provider ?: "").ifBlank { "قسط" } == nameKey }.forEach { (inst, item) ->
+                        item.visibility = if ((id == null || inst.categoryId == id) && (q.isBlank() || nameKey.contains(q, true) || inst.title.contains(q, true))) View.VISIBLE else View.GONE
+                    }
                 }
             }
         }
@@ -606,6 +615,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             LinearLayout.LayoutParams.WRAP_CONTENT
         ))
     }
+    installmentSection.setPadding(0, 0, 0, iDp(act, 100f))
     c.addView(installmentSection)
 
     // ===== تراز شخصی =====
