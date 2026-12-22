@@ -114,12 +114,14 @@ private fun addDialogButtons(
     }
 }
 
-private fun Context.buildNothingDialog(title: String): Triple<Dialog, LinearLayout, LinearLayout> {
+private fun Context.buildNothingDialog(title: String, swipeDismiss: Boolean = true): Triple<Dialog, LinearLayout, LinearLayout> {
     val ctx = this
     val dlg = Dialog(ctx)
     dlg.requestWindowFeature(Window.FEATURE_NO_TITLE)
-    val root = SwipeDismissSheetLayout(ctx)
-    root.onDismissRequest = { dlg.dismissSmoothSheet() }
+    val root: LinearLayout = if (swipeDismiss) SwipeDismissSheetLayout(ctx) else LinearLayout(ctx)
+    if (root is SwipeDismissSheetLayout) {
+        root.onDismissRequest = { dlg.dismissSmoothSheet() }
+    }
     root.orientation = LinearLayout.VERTICAL
     root.layoutDirection = android.view.View.LAYOUT_DIRECTION_RTL
     root.background = dialogBg(ctx)
@@ -200,7 +202,8 @@ fun Context.showNothingInput(
     onSave: (String) -> Unit
 ) {
     val ctx = this
-    val (dlg, fields, buttons) = ctx.buildNothingDialog(title)
+    // Multiline input can scroll internally; keep its sheet free of the swipe-to-dismiss gesture.
+    val (dlg, fields, buttons) = ctx.buildNothingDialog(title, swipeDismiss = !multiline)
     val et = makeField(ctx, hint, initial, numeric, multiline)
     fields.addView(et, LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT,
