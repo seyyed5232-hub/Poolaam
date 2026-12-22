@@ -561,7 +561,12 @@ internal fun MainActivity.showInstallmentEditSheet(
             }
         }
         body.addView(monthSection,LinearLayout.LayoutParams(-1,-2).apply { topMargin=esDp(act,4) })
-        body.addView(summary)
+        summary.background=esBg(group,esDp(act,14))
+        summary.setPadding(esDp(act,14),esDp(act,13),esDp(act,14),esDp(act,13))
+        body.addView(summary,LinearLayout.LayoutParams(-1,-2).apply {
+            topMargin=esDp(act,10)
+            bottomMargin=esDp(act,2)
+        })
         fields.background=esBg(group,esDp(act,18))
         fields.setPadding(esDp(act,14),esDp(act,6),esDp(act,14),esDp(act,6))
         fields.addView(titleWrap); divider()
@@ -577,15 +582,13 @@ internal fun MainActivity.showInstallmentEditSheet(
             isClickable=true
             setOnClickListener {
                 val cats=availableCategories
-                if(cats.isNotEmpty()) android.app.AlertDialog.Builder(act)
-                    .setTitle("انتخاب سرویس")
-                    .setItems(cats.map { it.name }.toTypedArray()) { _, which ->
-                        val chosen=cats[which]
-                        categoryId=chosen.id
-                        provider=chosen.name
-                        providerValue.text=chosen.name
-                        editSubline.getChildAt(0).let { if(it is TextView) it.text=chosen.name }
-                    }.show()
+                if(cats.isNotEmpty()) act.showNothingList("انتخاب سرویس",cats.map { it.name }) { which ->
+                    val chosen=cats.getOrNull(which) ?: return@showNothingList
+                    categoryId=chosen.id
+                    provider=chosen.name
+                    providerValue.text=chosen.name
+                    editSubline.getChildAt(0).let { if(it is TextView) it.text=chosen.name }
+                }
             }
         }
         fields.addView(providerField); divider()
