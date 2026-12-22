@@ -430,10 +430,10 @@ internal class ReportScreen(private val act: MainActivity) {
         })
 
         // Same hero typography as Home; preserve it across period changes.
-        val heroNum = act.hero(fmtNum(heroValue()), 50f, ReportTokens.text).apply {
+        val heroNum = act.hero(fmtNum(heroValue()), 52f, ReportTokens.text).apply {
             layoutDirection = View.LAYOUT_DIRECTION_LTR
             gravity = Gravity.RIGHT
-            includeFontPadding = false
+            setPadding(0, dp(act, 2), 0, dp(act, 2))
         }
         content.addView(heroNum, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
