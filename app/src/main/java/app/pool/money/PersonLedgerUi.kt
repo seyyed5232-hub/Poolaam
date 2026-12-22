@@ -443,19 +443,26 @@ private fun MainActivity.showPersonEntryDetail(id: Long) {
         })
     }
     body.addView(ledgerAction("بستن",false) { dlg.dismiss() })
-    root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
+    root.addView(scroll,LinearLayout.LayoutParams(-1,-2))
 
     dlg.setContentView(root)
     dlg.window?.apply {
         setBackgroundDrawableResource(android.R.color.transparent)
-        setLayout(WindowManager.LayoutParams.MATCH_PARENT,(resources.displayMetrics.heightPixels*.78f).toInt())
+        setLayout(WindowManager.LayoutParams.MATCH_PARENT,WindowManager.LayoutParams.WRAP_CONTENT)
         setGravity(Gravity.BOTTOM)
         addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         attributes=attributes.apply { dimAmount=.65f; softInputMode=WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE }
     }
     dlg.setCanceledOnTouchOutside(true)
-    dlg.show()
-    dlg.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT,(resources.displayMetrics.heightPixels*.78f).toInt())
+    dlg.showSmoothSheet()
+    root.post {
+        val maxHeight=(resources.displayMetrics.heightPixels*.78f).toInt()
+        root.measure(
+            View.MeasureSpec.makeMeasureSpec(resources.displayMetrics.widthPixels,View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED)
+        )
+        dlg.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT,root.measuredHeight.coerceAtMost(maxHeight))
+    }
 }
 
 private fun MainActivity.ledgerAction(label: String, primary: Boolean, action: () -> Unit)=ledgerText(label, PoolTypography.BODY,if(primary) Color.BLACK else Color.WHITE,500).apply {
@@ -498,7 +505,7 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
     }
     root.addView(View(this).apply { background=ledgerRound(ctx,0xFF555555.toInt(),4f) },
         LinearLayout.LayoutParams(ledgerDp(ctx,36f),ledgerDp(ctx,3f)).apply {
-            gravity=Gravity.CENTER; bottomMargin=ledgerDp(ctx,20f)
+            gravity=Gravity.CENTER; bottomMargin=ledgerDp(ctx,12f)
         })
     val scroll=ScrollView(this)
     val body=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL }
@@ -524,7 +531,7 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
     switch.addView(debt,LinearLayout.LayoutParams(0,ledgerDp(ctx,42f),1f))
     switch.addView(claimView,LinearLayout.LayoutParams(0,ledgerDp(ctx,42f),1f))
     body.addView(switch,LinearLayout.LayoutParams(-1,-2).apply {
-        topMargin=ledgerDp(ctx,17f); bottomMargin=ledgerDp(ctx,18f)
+        topMargin=ledgerDp(ctx,12f); bottomMargin=ledgerDp(ctx,12f)
     })
     paintSwitch()
 
@@ -545,7 +552,7 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
     body.addView(amount,LinearLayout.LayoutParams(-1,ledgerDp(ctx,68f)).apply { topMargin=ledgerDp(ctx,7f) })
 
     personPrompt=ledgerText(if(isClaim) "کی بدهکاره؟" else "به کی بدهکاری؟", PoolTypography.BODY,Color.WHITE,500).apply {
-        setPadding(0,ledgerDp(ctx,18f),0,ledgerDp(ctx,7f))
+        setPadding(0,ledgerDp(ctx,12f),0,ledgerDp(ctx,6f))
     }
     body.addView(personPrompt)
     val person=editField("نام شخص",entry?.personName.orEmpty())
@@ -585,13 +592,13 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
         addView(chipRow)
     }
     body.addView(horizontal,LinearLayout.LayoutParams(-1,ledgerDp(ctx,48f)).apply {
-        topMargin=ledgerDp(ctx,8f); bottomMargin=ledgerDp(ctx,15f)
+        topMargin=ledgerDp(ctx,6f); bottomMargin=ledgerDp(ctx,10f)
     })
 
     body.addView(ledgerText("بابت", PoolTypography.CAPTION,LEDGER_MUTED).apply { setPadding(0,ledgerDp(ctx,4f),0,ledgerDp(ctx,7f)) })
     val note=editField("مثلاً سهم کرایه ویلا",entry?.note.orEmpty())
     body.addView(note,LinearLayout.LayoutParams(-1,ledgerDp(ctx,48f)))
-    body.addView(ledgerText("سررسید · اختیاری", PoolTypography.CAPTION,LEDGER_MUTED).apply { setPadding(0,ledgerDp(ctx,15f),0,ledgerDp(ctx,7f)) })
+    body.addView(ledgerText("سررسید · اختیاری", PoolTypography.CAPTION,LEDGER_MUTED).apply { setPadding(0,ledgerDp(ctx,11f),0,ledgerDp(ctx,6f)) })
     var due:Long?=entry?.dueAt
     val dueButton=ledgerText(due?.let { ledgerDate(it) } ?: "انتخاب تاریخ شمسی", PoolTypography.BODY,Color.WHITE).apply {
         gravity=Gravity.CENTER; background=ledgerRound(ctx,0xFF1A1A1A.toInt(),14f)
@@ -610,7 +617,7 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
     }
     body.addView(dueButton,LinearLayout.LayoutParams(-1,ledgerDp(ctx,48f)))
     body.addView(ledgerText("پاک کردن سررسید", PoolTypography.CAPTION,LEDGER_MUTED).apply {
-        setPadding(0,ledgerDp(ctx,8f),0,ledgerDp(ctx,13f))
+        setPadding(0,ledgerDp(ctx,6f),0,ledgerDp(ctx,9f))
         setOnClickListener { due=null; dueButton.text="انتخاب تاریخ شمسی" }
     })
 
@@ -638,7 +645,7 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
         }
     }
     saveButton=save
-    body.addView(save,LinearLayout.LayoutParams(-1,ledgerDp(ctx,52f)).apply { topMargin=ledgerDp(ctx,17f) })
+    body.addView(save,LinearLayout.LayoutParams(-1,ledgerDp(ctx,52f)).apply { topMargin=ledgerDp(ctx,12f) })
     if(entry!=null) body.addView(ledgerText("حذف مورد", PoolTypography.CAPTION,LEDGER_RED).apply {
         gravity=Gravity.CENTER; setPadding(0,ledgerDp(ctx,16f),0,ledgerDp(ctx,8f))
         setOnClickListener {
@@ -657,7 +664,7 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
         setGravity(Gravity.BOTTOM); addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         attributes=attributes.apply { dimAmount=.65f; softInputMode=WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE }
     }
-    dlg.show()
+    dlg.showSmoothSheet()
     dlg.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT,(resources.displayMetrics.heightPixels*.88f).toInt())
 }
 
