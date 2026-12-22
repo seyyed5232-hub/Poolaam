@@ -29,7 +29,7 @@ private fun esDp(c: android.content.Context, n: Int) = (n * c.resources.displayM
 private fun esDp(c: android.content.Context, n: Float) = (n * c.resources.displayMetrics.density + 0.5f).toInt() // fractional dp for vector stroke widths
 private fun esBg(color: Int, radius: Int) = GradientDrawable().apply { setColor(color); cornerRadius = radius.toFloat() }
 private fun esText(c: android.content.Context, value: String, size: Float, color: Int, bold: Boolean = false) =
-    TextView(c).apply { text=value; textSize=size; setTextColor(color); typeface=try { c.fontText(400) } catch (_: Throwable) { Typeface.create("sans-serif", Typeface.NORMAL) }; includeFontPadding=false; gravity=Gravity.CENTER_VERTICAL }
+    TextView(c).apply { text=value; textSize=size; setTextColor(color); typeface=try { c.fontText(if(bold) 700 else 400) } catch (_: Throwable) { Typeface.create("sans-serif", Typeface.NORMAL) }; includeFontPadding=false; gravity=Gravity.CENTER_VERTICAL }
 
 private fun esNumericText(c: android.content.Context, value: String): CharSequence {
     val result = SpannableString(value)
@@ -125,7 +125,7 @@ internal fun MainActivity.showInstallmentEditSheet(
         setText(inst?.instAmount?.toString() ?: "")
         setTextColor(white)
         setHintTextColor(muted)
-        hint="مبلغ را وارد کن"
+        hint=if(isNew) "0" else "مبلغ را وارد کن"
         textSize=PoolTypography.HERO
         typeface=act.fontMono()
         inputType=InputType.TYPE_CLASS_NUMBER
@@ -140,7 +140,7 @@ internal fun MainActivity.showInstallmentEditSheet(
         showSoftInputOnFocus=true
         setPadding(0,esDp(act,3),0,esDp(act,8))
     }
-    val currencyLabel=esText(act,"تومان",17f,muted).apply {
+    val currencyLabel=esText(act,"تومان",if(isNew) 13f else 17f,muted).apply {
         gravity=Gravity.CENTER
         setPadding(0,0,esDp(act,10),0)
     }
@@ -148,7 +148,7 @@ internal fun MainActivity.showInstallmentEditSheet(
         orientation=LinearLayout.VERTICAL
         gravity=Gravity.CENTER_VERTICAL
         addView(amount,LinearLayout.LayoutParams(-1,0,1f))
-        addView(View(act).apply { setBackgroundColor(Color.rgb(82,82,82)) },LinearLayout.LayoutParams(-1,esDp(act,1)))
+        if(!isNew) addView(View(act).apply { setBackgroundColor(Color.rgb(82,82,82)) },LinearLayout.LayoutParams(-1,esDp(act,1)))
         isClickable=true
         setOnClickListener {
             amount.requestFocus()
@@ -274,8 +274,8 @@ internal fun MainActivity.showInstallmentEditSheet(
     val titleWrap=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; setPadding(0,esDp(act,9),0,esDp(act,9)); addView(label("عنوان خرید","bag"),LinearLayout.LayoutParams(0,-2,1f)); titleEdit.gravity=Gravity.LEFT or Gravity.CENTER_VERTICAL; titleEdit.setPadding(esDp(act,4),0,0,0); addView(titleEdit,LinearLayout.LayoutParams(0,esDp(act,42),1f)) }
     fields.addView(titleWrap); divider()
 
-    val totalVal=esText(act,total.toString(),16f,white).apply { gravity=Gravity.CENTER; typeface=act.fontMono() }
-    val paidVal=esText(act,paid.toString(),16f,white).apply { gravity=Gravity.CENTER; typeface=act.fontMono() }
+    val totalVal=esText(act,total.toString(),if(isNew) 20f else 16f,white).apply { gravity=Gravity.CENTER; typeface=act.fontMono() }
+    val paidVal=esText(act,paid.toString(),if(isNew) 20f else 16f,white).apply { gravity=Gravity.CENTER; typeface=act.fontMono() }
     fun stepper(value:TextView,minus:()->Unit,plus:()->Unit):View {
         // Compact, high-contrast counter matching the reference sheet rather than the old plain row.
         val row=LinearLayout(act).apply {
@@ -297,7 +297,7 @@ internal fun MainActivity.showInstallmentEditSheet(
         }
         row.addView(btn("−",minus),LinearLayout.LayoutParams(esDp(act,if(isNew) 44 else 34),esDp(act,if(isNew) 44 else 34)))
         row.addView(value,LinearLayout.LayoutParams(esDp(act,42),esDp(act,34)))
-        row.addView(btn("+",plus),LinearLayout.LayoutParams(esDp(act,34),esDp(act,34)))
+        row.addView(btn("+",plus),LinearLayout.LayoutParams(esDp(act,if(isNew) 44 else 34),esDp(act,if(isNew) 44 else 34)))
         return row
     }
     val totalRow=LinearLayout(this).apply {
@@ -513,6 +513,7 @@ internal fun MainActivity.showInstallmentEditSheet(
         amountLabel.setPadding(0,0,0,0)
         body.addView(amountLabel,LinearLayout.LayoutParams(-1,-2).apply { topMargin=esDp(act,16) })
         amount.textSize=44f
+        amount.setHintTextColor(Color.rgb(90,90,90))
         amount.typeface=android.graphics.Typeface.create(act.fontMono(),android.graphics.Typeface.BOLD)
         currencyLabel.textSize=13f
         amountRow.setPadding(0,0,0,0)
@@ -619,6 +620,10 @@ internal fun MainActivity.showInstallmentEditSheet(
         body.addView(reminders)
     }
     if(isNew) {
+        paidCard.background=null
+        paidCard.setPadding(0,0,0,0)
+        reminders.background=null
+        reminders.setPadding(0,0,0,0)
         body.addView(paidTitle)
         body.addView(paidCard)
         body.addView(reminderTitle)
@@ -628,7 +633,7 @@ internal fun MainActivity.showInstallmentEditSheet(
     root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
 
     val footer=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; gravity=Gravity.CENTER_VERTICAL; setPadding(0,esDp(act,10),0,esDp(act,4)) }
-    val save=esText(act,"ذخیره تغییرات",16f,Color.BLACK).apply { gravity=Gravity.CENTER; background=esBg(white,esDp(act,15)) }
+    val save=esText(act,"ذخیره تغییرات",16f,Color.BLACK,true).apply { gravity=Gravity.CENTER; background=esBg(white,esDp(act,15)) }
     val delete=LinearLayout(act).apply {
         orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER; background=esBg(chip,esDp(act,15))
         addView(esGlyph(act,"trash",red,16),LinearLayout.LayoutParams(esDp(act,40),esDp(act,40)))
