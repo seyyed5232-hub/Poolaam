@@ -530,7 +530,10 @@ object ExtraDb {
                     stmt.bindLong(1, nextDue)
                     stmt.bindLong(2, id)
                     val updated = stmt.executeUpdateDelete() == 1
-                    if (updated) {
+                    if (!updated) {
+                        d.setTransactionSuccessful()
+                        false
+                    } else {
                         val eventId = d.insert("installment_payments", null, ContentValues().apply {
                             put("installment_id", id)
                             put("provider", current.provider)
@@ -541,11 +544,13 @@ object ExtraDb {
                             put("paid_at", System.currentTimeMillis())
                             put("is_legacy", 0)
                         })
-                        if (eventId > 0L) d.setTransactionSuccessful()
-                    } else {
-                        d.setTransactionSuccessful()
+                        if (eventId > 0L) {
+                            d.setTransactionSuccessful()
+                            true
+                        } else {
+                            false
+                        }
                     }
-                    updated
                 }
             }
         } finally {
