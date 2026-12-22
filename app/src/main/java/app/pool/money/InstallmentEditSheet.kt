@@ -284,8 +284,8 @@ internal fun MainActivity.showInstallmentEditSheet(
     val titleWrap=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; setPadding(0,esDp(act,9),0,esDp(act,9)); addView(label("عنوان خرید","bag"),LinearLayout.LayoutParams(0,-2,1f)); titleEdit.gravity=Gravity.LEFT or Gravity.CENTER_VERTICAL; titleEdit.setPadding(esDp(act,4),0,0,0); addView(titleEdit,LinearLayout.LayoutParams(0,esDp(act,42),1f)) }
     fields.addView(titleWrap); divider()
 
-    val totalVal=esText(act,total.toString(),if(isNew) 20f else 16f,white).apply { gravity=Gravity.CENTER; typeface=act.fontMono() }
-    val paidVal=esText(act,paid.toString(),if(isNew) 20f else 16f,white).apply { gravity=Gravity.CENTER; typeface=act.fontMono() }
+    val totalVal=esText(act,total.toString(),if(isNew) 18f else 16f,white).apply { gravity=Gravity.CENTER; typeface=act.fontMono() }
+    val paidVal=esText(act,paid.toString(),if(isNew) 18f else 16f,white).apply { gravity=Gravity.CENTER; typeface=act.fontMono() }
     fun stepper(value:TextView,minus:()->Unit,plus:()->Unit):View {
         // Compact, high-contrast counter matching the reference sheet rather than the old plain row.
         val row=LinearLayout(act).apply {
@@ -305,8 +305,8 @@ internal fun MainActivity.showInstallmentEditSheet(
             isFocusable=true
             setOnClickListener { performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); cb() }
         }
-        row.addView(btn("−",minus),LinearLayout.LayoutParams(esDp(act,if(isNew) 44 else 34),esDp(act,if(isNew) 44 else 34)))
-        row.addView(value,LinearLayout.LayoutParams(esDp(act,if(isNew) 34 else 42),esDp(act,34)))
+        row.addView(btn("−",minus),LinearLayout.LayoutParams(esDp(act,if(isNew) 40 else 34),esDp(act,if(isNew) 40 else 34)))
+        row.addView(value,LinearLayout.LayoutParams(esDp(act,if(isNew) 30 else 42),esDp(act,if(isNew) 30 else 34)))
         row.addView(btn("+",plus),LinearLayout.LayoutParams(esDp(act,if(isNew) 44 else 34),esDp(act,if(isNew) 44 else 34)))
         return row
     }
