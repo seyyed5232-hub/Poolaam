@@ -489,7 +489,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             compareBy<ExtraDb.Inst> { installmentNextDueSortKey(it) ?: Long.MAX_VALUE }
                 .thenBy { it.id }
         )
-        for (inst in orderedItems) {
+        orderedItems.forEachIndexed { itemIndex, inst ->
             val itemView = buildInstallmentCard(inst, providerName, act, onMonthFilterReady = { filter ->
                 monthFilterers.add(filter)
             }) { _ ->
@@ -508,7 +508,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ))
-            if (inst !== orderedItems.lastOrNull()) {
+            if (itemIndex < orderedItems.lastIndex) {
                 body.addView(View(act).apply {
                     setBackgroundColor(Color.parseColor("#242424"))
                 }, LinearLayout.LayoutParams(-1, iDp(act, 1f)).apply {
@@ -555,7 +555,8 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         }
         providerCards.forEach { (name, view) ->
             view.visibility = if (itemViews.any { (inst, item) ->
-                (inst.provider ?: "").ifBlank { "قسط" } == name && item.visibility == View.VISIBLE
+                normalizeInstallmentCategoryName((inst.provider ?: "").ifBlank { "قسط" }) ==
+                    normalizeInstallmentCategoryName(name) && item.visibility == View.VISIBLE
             }) View.VISIBLE else View.GONE
         }
     }
