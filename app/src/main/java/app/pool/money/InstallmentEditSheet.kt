@@ -113,9 +113,9 @@ internal fun MainActivity.showInstallmentEditSheet(
     val body=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; setPadding(0,esDp(act,8),0,esDp(act,18)) }
     val header=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL }
     val headerText=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL }
-    val providerTitle=esText(act,provider.ifBlank { if(isNew) "دسته‌بندی را انتخاب کن" else "" },16f,white)
+    val providerTitle=esText(act,if(isNew) "قسط تازه" else inst!!.title,22f,white,true)
     headerText.addView(providerTitle)
-    headerText.addView(esText(act,if(isNew) "افزودن قسط جدید" else inst!!.title,12f,muted).apply { setPadding(0,esDp(act,4),0,0) })
+    headerText.addView(esText(act,if(isNew) "افزودن قسط جدید" else "ویرایش قسط",12f,muted).apply { setPadding(0,esDp(act,4),0,0) })
     header.addView(headerText,LinearLayout.LayoutParams(-1,-2))
     body.addView(header)
 
@@ -163,14 +163,13 @@ internal fun MainActivity.showInstallmentEditSheet(
             currencyLabel.translationY=(amount.top+amount.baseline-currencyLabel.top-currencyLabel.baseline).toFloat()
         }
     }
-    body.addView(esText(act,"مبلغ هر قسط",12f,muted).apply {
+    val amountLabel=esText(act,"مبلغ هر قسط",12f,muted).apply {
         setPadding(0,esDp(act,16),0,0)
-    })
+        if(!isNew) visibility=View.GONE
+    }
+    body.addView(amountLabel)
     body.addView(amountRow)
-    val summary=esText(act,"",12f,muted).apply { typeface=act.fontMono(); gravity=Gravity.RIGHT; setPadding(0,esDp(act,5),0,esDp(act,9)) }
-    body.addView(summary)
-    val progress=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_LTR }
-    body.addView(progress,LinearLayout.LayoutParams(-1,esDp(act,5)).apply { bottomMargin=esDp(act,20) })
+    val summary=esText(act,"",12f,muted).apply { typeface=act.fontText(400); gravity=Gravity.RIGHT; setPadding(0,esDp(act,12),0,esDp(act,12)) }
     var dueTs=initialDueTs
     var updateMonths: () -> Unit = {}
     fun updateProgress() {
@@ -181,14 +180,15 @@ internal fun MainActivity.showInstallmentEditSheet(
         val remainingValue=saturatingMultiplyNonNegative(currentAmount,remaining.toLong())
         var lastDue=dueTs
         try { repeat((total-1).coerceAtLeast(0)) { lastDue=advanceInstallmentDue(lastDue,30,inst?.anchorDay ?: 0) } } catch (_: Throwable) { lastDue=dueTs }
-        summary.text=esNumericText(act,"جمع خرید · تا "+Jalali.formatShort(lastDue)+"   "+String.format("%,d",totalValue))
-        progress.removeAllViews()
+        summary.text=if(isNew)
+            esNumericText(act,"جمع خرید · تا "+Jalali.formatShort(lastDue)+"   "+String.format("%,d",totalValue))
+        else
+            esNumericText(act,"مانده   "+String.format("%,d",remainingValue))
         updateMonths()
-        for(i in 0 until total) progress.addView(View(act).apply { background=esBg(if(i<paid) white else Color.rgb(38,38,38),esDp(act,2)) },LinearLayout.LayoutParams(0,-1,1f).apply { if(i>0) leftMargin=esDp(act,3) })
     }
     updateProgress()
 
-    body.addView(esText(act,"دسته‌بندی",12f,muted).apply { setPadding(0,0,0,esDp(act,8)) })
+    body.addView(esText(act,"سرویس",12f,muted).apply { setPadding(0,esDp(act,16),0,esDp(act,8)) })
     val providerRow=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_RTL }
     val availableCategories=ExtraDb.installmentCategories(act)
     val providerViews=mutableListOf<Pair<ExtraDb.InstallmentCategory,LinearLayout>>()
@@ -215,7 +215,6 @@ internal fun MainActivity.showInstallmentEditSheet(
             setOnClickListener {
                 categoryId=category.id
                 provider=category.name
-                providerTitle.text=provider
                 updateProviders()
             }
         }
@@ -239,7 +238,6 @@ internal fun MainActivity.showInstallmentEditSheet(
                         addCategoryChip(category)
                         categoryId=newId
                         provider=category.name
-                        providerTitle.text=provider
                         updateProviders()
                     }
                     act.toast("دسته‌بندی اضافه شد")
@@ -302,7 +300,25 @@ internal fun MainActivity.showInstallmentEditSheet(
     fields.addView(LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; setPadding(0,esDp(act,10),0,esDp(act,10)); addView(label("سررسید بعدی","calendar"),LinearLayout.LayoutParams(0,-2,1f)); due.gravity=Gravity.LEFT or Gravity.CENTER_VERTICAL; due.setPadding(esDp(act,4),0,0,0); addView(due,LinearLayout.LayoutParams(0,esDp(act,42),1f)) })
     divider()
 
-    body.addView(fields,LinearLayout.LayoutParams(-1,-2).apply { topMargin=esDp(act,18) })
+    if(isNew) {
+        fields.background=null
+        fields.setPadding(0,0,0,0)
+        titleWrap.removeAllViews()
+        titleWrap.orientation=LinearLayout.VERTICAL
+        titleWrap.setPadding(0,0,0,0)
+        titleWrap.addView(esText(act,"چی خریدی؟",13f,muted).apply {
+            setPadding(0,0,0,esDp(act,6))
+        })
+        titleEdit.background=esBg(chip,esDp(act,14))
+        titleEdit.setPadding(esDp(act,14),0,esDp(act,14),0)
+        titleWrap.addView(titleEdit,LinearLayout.LayoutParams(-1,esDp(act,48)))
+        for(index in 0 until fields.childCount) {
+            if(index%2==1) fields.getChildAt(index).visibility=View.GONE
+        }
+        totalRow.setPadding(0,esDp(act,12),0,esDp(act,12))
+    }
+
+    body.addView(fields,LinearLayout.LayoutParams(-1,-2).apply { topMargin=esDp(act,16) })
 
     val monthSection=LinearLayout(act).apply { orientation=LinearLayout.VERTICAL; visibility=if(isNew) View.GONE else View.VISIBLE }
     val monthGrid=android.widget.GridLayout(act).apply { columnCount=3; layoutDirection=View.LAYOUT_DIRECTION_RTL }
@@ -353,6 +369,8 @@ internal fun MainActivity.showInstallmentEditSheet(
         }
     }
     updateMonths()
+    body.addView(monthSection,body.indexOfChild(fields),LinearLayout.LayoutParams(-1,-2).apply { topMargin=esDp(act,12) })
+    if(isNew) body.addView(summary) else body.addView(summary,body.indexOfChild(fields))
 
     val paidTitle=esText(act,"تعداد اقساط پرداخت‌شده",13f,muted).apply { setPadding(esDp(act,4),esDp(act,20),esDp(act,4),esDp(act,8)) }
     body.addView(paidTitle)
