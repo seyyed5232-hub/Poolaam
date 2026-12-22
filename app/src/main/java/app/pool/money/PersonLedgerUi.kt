@@ -373,26 +373,89 @@ private fun MainActivity.personEntryCard(e: ExtraDb.PersonEntry, isClaim: Boolea
 private fun MainActivity.showPersonEntryDetail(id: Long) {
     val e=ExtraDb.personEntries(this).firstOrNull { it.id==id } ?: return
     val claim=e.direction=="claim"
-    val dlg=Dialog(this); dlg.requestWindowFeature(Window.FEATURE_NO_TITLE)
-    val root=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; background=ledgerRound(this@showPersonEntryDetail,0xFF101010.toInt(),24f); setPadding(ledgerDp(this@showPersonEntryDetail,20f),ledgerDp(this@showPersonEntryDetail,20f),ledgerDp(this@showPersonEntryDetail,20f),ledgerDp(this@showPersonEntryDetail,18f)) }
-    root.addView(ledgerText(e.personName, PoolTypography.TITLE,Color.WHITE,600))
-    root.addView(ledgerMoney(e.remainingAmount, PoolTypography.HERO).apply { setPadding(0,ledgerDp(this@showPersonEntryDetail,10f),0,0) })
-    root.addView(ledgerText("تومان · مبلغ اولیه "+Money.fmt(e.originalAmount), PoolTypography.CAPTION,LEDGER_MUTED))
-    root.addView(ledgerText("بابت  "+e.note.ifBlank { "—" }, PoolTypography.BODY,0xFFDDDDDD.toInt()).apply { setPadding(0,ledgerDp(this@showPersonEntryDetail,18f),0,ledgerDp(this@showPersonEntryDetail,8f)) })
-    root.addView(ledgerText("تاریخ ثبت  "+ledgerDate(e.createdAt), PoolTypography.CAPTION,LEDGER_MUTED))
-    root.addView(ledgerText("سررسید  "+(e.dueAt?.let { ledgerDate(it) } ?: "بدون سررسید"), PoolTypography.CAPTION,LEDGER_MUTED).apply { setPadding(0,ledgerDp(this@showPersonEntryDetail,8f),0,ledgerDp(this@showPersonEntryDetail,12f)) })
-    root.addView(ledgerText("تاریخچه تسویه", PoolTypography.BODY,Color.WHITE,500).apply { setPadding(0,ledgerDp(this@showPersonEntryDetail,8f),0,ledgerDp(this@showPersonEntryDetail,8f)) })
-    val history=ExtraDb.personSettlements(this,e.id)
-    if(history.isEmpty()) root.addView(ledgerText("هنوز تسویه‌ای ثبت نشده.", PoolTypography.CAPTION,LEDGER_MUTED))
-    history.forEach { h -> root.addView(ledgerText(ledgerDate(h.settledAt)+" · "+Money.fmt(h.amount)+" تومان", PoolTypography.CAPTION,LEDGER_MUTED)) }
-    if(e.remainingAmount>0) {
-        root.addView(ledgerAction("ویرایش",true) { dlg.dismiss(); showPersonEntryForm(claim,e) })
-        root.addView(ledgerAction(if(claim) "دریافت شد" else "پرداخت کردم",false) { dlg.dismiss(); confirmPersonSettlement(e.id,e.remainingAmount,claim,e.personName) })
+    val dlg=Dialog(this)
+    dlg.requestWindowFeature(Window.FEATURE_NO_TITLE)
+
+    // Keep the transaction-details sheet as the visual reference:
+    // near-black surface, top-only rounded corners, centered handle and bottom anchoring.
+    val root=LinearLayout(this).apply {
+        orientation=LinearLayout.VERTICAL
+        layoutDirection=View.LAYOUT_DIRECTION_RTL
+        background=GradientDrawable().apply {
+            shape=GradientDrawable.RECTANGLE
+            setColor(0xFF0E0E0E.toInt())
+            val r=ledgerDp(this@showPersonEntryDetail,22f).toFloat()
+            cornerRadii=floatArrayOf(r,r,r,r,0f,0f,0f,0f)
+        }
+        setPadding(
+            ledgerDp(this@showPersonEntryDetail,18f),
+            ledgerDp(this@showPersonEntryDetail,10f),
+            ledgerDp(this@showPersonEntryDetail,18f),
+            ledgerDp(this@showPersonEntryDetail,18f)
+        )
     }
-    root.addView(ledgerAction("بستن",false) { dlg.dismiss() })
+
+    root.addView(FrameLayout(this).apply {
+        addView(View(this@showPersonEntryDetail).apply {
+            background=ledgerRound(this@showPersonEntryDetail,0xFF333333.toInt(),2f)
+        },FrameLayout.LayoutParams(
+            ledgerDp(this@showPersonEntryDetail,36f),
+            ledgerDp(this@showPersonEntryDetail,3f),
+            Gravity.CENTER
+        ))
+    },LinearLayout.LayoutParams(-1,ledgerDp(this,20f)))
+
+    val scroll=ScrollView(this).apply {
+        isVerticalScrollBarEnabled=false
+        clipToPadding=false
+    }
+    val body=LinearLayout(this).apply {
+        orientation=LinearLayout.VERTICAL
+        layoutDirection=View.LAYOUT_DIRECTION_RTL
+    }
+    scroll.addView(body)
+
+    body.addView(ledgerText(e.personName, PoolTypography.TITLE,Color.WHITE,500))
+    body.addView(ledgerMoney(e.remainingAmount, PoolTypography.HERO).apply {
+        setPadding(0,ledgerDp(this@showPersonEntryDetail,12f),0,0)
+    })
+    body.addView(ledgerText("تومان · مبلغ اولیه "+Money.fmt(e.originalAmount), PoolTypography.CAPTION,LEDGER_MUTED))
+    body.addView(ledgerText("بابت  "+e.note.ifBlank { "—" }, PoolTypography.BODY,0xFFDDDDDD.toInt()).apply {
+        setPadding(0,ledgerDp(this@showPersonEntryDetail,18f),0,ledgerDp(this@showPersonEntryDetail,8f))
+    })
+    body.addView(ledgerText("تاریخ ثبت  "+ledgerDate(e.createdAt), PoolTypography.CAPTION,LEDGER_MUTED))
+    body.addView(ledgerText("سررسید  "+(e.dueAt?.let { ledgerDate(it) } ?: "بدون سررسید"), PoolTypography.CAPTION,LEDGER_MUTED).apply {
+        setPadding(0,ledgerDp(this@showPersonEntryDetail,8f),0,ledgerDp(this@showPersonEntryDetail,12f))
+    })
+    body.addView(ledgerText("تاریخچه تسویه", PoolTypography.BODY,Color.WHITE,500).apply {
+        setPadding(0,ledgerDp(this@showPersonEntryDetail,8f),0,ledgerDp(this@showPersonEntryDetail,8f))
+    })
+    val history=ExtraDb.personSettlements(this,e.id)
+    if(history.isEmpty()) body.addView(ledgerText("هنوز تسویه‌ای ثبت نشده.", PoolTypography.CAPTION,LEDGER_MUTED))
+    history.forEach { h ->
+        body.addView(ledgerText(ledgerDate(h.settledAt)+" · "+Money.fmt(h.amount)+" تومان", PoolTypography.CAPTION,LEDGER_MUTED))
+    }
+    if(e.remainingAmount>0) {
+        body.addView(ledgerAction("ویرایش",true) { dlg.dismiss(); showPersonEntryForm(claim,e) })
+        body.addView(ledgerAction(if(claim) "دریافت شد" else "پرداخت کردم",false) {
+            dlg.dismiss()
+            confirmPersonSettlement(e.id,e.remainingAmount,claim,e.personName)
+        })
+    }
+    body.addView(ledgerAction("بستن",false) { dlg.dismiss() })
+    root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
+
     dlg.setContentView(root)
-    dlg.window?.apply { setBackgroundDrawableResource(android.R.color.transparent); setLayout(WindowManager.LayoutParams.MATCH_PARENT,WindowManager.LayoutParams.WRAP_CONTENT); setGravity(Gravity.BOTTOM); addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND); attributes=attributes.apply { dimAmount=.72f } }
+    dlg.window?.apply {
+        setBackgroundDrawableResource(android.R.color.transparent)
+        setLayout(WindowManager.LayoutParams.MATCH_PARENT,(resources.displayMetrics.heightPixels*.78f).toInt())
+        setGravity(Gravity.BOTTOM)
+        addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        attributes=attributes.apply { dimAmount=.65f; softInputMode=WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE }
+    }
+    dlg.setCanceledOnTouchOutside(true)
     dlg.show()
+    dlg.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT,(resources.displayMetrics.heightPixels*.78f).toInt())
 }
 
 private fun MainActivity.ledgerAction(label: String, primary: Boolean, action: () -> Unit)=ledgerText(label, PoolTypography.BODY,if(primary) Color.BLACK else Color.WHITE,500).apply {
@@ -424,17 +487,17 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
         orientation = LinearLayout.VERTICAL
         layoutDirection = View.LAYOUT_DIRECTION_RTL
         background = GradientDrawable().apply {
-            setColor(0xFF101010.toInt())
-            cornerRadii = floatArrayOf(ledgerDp(ctx,28f).toFloat(),
-                ledgerDp(ctx,28f).toFloat(),
-                ledgerDp(ctx,28f).toFloat(),
-                ledgerDp(ctx,28f).toFloat(),0f,0f,0f,0f)
+            setColor(0xFF0E0E0E.toInt())
+            cornerRadii = floatArrayOf(ledgerDp(ctx,22f).toFloat(),
+                ledgerDp(ctx,22f).toFloat(),
+                ledgerDp(ctx,22f).toFloat(),
+                ledgerDp(ctx,22f).toFloat(),0f,0f,0f,0f)
         }
-        setPadding(ledgerDp(ctx,20f),ledgerDp(ctx,10f),
-            ledgerDp(ctx,20f),ledgerDp(ctx,20f))
+        setPadding(ledgerDp(ctx,18f),ledgerDp(ctx,10f),
+            ledgerDp(ctx,18f),ledgerDp(ctx,18f))
     }
     root.addView(View(this).apply { background=ledgerRound(ctx,0xFF555555.toInt(),4f) },
-        LinearLayout.LayoutParams(ledgerDp(ctx,42f),ledgerDp(ctx,4f)).apply {
+        LinearLayout.LayoutParams(ledgerDp(ctx,36f),ledgerDp(ctx,3f)).apply {
             gravity=Gravity.CENTER; bottomMargin=ledgerDp(ctx,20f)
         })
     val scroll=ScrollView(this)
@@ -592,7 +655,7 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
         setBackgroundDrawableResource(android.R.color.transparent)
         setLayout(WindowManager.LayoutParams.MATCH_PARENT,(resources.displayMetrics.heightPixels*.88f).toInt())
         setGravity(Gravity.BOTTOM); addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-        attributes=attributes.apply { dimAmount=.72f; softInputMode=WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE }
+        attributes=attributes.apply { dimAmount=.65f; softInputMode=WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE }
     }
     dlg.show()
     dlg.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT,(resources.displayMetrics.heightPixels*.88f).toInt())
