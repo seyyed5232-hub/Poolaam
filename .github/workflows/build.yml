@@ -51,7 +51,8 @@ jobs:
           curl -fsSL -o app/src/main/res/font/vazirmatn_medium.ttf https://github.com/rastikerdar/vazirmatn/raw/master/fonts/ttf/Vazirmatn-Medium.ttf || true
           curl -fsSL -o app/src/main/res/font/space_mono_regular.ttf https://github.com/google/fonts/raw/main/ofl/spacemono/SpaceMono-Regular.ttf || true
           curl -fsSL -o app/src/main/res/font/space_mono_bold.ttf https://github.com/google/fonts/raw/main/ofl/spacemono/SpaceMono-Bold.ttf || true
-          curl -fsSL -o app/src/main/res/font/space_grotesk_light.ttf https://github.com/google/fonts/raw/main/ofl/spacegrotesk/static/SpaceGrotesk-Light.ttf || true
+          curl -fL --retry 3 -o app/src/main/res/font/space_grotesk_light.ttf https://raw.githubusercontent.com/floriankarsten/space-grotesk/master/fonts/ttf/static/SpaceGrotesk-Light.ttf
+          test -s app/src/main/res/font/space_grotesk_light.ttf
 
       - name: Configure Maven mirror (safe for FAIL_ON_PROJECT_REPOS)
         run: |
