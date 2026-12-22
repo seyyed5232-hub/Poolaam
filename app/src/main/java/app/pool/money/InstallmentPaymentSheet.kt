@@ -28,21 +28,24 @@ internal fun MainActivity.showInstallmentPaymentSheet(
         orientation = LinearLayout.VERTICAL
         layoutDirection = View.LAYOUT_DIRECTION_RTL
         background = GradientDrawable().apply {
-            setColor(Color.rgb(17, 17, 17))
-            cornerRadii = floatArrayOf(ipsDp(this@showInstallmentPaymentSheet, 28f).toFloat(),
+            setColor(Color.parseColor("#0E0E0E"))
+            cornerRadii = floatArrayOf(ipsDp(this@showInstallmentPaymentSheet, 22f).toFloat(),
                 ipsDp(this@showInstallmentPaymentSheet, 28f).toFloat(),
                 ipsDp(this@showInstallmentPaymentSheet, 28f).toFloat(),
                 ipsDp(this@showInstallmentPaymentSheet, 28f).toFloat(), 0f, 0f, 0f, 0f)
         }
-        setPadding(ipsDp(this@showInstallmentPaymentSheet, 20f), ipsDp(this@showInstallmentPaymentSheet, 8f),
-            ipsDp(this@showInstallmentPaymentSheet, 20f), ipsDp(this@showInstallmentPaymentSheet, 18f))
+        setPadding(ipsDp(this@showInstallmentPaymentSheet, 18f), ipsDp(this@showInstallmentPaymentSheet, 10f),
+            ipsDp(this@showInstallmentPaymentSheet, 18f), ipsDp(this@showInstallmentPaymentSheet, 18f))
     }
-    root.addView(View(this).apply {
-        background = ipsBackground(Color.rgb(75, 75, 75), 3f, this@showInstallmentPaymentSheet)
-    }, LinearLayout.LayoutParams(ipsDp(this, 40f), ipsDp(this, 4f)).apply {
-        gravity = Gravity.CENTER
-        bottomMargin = ipsDp(this@showInstallmentPaymentSheet, 28f)
-    })
+    root.addView(android.widget.FrameLayout(this).apply {
+        addView(View(this@showInstallmentPaymentSheet).apply {
+            background = ipsBackground(Color.rgb(51, 51, 51), 2f, this@showInstallmentPaymentSheet)
+        }, android.widget.FrameLayout.LayoutParams(
+            ipsDp(this@showInstallmentPaymentSheet, 36f),
+            ipsDp(this@showInstallmentPaymentSheet, 3f),
+            Gravity.CENTER
+        ))
+    }, LinearLayout.LayoutParams(-1, ipsDp(this, 20f)))
     fun label(value: String, size: Float, color: Int, bold: Boolean = false) =
         TextView(this).apply {
             text = value
@@ -53,7 +56,7 @@ internal fun MainActivity.showInstallmentPaymentSheet(
         }
     root.addView(label("پرداخت قسط ${installment.paidCount + 1} از ${installment.totalCount}", PoolTypography.BODY, Color.rgb(145,145,145)))
     root.addView(label("${installment.provider} · ${installment.title}", PoolTypography.LARGE_TITLE, Color.WHITE, true).apply {
-        setPadding(0, ipsDp(this@showInstallmentPaymentSheet, 12f), 0, ipsDp(this@showInstallmentPaymentSheet, 24f))
+        setPadding(0, ipsDp(this@showInstallmentPaymentSheet, 12f), 0, ipsDp(this@showInstallmentPaymentSheet, 18f))
     })
     root.addView(label(String.format(Locale.US, "%,d", installment.instAmount), 48f, Color.WHITE).apply {
         typeface = this@showInstallmentPaymentSheet.fontMono()
@@ -62,7 +65,7 @@ internal fun MainActivity.showInstallmentPaymentSheet(
     })
     root.addView(label("تومان", PoolTypography.CARD, Color.WHITE).apply {
         gravity = Gravity.RIGHT
-        setPadding(0, ipsDp(this@showInstallmentPaymentSheet, 4f), 0, ipsDp(this@showInstallmentPaymentSheet, 22f))
+        setPadding(0, ipsDp(this@showInstallmentPaymentSheet, 4f), 0, ipsDp(this@showInstallmentPaymentSheet, 18f))
     })
     val divider = View(this).apply { setBackgroundColor(Color.rgb(42,42,42)) }
     root.addView(divider, LinearLayout.LayoutParams(-1, ipsDp(this, 1f)))
@@ -71,7 +74,7 @@ internal fun MainActivity.showInstallmentPaymentSheet(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(0, ipsDp(this@showInstallmentPaymentSheet, 17f), 0, ipsDp(this@showInstallmentPaymentSheet, 17f))
+            setPadding(0, ipsDp(this@showInstallmentPaymentSheet, 12f), 0, ipsDp(this@showInstallmentPaymentSheet, 12f))
         }
         row.addView(label(title, PoolTypography.BODY, Color.rgb(135,135,135)), LinearLayout.LayoutParams(0, -2, 1f))
         row.addView(label(value, PoolTypography.CARD, Color.WHITE))
@@ -82,7 +85,7 @@ internal fun MainActivity.showInstallmentPaymentSheet(
     root.addView(View(this).apply { setBackgroundColor(Color.rgb(42,42,42)) },
         LinearLayout.LayoutParams(-1, ipsDp(this, 1f)))
     root.addView(label("□  این پرداخت در دفتر تراکنش‌ها ثبت نمی‌شود", PoolTypography.CAPTION, Color.rgb(145,145,145)).apply {
-        setPadding(0, ipsDp(this@showInstallmentPaymentSheet, 18f), 0, ipsDp(this@showInstallmentPaymentSheet, 22f))
+        setPadding(0, ipsDp(this@showInstallmentPaymentSheet, 16f), 0, ipsDp(this@showInstallmentPaymentSheet, 18f))
     })
     // Swipe right-to-left to confirm; accessibility services can activate directly.
     val swipe = android.widget.FrameLayout(this).apply {
@@ -105,7 +108,8 @@ internal fun MainActivity.showInstallmentPaymentSheet(
         if (submitted) return
         submitted = true
         if (confirmPayment()) { dialog.dismiss(); onPaid() }
-        else { submitted = false; thumb.animate().translationX(0f).setDuration(180).start() }
+        else { submitted = false; thumb.animate().translationX(0f).setDuration(260L)
+                    .setInterpolator(android.view.animation.PathInterpolator(0.18f, 0.88f, 0.24f, 1f)).start() }
     }
     swipe.setOnClickListener {
         // Explicit accessibility activation is supported without requiring a drag.
@@ -124,17 +128,19 @@ internal fun MainActivity.showInstallmentPaymentSheet(
             }
             android.view.MotionEvent.ACTION_UP -> {
                 if (-thumb.translationX >= distance * 0.8f) finishPayment()
-                else thumb.animate().translationX(0f).setDuration(180).start()
+                else thumb.animate().translationX(0f).setDuration(260L)
+                    .setInterpolator(android.view.animation.PathInterpolator(0.18f, 0.88f, 0.24f, 1f)).start()
                 true
             }
-            android.view.MotionEvent.ACTION_CANCEL -> { thumb.animate().translationX(0f).setDuration(180).start(); true }
+            android.view.MotionEvent.ACTION_CANCEL -> { thumb.animate().translationX(0f).setDuration(260L)
+                    .setInterpolator(android.view.animation.PathInterpolator(0.18f, 0.88f, 0.24f, 1f)).start(); true }
             else -> false
         }
     }
     root.addView(swipe, LinearLayout.LayoutParams(-1, ipsDp(this,64f)))
     root.addView(label("انصراف", PoolTypography.BODY, Color.rgb(145,145,145)).apply {
         gravity = Gravity.CENTER
-        setPadding(0, ipsDp(this@showInstallmentPaymentSheet, 18f), 0, ipsDp(this@showInstallmentPaymentSheet, 8f))
+        setPadding(0, ipsDp(this@showInstallmentPaymentSheet, 14f), 0, ipsDp(this@showInstallmentPaymentSheet, 6f))
         isClickable = true
         setOnClickListener { dialog.dismiss() }
     })
@@ -144,29 +150,7 @@ internal fun MainActivity.showInstallmentPaymentSheet(
         setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
         setGravity(Gravity.BOTTOM)
         addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-        attributes = attributes.apply { dimAmount = 0.72f }
+        attributes = attributes.apply { dimAmount = 0.65f }
     }
-    // A short, eased entrance makes the bottom sheet feel softer without
-    // changing its layout or delaying interaction.
-    val motionOff = try {
-        android.provider.Settings.Global.getFloat(
-            contentResolver,
-            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
-            1f
-        ) == 0f
-    } catch (_: Throwable) { false }
-    if (!motionOff) {
-        root.alpha = 0f
-        root.translationY = ipsDp(this, 30f).toFloat()
-    }
-    dialog.show()
-    dialog.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
-    if (!motionOff) {
-        root.animate()
-            .alpha(1f)
-            .translationY(0f)
-            .setDuration(340L)
-            .setInterpolator(android.view.animation.PathInterpolator(0.22f, 1f, 0.36f, 1f))
-            .start()
-    }
+    dialog.showSmoothSheet()
 }
