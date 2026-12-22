@@ -582,7 +582,10 @@ internal fun MainActivity.showInstallmentEditSheet(
     } else {
         header.removeAllViews()
         headerText.removeAllViews()
-        header.addView(esText(act,inst!!.title,22f,white,true),LinearLayout.LayoutParams(0,-2,1f))
+        header.addView(esText(act,inst!!.title,22f,white,true).apply {
+            typeface=act.fontText(700)
+            paint.isFakeBoldText=true
+        },LinearLayout.LayoutParams(0,-2,1f))
         header.addView(esText(act,"ویرایش قسط",13f,muted),LinearLayout.LayoutParams(-2,-2))
         body.addView(header)
         val editSubline=LinearLayout(act).apply {
