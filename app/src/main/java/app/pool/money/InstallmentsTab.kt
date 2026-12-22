@@ -180,7 +180,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     })
     summaryCard.addView(TextView(act).apply {
         text = "تومان · ${iFa(remainingInstallmentCount)} قسط در ${iFa(planCount)} طرح"
-        setTextColor(Color.WHITE)
+        setTextColor(Color.parseColor("#888888"))
         textSize = 14f
         typeface = act.fontText(400)
         setPadding(0, iDp(act, 3f), 0, iDp(act, 8f))
