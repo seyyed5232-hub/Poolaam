@@ -242,11 +242,13 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             addView(TextView(act).apply {
                 text = days?.let { iFa(kotlin.math.abs(it.toLong())) } ?: "—"
                 textSize = 42f; typeface = act.fontMono(); setTextColor(ReportTokens.red)
-            })
+                gravity = Gravity.LEFT
+            }, LinearLayout.LayoutParams(-1, -2))
             addView(TextView(act).apply {
                 text = when { days == null -> "سررسید"; days < 0 -> "روز گذشته"; days == 0 -> "امروز"; else -> "روز دیگر" }
                 textSize = 16f; setTextColor(ReportTokens.red); typeface = act.fontText(400)
-            })
+                gravity = Gravity.LEFT
+            }, LinearLayout.LayoutParams(-1, -2))
         })
         nextCard.addView(nextRow)
         val amountRow = LinearLayout(act).apply {
