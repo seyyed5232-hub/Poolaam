@@ -492,7 +492,7 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
         root.animate().translationY(0f).alpha(1f).setDuration(360L)
             .setInterpolator(PathInterpolator(0.18f,0.88f,0.24f,1f)).start()
         ValueAnimator.ofFloat(0f,0.65f).apply {
-            duration=300L
+            duration=360L
             addUpdateListener { a ->
                 dlg.window?.let { w ->
                     val lp=w.attributes
