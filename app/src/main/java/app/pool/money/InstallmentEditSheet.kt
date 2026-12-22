@@ -171,14 +171,18 @@ internal fun MainActivity.showInstallmentEditSheet(
     body.addView(summary)
     val progress=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_LTR }
     body.addView(progress,LinearLayout.LayoutParams(-1,esDp(act,5)).apply { bottomMargin=esDp(act,20) })
+    var dueTs=initialDueTs
+    var updateMonths: () -> Unit = {}
     fun updateProgress() {
         total=total.coerceIn(1,36); paid=paid.coerceIn(0,total)
         val remaining=(total-paid).coerceAtLeast(0)
         val currentAmount=(amount.text.toString().replace(",","").toLongOrNull() ?: (inst?.instAmount ?: 0L)).coerceAtLeast(0L)
         val totalValue=saturatingMultiplyNonNegative(currentAmount,total.toLong())
         val remainingValue=saturatingMultiplyNonNegative(currentAmount,remaining.toLong())
-        summary.text=esNumericText(act,total.toString()+" قسط  ·  باقی‌مانده "+String.format("%,d",remainingValue)+" از "+String.format("%,d",totalValue))
+        val lastDue=try { advanceInstallmentDue(dueTs,30,inst?.anchorDay ?: 0) } catch (_: Throwable) { dueTs }
+        summary.text=esNumericText(act,"جمع خرید · تا "+Jalali.formatShort(lastDue)+"   "+String.format("%,d",totalValue))
         progress.removeAllViews()
+        updateMonths()
         for(i in 0 until total) progress.addView(View(act).apply { background=esBg(if(i<paid) white else Color.rgb(38,38,38),esDp(act,2)) },LinearLayout.LayoutParams(0,-1,1f).apply { if(i>0) leftMargin=esDp(act,3) })
     }
     updateProgress()
@@ -280,16 +284,85 @@ internal fun MainActivity.showInstallmentEditSheet(
     }
     val totalRow=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; addView(label("تعداد اقساط","layers"),LinearLayout.LayoutParams(0,-2,1f)); addView(stepper(totalVal,{total=(total-1).coerceAtLeast(1);paid=paid.coerceAtMost(total);totalVal.text=total.toString();paidVal.text=paid.toString();updateProgress()},{total=(total+1).coerceAtMost(36);totalVal.text=total.toString();updateProgress()})); setPadding(0,esDp(act,10),0,esDp(act,10)) }
     fields.addView(totalRow); divider()
-    val paidRow=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; addView(label("پرداخت‌شده","check"),LinearLayout.LayoutParams(0,-2,1f)); addView(stepper(paidVal,{paid=(paid-1).coerceAtLeast(0);paidVal.text=paid.toString();updateProgress()},{paid=(paid+1).coerceAtMost(total);paidVal.text=paid.toString();updateProgress()})); setPadding(0,esDp(act,10),0,esDp(act,10)) }
-    fields.addView(paidRow); divider()
+    val paidRow=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; addView(label("تعداد اقساط پرداخت‌شده","check"),LinearLayout.LayoutParams(0,-2,1f)); addView(stepper(paidVal,{paid=(paid-1).coerceAtLeast(0);paidVal.text=paid.toString();updateProgress()},{paid=(paid+1).coerceAtMost(total);paidVal.text=paid.toString();updateProgress()})); setPadding(0,esDp(act,10),0,esDp(act,10)) }
 
-    val due=EditText(this).apply { setText(initialDueText); setTextColor(white); setHintTextColor(muted); textSize=PoolTypography.CARD; typeface=act.fontMono(); hint="۱۴۰۵/۰۹/۲۴"; setSingleLine(true); background=null; inputType=InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_DATE; gravity=Gravity.LEFT or Gravity.CENTER_VERTICAL }
+    val due=esText(act,initialDueText,14f,white).apply {
+        typeface=act.fontMono()
+        gravity=Gravity.LEFT or Gravity.CENTER_VERTICAL
+        isClickable=true
+        setOnClickListener {
+            act.showJalaliDatePicker(dueTs) { selected ->
+                dueTs=selected
+                text=Jalali.formatIso(selected).substringBefore(" ")
+                updateProgress()
+            }
+        }
+    }
     fields.addView(LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; setPadding(0,esDp(act,10),0,esDp(act,10)); addView(label("سررسید بعدی","calendar"),LinearLayout.LayoutParams(0,-2,1f)); due.gravity=Gravity.LEFT or Gravity.CENTER_VERTICAL; due.setPadding(esDp(act,4),0,0,0); addView(due,LinearLayout.LayoutParams(0,esDp(act,42),1f)) })
     divider()
 
     body.addView(fields,LinearLayout.LayoutParams(-1,-2).apply { topMargin=esDp(act,18) })
 
-    val reminderTitle=esText(act,"یادآور",12f,muted).apply { setPadding(0,esDp(act,22),0,esDp(act,10)) }
+    val monthSection=LinearLayout(act).apply { orientation=LinearLayout.VERTICAL; visibility=if(isNew) View.GONE else View.VISIBLE }
+    val monthGrid=android.widget.GridLayout(act).apply { columnCount=3; layoutDirection=View.LAYOUT_DIRECTION_RTL }
+    monthSection.addView(monthGrid,LinearLayout.LayoutParams(-1,-2))
+    body.addView(monthSection,LinearLayout.LayoutParams(-1,-2).apply { topMargin=esDp(act,16) })
+    updateMonths = {
+        monthGrid.removeAllViews()
+        val columns=if(total>6) 4 else 3
+        monthGrid.columnCount=columns
+        for(index in 0 until total) {
+            val ts=try { advanceInstallmentDue(dueTs,30,inst?.anchorDay ?: 0) .let { first -> 
+                var value=first
+                repeat(index) { value=advanceInstallmentDue(value,30,inst?.anchorDay ?: 0) }
+                value
+            } } catch (_: Throwable) { dueTs + index*30L*86400000L }
+            val jd=Jalali.fromMillis(ts)
+            val paidMonth=index<paid
+            val overdue=!paidMonth && ts<Jalali.todayStart()
+            val nextMonth=!paidMonth && !overdue && index==paid
+            val cell=LinearLayout(act).apply {
+                orientation=LinearLayout.VERTICAL
+                gravity=Gravity.CENTER
+                setPadding(esDp(act,4),esDp(act,6),esDp(act,4),esDp(act,6))
+                background=when {
+                    paidMonth -> esBg(white,esDp(act,10))
+                    overdue -> esBg(Color.rgb(65,12,17),esDp(act,10))
+                    nextMonth -> GradientDrawable().apply { setColor(Color.rgb(42,13,16)); cornerRadius=esDp(act,10).toFloat(); setStroke(esDp(act,1),red) }
+                    else -> esBg(Color.rgb(24,24,24),esDp(act,10))
+                }
+            }
+            val monthColor=if(paidMonth) Color.BLACK else white
+            cell.addView(esText(act,Jalali.monthName(jd.jm),13f,monthColor,true).apply { gravity=Gravity.CENTER })
+            val status=when {
+                paidMonth -> "✓ پرداخت‌شده"
+                overdue -> "! معوق"
+                nextMonth -> {
+                    val days=((ts-Jalali.todayStart())/86400000L).toInt().coerceAtLeast(0)
+                    if(days==0) "امروز" else "$days روز دیگه"
+                }
+                else -> "در انتظار"
+            }
+            cell.addView(esText(act,status,10f,if(paidMonth) Color.BLACK else if(overdue || nextMonth) 0xFFFF8A91.toInt() else muted).apply { gravity=Gravity.CENTER })
+            val lp=android.widget.GridLayout.LayoutParams().apply {
+                width=0; height=esDp(act,64)
+                columnSpec=android.widget.GridLayout.spec(index%columns,1f)
+                rowSpec=android.widget.GridLayout.spec(index/columns)
+                setMargins(esDp(act,3),esDp(act,3),esDp(act,3),esDp(act,3))
+            }
+            monthGrid.addView(cell,lp)
+        }
+    }
+    updateMonths()
+
+    val paidTitle=esText(act,"تعداد اقساط پرداخت‌شده",13f,muted).apply { setPadding(esDp(act,4),esDp(act,20),esDp(act,4),esDp(act,8)) }
+    body.addView(paidTitle)
+    val paidCard=LinearLayout(act).apply { orientation=LinearLayout.VERTICAL; background=esBg(group,esDp(act,18)); setPadding(esDp(act,14),esDp(act,4),esDp(act,14),esDp(act,4)) }
+    paidCard.addView(paidRow)
+    paidCard.addView(esText(act,"با تغییر این عدد، ماه‌های پرداخت‌شده‌ی بالا هم به‌روز می‌شوند.",11f,muted).apply { setPadding(0,0,0,esDp(act,8)) })
+    body.addView(paidCard)
+
+    val reminderTitle=esText(act,"یادآورهای قسط",13f,muted).apply { setPadding(esDp(act,4),esDp(act,20),esDp(act,4),esDp(act,8)) }
     body.addView(reminderTitle)
     val reminders=LinearLayout(act).apply { orientation=LinearLayout.VERTICAL; background=esBg(group,esDp(act,18)); setPadding(esDp(act,14),esDp(act,4),esDp(act,14),esDp(act,4)) }
     fun reminderRow(text:String, glyph:String, initial:Boolean, enabled:Boolean=true, changed:(Boolean)->Unit) {
@@ -350,20 +423,20 @@ internal fun MainActivity.showInstallmentEditSheet(
     }
     save.text = if(isNew) "ثبت قسط" else "ذخیره تغییرات"
     delete.visibility = if(isNew) View.GONE else View.VISIBLE
-    footer.addView(save,LinearLayout.LayoutParams(0,esDp(act,50),1f).apply { marginEnd=esDp(act,6) })
-    footer.addView(delete,LinearLayout.LayoutParams(0,esDp(act,50),1f).apply { marginStart=esDp(act,6) })
+    footer.addView(save,LinearLayout.LayoutParams(0,esDp(act,54),1.5f).apply { marginEnd=esDp(act,6) })
+    footer.addView(delete,LinearLayout.LayoutParams(0,esDp(act,54),1f).apply { marginStart=esDp(act,6) })
     root.addView(footer)
 
     fun dirty(): Boolean = if(isNew) {
         provider.isNotBlank() || titleEdit.text.toString().isNotBlank() ||
             amount.text.toString().isNotBlank() || total != 1 || paid != 0 ||
-            due.text.toString().trim() != initialDueText || !remindBefore || !remindDue || !remindAfter ||
+            dueTs != initialDueTs || !remindBefore || !remindDue || !remindAfter ||
             categoryId != initialCategoryId
     } else {
         provider != inst!!.provider || titleEdit.text.toString().trim() != inst!!.title ||
             amount.text.toString().replace(",","").trim().toLongOrNull() != inst!!.instAmount ||
             total != inst!!.totalCount || paid != inst!!.paidCount ||
-            due.text.toString().trim() != Jalali.formatIso(inst!!.firstDueTs).substringBefore(" ") ||
+            dueTs != inst!!.firstDueTs ||
             remindBefore != inst!!.remindBefore || remindDue != inst!!.remindDue ||
             remindAfter != inst!!.remindAfter || categoryId != inst!!.categoryId
     }
@@ -419,14 +492,14 @@ internal fun MainActivity.showInstallmentEditSheet(
     save.setOnClickListener {
         val name=titleEdit.text.toString().trim()
         val amt=amount.text.toString().replace(",","").trim().toLongOrNull() ?: 0L
-        val dueTs=Jalali.parseIso(due.text.toString().trim())
-        if(provider.isBlank() || name.isBlank() || amt<=0L || amt>Long.MAX_VALUE/total.toLong() || total !in 1..36 || paid !in 0..total || dueTs==null) {
+        val selectedDueTs=dueTs
+        if(provider.isBlank() || name.isBlank() || amt<=0L || amt>Long.MAX_VALUE/total.toLong() || total !in 1..36 || paid !in 0..total || selectedDueTs<=0L) {
             toast("اطلاعات قسط کامل یا معتبر نیست"); return@setOnClickListener
         }
         val stored = if(isNew) {
-            ExtraDb.addInst(act,provider,name,amt,total,dueTs,30,categoryId,remindBefore,remindDue,remindAfter,paid) > 0L
+            ExtraDb.addInst(act,provider,name,amt,total,selectedDueTs,30,categoryId,remindBefore,remindDue,remindAfter,paid) > 0L
         } else {
-            ExtraDb.updateInst(act,inst!!.id,provider,name,amt,total,paid,dueTs,30,
+            ExtraDb.updateInst(act,inst!!.id,provider,name,amt,total,paid,selectedDueTs,30,
                 inst!!.paymentAccount,remindBefore,remindDue,remindAfter,categoryId)
         }
         if(stored) {
