@@ -103,7 +103,7 @@ private class RollingWordView(c: Context) : FrameLayout(c) {
         clipToPadding = true
         tv = TextView(c).apply {
             setTextColor(ReportTokens.text)
-            textSize = 44f
+            textSize = 44
             setTypeface(fontTextLocal(c, 700))
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             includeFontPadding = false
@@ -133,7 +133,7 @@ private class RollingWordView(c: Context) : FrameLayout(c) {
         val old = tv
         val newTv = TextView(context).apply {
             setTextColor(ReportTokens.text)
-            textSize = 44f
+            textSize = 44
             setTypeface(fontTextLocal(context, 700))
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             includeFontPadding = false
@@ -289,13 +289,13 @@ internal class ReportScreen(private val act: MainActivity) {
         }
         val upArrow = TextView(act).apply {
             text = "▲"
-            textSize = 11f
+            textSize = PoolTypography.CAPTION
             typeface = act.fontSpaceMono()
             setTextColor(ReportTokens.red)
         }
         val downArrow = TextView(act).apply {
             text = "▼"
-            textSize = 11f
+            textSize = PoolTypography.CAPTION
             typeface = act.fontSpaceMono()
             setTextColor(ReportTokens.muted)
         }
@@ -317,7 +317,7 @@ internal class ReportScreen(private val act: MainActivity) {
 
         rangeTv = TextView(act).apply {
             setTextColor(Color.parseColor("#E8E8E8"))
-            textSize = 21f
+            textSize = PoolTypography.TITLE
             typeface = act.fontText(400)
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             gravity = Gravity.CENTER
@@ -430,7 +430,7 @@ internal class ReportScreen(private val act: MainActivity) {
         })
 
         // Same hero typography as Home; preserve it across period changes.
-        val heroNum = act.hero(fmtNum(heroValue()), 52f, ReportTokens.text).apply {
+        val heroNum = act.hero(fmtNum(heroValue()), PoolTypography.HERO, ReportTokens.text).apply {
             layoutDirection = View.LAYOUT_DIRECTION_LTR
             gravity = Gravity.RIGHT
             setPadding(0, dp(act, 2), 0, dp(act, 2))
@@ -971,7 +971,7 @@ internal class ReportScreen(private val act: MainActivity) {
         root.addView(TextView(act).apply {
             text = "حساب"
             setTextColor(ReportTokens.muted)
-            textSize = 14f
+            textSize = PoolTypography.BODY
             typeface = act.fontText(400)
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             setPadding(0, dp(act, 10), 0, dp(act, 4))
@@ -994,7 +994,7 @@ internal class ReportScreen(private val act: MainActivity) {
             )
             row.addView(TextView(act).apply {
                 text = opt.second
-                textSize = 20f
+                textSize = PoolTypography.TITLE
                 typeface = act.fontText(400)
                 setTextColor(if (selected) ReportTokens.text else Color.parseColor("#9A9A9A"))
                 layoutDirection = View.LAYOUT_DIRECTION_RTL
