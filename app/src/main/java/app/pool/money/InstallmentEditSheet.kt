@@ -545,6 +545,8 @@ internal fun MainActivity.showInstallmentEditSheet(
         currencyLabel.textSize=13f
         amountRow.setPadding(0,0,0,0)
         body.addView(amountRow,LinearLayout.LayoutParams(-1,-2))
+        // Nudge the amount and its currency slightly lower without shifting surrounding sections.
+        amountRow.translationY=esDp(act,3).toFloat()
         // Horizontal service chips directly below the amount, without an extra heading.
         body.addView(providerScroll,LinearLayout.LayoutParams(-1,esDp(act,44)).apply { topMargin=esDp(act,16) })
         titleWrap.removeAllViews()
