@@ -273,12 +273,21 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
     body.addView(amtRow)
 
     val jd = Jalali.fromMillis(t.ts)
-    val dtText = "${Jalali.weekdayFa(t.ts)} ${jd.jd} ${Jalali.monthName(jd.jm)} ${jd.jy} · ${Jalali.formatTime(t.ts)}"
+    val dateText = "${Jalali.weekdayFa(t.ts)} ${jd.jd} ${Jalali.monthName(jd.jm)} ${jd.jy}"
+    val timeText = Jalali.formatTime(t.ts)
     val dtRow = LinearLayout(this)
     dtRow.orientation = LinearLayout.HORIZONTAL
     dtRow.gravity = Gravity.CENTER_VERTICAL
     dtRow.layoutDirection = View.LAYOUT_DIRECTION_RTL
-    dtRow.addView(nativeTxt(dtText, PoolTypography.BODY, NC.MUTED, 400).apply { gravity = Gravity.RIGHT })
+    fun dateTimePart(value: String) = nativeTxt(value, PoolTypography.BODY, NC.MUTED, 400).apply {
+        gravity = Gravity.CENTER
+        includeFontPadding = false
+    }
+    dtRow.addView(dateTimePart(dateText))
+    dtRow.addView(dateTimePart(" · ").apply {
+        setPadding(dp(act, 3), 0, dp(act, 3), 0)
+    })
+    dtRow.addView(dateTimePart(timeText))
     body.addView(dtRow, LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT,
         LinearLayout.LayoutParams.WRAP_CONTENT
