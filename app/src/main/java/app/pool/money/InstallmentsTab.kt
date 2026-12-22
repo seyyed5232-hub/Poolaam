@@ -241,12 +241,12 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             gravity = Gravity.LEFT
             addView(TextView(act).apply {
                 text = days?.let { iFa(kotlin.math.abs(it.toLong())) } ?: "—"
-                textSize = 44f; typeface = android.graphics.Typeface.create(act.fontMono(), android.graphics.Typeface.BOLD); setTextColor(ReportTokens.red)
+                textSize = 44f; typeface = android.graphics.Typeface.create(act.fontMono(), android.graphics.Typeface.BOLD); setTextColor(Color.parseColor("#D71921"))
                 gravity = Gravity.LEFT
             }, LinearLayout.LayoutParams(-1, -2))
             addView(TextView(act).apply {
                 text = when { days == null -> "سررسید"; days < 0 -> "روز گذشته"; days == 0 -> "امروز"; else -> "روز دیگر" }
-                textSize = 16f; setTextColor(ReportTokens.red); typeface = act.fontText(400)
+                textSize = 16f; setTextColor(Color.parseColor("#D71921")); typeface = act.fontText(400)
                 gravity = Gravity.LEFT
             }, LinearLayout.LayoutParams(-1, -2))
         })
@@ -259,7 +259,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         val count = 5
         repeat(count) { index ->
             amountRow.addView(View(act).apply {
-                background = roundBg(if (index < (days ?: 0).coerceIn(0, 5)) ReportTokens.red else Color.rgb(68,68,68), 0, 2)
+                background = roundBg(if (index < (days ?: 0).coerceIn(0, 5)) Color.parseColor("#D71921") else Color.rgb(68,68,68), 0, 2)
             }, LinearLayout.LayoutParams(iDp(act, 9f), iDp(act, 9f)).apply { marginEnd = iDp(act, 4f) })
         }
         amountRow.addView(TextView(act).apply {
