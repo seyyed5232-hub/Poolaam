@@ -1,6 +1,5 @@
 package app.pool.money
 
-import android.app.AlertDialog
 import android.app.Dialog
 import android.animation.ValueAnimator
 import android.graphics.Color
@@ -85,14 +84,14 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
     val dlg=Dialog(this)
     dlg.requestWindowFeature(Window.FEATURE_NO_TITLE)
     val white=ReportTokens.text; val muted=ReportTokens.muted
-    val dark=Color.BLACK; val group=ReportTokens.card; val chip=NC.CHIP
+    val dark=Color.parseColor("#0E0E0E"); val group=ReportTokens.card; val chip=NC.CHIP
     val red=ReportTokens.red
-    val sheetBg=GradientDrawable().apply { setColor(dark); cornerRadii=floatArrayOf(esDp(act,28).toFloat(),esDp(act,28).toFloat(),esDp(act,28).toFloat(),esDp(act,28).toFloat(),0f,0f,0f,0f) }
-    val root=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; background=sheetBg; setPadding(esDp(act,18),esDp(act,7),esDp(act,18),esDp(act,12)); clipToOutline=true }
+    val sheetBg=GradientDrawable().apply { setColor(dark); cornerRadii=floatArrayOf(esDp(act,22).toFloat(),esDp(act,22).toFloat(),esDp(act,22).toFloat(),esDp(act,22).toFloat(),0f,0f,0f,0f) }
+    val root=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; background=sheetBg; setPadding(esDp(act,18),esDp(act,10),esDp(act,18),esDp(act,18)); clipToOutline=true }
     val handleArea=FrameLayout(this)
     val handle=View(this).apply { background=esBg(ReportTokens.handle,esDp(act,2)) }
-    handleArea.addView(handle,FrameLayout.LayoutParams(esDp(act,38),esDp(act,4),Gravity.CENTER))
-    root.addView(handleArea,LinearLayout.LayoutParams(-1,esDp(act,26)))
+    handleArea.addView(handle,FrameLayout.LayoutParams(esDp(act,36),esDp(act,3),Gravity.CENTER))
+    root.addView(handleArea,LinearLayout.LayoutParams(-1,esDp(act,20)))
 
     var provider=inst.provider
     var categoryId=inst.categoryId ?: ExtraDb.installmentCategories(act).firstOrNull { it.name.equals(inst.provider, true) }?.id
@@ -274,15 +273,15 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
             val targetX=if(checked) (switchW-knobW-inset-inset).toFloat() else 0f
             val startX=knob.translationX
             android.animation.ValueAnimator.ofFloat(startX,targetX).apply {
-                duration=220L
-                interpolator=android.view.animation.PathInterpolator(0.2f,0f,0f,1f)
+                duration=300L
+                interpolator=android.view.animation.PathInterpolator(0.18f,0.88f,0.24f,1f)
                 addUpdateListener { a -> knob.translationX=a.animatedValue as Float }
                 start()
             }
             val from=if(checked) Color.rgb(48,48,48) else white
             val to=if(checked) white else Color.rgb(48,48,48)
             android.animation.ValueAnimator.ofObject(android.animation.ArgbEvaluator(),from,to).apply {
-                duration=220L
+                duration=300L
                 addUpdateListener { a -> track.background=esBg(a.animatedValue as Int,esDp(act,9)) }
                 start()
             }
@@ -329,11 +328,11 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
         isDismissing=true
         val h=root.height.coerceAtLeast(esDp(act,400)).toFloat()
         root.animate().cancel()
-        root.animate().translationY(h).alpha(0f).setDuration(220L)
-            .setInterpolator(PathInterpolator(0.3f,0.8f,0.3f,1f))
+        root.animate().translationY(h).alpha(0f).setDuration(300L)
+            .setInterpolator(PathInterpolator(0.18f,0.88f,0.24f,1f))
             .withEndAction { dlg.dismiss() }.start()
-        ValueAnimator.ofFloat(dlg.window?.attributes?.dimAmount ?: 0.60f,0f).apply {
-            duration=220L
+        ValueAnimator.ofFloat(dlg.window?.attributes?.dimAmount ?: 0.65f,0f).apply {
+            duration=300L
             addUpdateListener { a ->
                 dlg.window?.let { w ->
                     val lp=w.attributes
@@ -345,10 +344,10 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
         }
     }
     fun restoreSheet() {
-        root.animate().translationY(0f).alpha(1f).setDuration(180L)
-            .setInterpolator(PathInterpolator(0.2f,0f,0f,1f)).start()
-        ValueAnimator.ofFloat(dlg.window?.attributes?.dimAmount ?: 0f,0.60f).apply {
-            duration=180L
+        root.animate().translationY(0f).alpha(1f).setDuration(260L)
+            .setInterpolator(PathInterpolator(0.18f,0.88f,0.24f,1f)).start()
+        ValueAnimator.ofFloat(dlg.window?.attributes?.dimAmount ?: 0f,0.65f).apply {
+            duration=260L
             addUpdateListener { a ->
                 dlg.window?.let { w ->
                     val lp=w.attributes
@@ -361,11 +360,15 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
     }
     fun closeSheet(force:Boolean=false) {
         if(isDismissing) return
-        if(!force && dirty() && !saved) AlertDialog.Builder(act).setTitle("تغییرات ذخیره نشده")
-            .setMessage("اگر خارج شوی، تغییرات انجام‌شده از بین می‌روند.")
-            .setNegativeButton("ادامه ویرایش") { _,_ -> restoreSheet() }
-            .setPositiveButton("دور ریختن") { _,_ -> animateDismiss() }.show()
-        else animateDismiss()
+        if(!force && dirty() && !saved) {
+            act.showNothingConfirm(
+                "تغییرات ذخیره نشده",
+                message = "اگر خارج شوی، تغییرات انجام‌شده از بین می‌روند.",
+                positive = "دور ریختن",
+                negative = "ادامه ویرایش",
+                onNegative = { restoreSheet() }
+            ) { animateDismiss() }
+        } else animateDismiss()
     }
     save.setOnClickListener {
         val name=titleEdit.text.toString().trim()
@@ -380,10 +383,14 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
         } else toast("ذخیره تغییرات انجام نشد")
     }
     delete.setOnClickListener {
-        AlertDialog.Builder(act).setTitle("حذف قسط").setMessage("«"+inst.title+"» از فهرست اقساط حذف شود؟ این کار قابل بازگشت نیست.")
-            .setNegativeButton("انصراف",null).setPositiveButton("حذف") { _,_ ->
-                if(ExtraDb.deleteInst(act,inst.id)) { animateDismiss(); toast("قسط حذف شد"); refresh(true) } else toast("حذف قسط انجام نشد")
-            }.show()
+        act.showNothingConfirm(
+            "حذف قسط",
+            message = "«"+inst.title+"» از فهرست اقساط حذف شود؟ این کار قابل بازگشت نیست.",
+            positive = "حذف",
+            negative = "انصراف"
+        ) {
+            if(ExtraDb.deleteInst(act,inst.id)) { animateDismiss(); toast("قسط حذف شد"); refresh(true) } else toast("حذف قسط انجام نشد")
+        }
     }
 
     var downY=0f
@@ -417,7 +424,7 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
                     val w=dlg.window
                     if(w!=null) {
                         val lp=w.attributes
-                        lp.dimAmount=0.60f*(1f-progress)
+                        lp.dimAmount=0.65f*(1f-progress)
                         w.attributes=lp
                     }
                 }
@@ -435,10 +442,10 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
                     dragging=false
                     if(shouldDismiss) closeSheet()
                     else {
-                        root.animate().translationY(0f).alpha(1f).setDuration(180L)
-                            .setInterpolator(PathInterpolator(0.2f,0f,0f,1f)).start()
-                        ValueAnimator.ofFloat(dlg.window?.attributes?.dimAmount ?: 0f,0.60f).apply {
-                            duration=180L
+                        root.animate().translationY(0f).alpha(1f).setDuration(260L)
+                            .setInterpolator(PathInterpolator(0.18f,0.88f,0.24f,1f)).start()
+                        ValueAnimator.ofFloat(dlg.window?.attributes?.dimAmount ?: 0f,0.65f).apply {
+                            duration=260L
                             addUpdateListener { a ->
                                 dlg.window?.let { w ->
                                     val lp=w.attributes
@@ -465,7 +472,7 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
         setLayout(WindowManager.LayoutParams.MATCH_PARENT,(act.resources.displayMetrics.heightPixels*0.92f).toInt())
         setGravity(Gravity.BOTTOM)
         addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-        attributes=attributes.apply { dimAmount=0.60f }
+        attributes=attributes.apply { dimAmount=0.65f }
         setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
     }
     dlg.setCancelable(false)
@@ -482,9 +489,9 @@ internal fun MainActivity.showInstallmentEditSheet(inst: ExtraDb.Inst) {
             lp.dimAmount=0f
             w.attributes=lp
         }
-        root.animate().translationY(0f).alpha(1f).setDuration(300L)
-            .setInterpolator(PathInterpolator(0.3f,0.8f,0.3f,1f)).start()
-        ValueAnimator.ofFloat(0f,0.60f).apply {
+        root.animate().translationY(0f).alpha(1f).setDuration(360L)
+            .setInterpolator(PathInterpolator(0.18f,0.88f,0.24f,1f)).start()
+        ValueAnimator.ofFloat(0f,0.65f).apply {
             duration=300L
             addUpdateListener { a ->
                 dlg.window?.let { w ->
