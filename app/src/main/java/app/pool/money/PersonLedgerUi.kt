@@ -142,17 +142,17 @@ internal fun MainActivity.buildDebtClaimSection(target: LinearLayout, isClaim: B
     val today = ledgerStart(System.currentTimeMillis())
     val dueDays = open.mapNotNull { e -> e.dueAt?.let { ledgerDays(today,it) }?.takeIf { it in -7..30 } }.toSet()
 
-    val hero = LinearLayout(this).apply {
+    val heroBlock = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL
         setPadding(0,ledgerDp(this@buildDebtClaimSection,18f),0,ledgerDp(this@buildDebtClaimSection,15f))
     }
-    hero.addView(ledgerText(if (isClaim) "جمع طلب‌هات" else "جمع بدهی‌هات",13f,LEDGER_MUTED))
-    hero.addView(hero(String.format(Locale.US,"%,d",total),64f,Color.WHITE).apply {
+    heroBlock.addView(ledgerText(if (isClaim) "جمع طلب‌هات" else "جمع بدهی‌هات",13f,LEDGER_MUTED))
+    heroBlock.addView(hero(String.format(Locale.US,"%,d",total),64f,Color.WHITE).apply {
         gravity = Gravity.RIGHT
         setPadding(0,ledgerDp(this@buildDebtClaimSection,3f),0,0)
     })
-    hero.addView(ledgerText("تومان · " + ledgerFa(people) + " نفر " + if (isClaim) "بدهکارت" else "طلبکارت",13f,LEDGER_MUTED))
-    target.addView(hero)
+    heroBlock.addView(ledgerText("تومان · " + ledgerFa(people) + " نفر " + if (isClaim) "بدهکارت" else "طلبکارت",13f,LEDGER_MUTED))
+    target.addView(heroBlock)
 
     target.addView(ledgerText("سررسیدهای ۳۰ روز آینده",12f,LEDGER_MUTED).apply {
         setPadding(0,ledgerDp(this@buildDebtClaimSection,9f),0,ledgerDp(this@buildDebtClaimSection,5f))
