@@ -146,6 +146,27 @@ internal fun MainActivity.showInstallmentPaymentSheet(
         addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         attributes = attributes.apply { dimAmount = 0.72f }
     }
+    // A short, eased entrance makes the bottom sheet feel softer without
+    // changing its layout or delaying interaction.
+    val motionOff = try {
+        android.provider.Settings.Global.getFloat(
+            contentResolver,
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f
+        ) == 0f
+    } catch (_: Throwable) { false }
+    if (!motionOff) {
+        root.alpha = 0f
+        root.translationY = ipsDp(this, 30f).toFloat()
+    }
     dialog.show()
     dialog.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
+    if (!motionOff) {
+        root.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .setDuration(340L)
+            .setInterpolator(android.view.animation.PathInterpolator(0.22f, 1f, 0.36f, 1f))
+            .start()
+    }
 }
