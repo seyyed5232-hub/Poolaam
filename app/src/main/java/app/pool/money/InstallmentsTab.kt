@@ -184,13 +184,10 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         textSize = 12f
         typeface = act.fontText(400)
     })
-    summaryCard.addView(TextView(act).apply {
-        text = iFmt(totalRemaining)
-        setTextColor(ReportTokens.text)
-        textSize = 50f
-        typeface = act.fontMono()
-        layoutDirection = View.LAYOUT_DIRECTION_LTR
-        gravity = Gravity.RIGHT
+    summaryCard.addView(MechanicalNumberView(
+        act, totalRemaining, 50f, ReportTokens.text, act.fontMono(),
+        letterSpacing = 0f, animateOnFirstDisplay = true
+    ).apply {
         setPadding(0, iDp(act, 5f), 0, 0)
     })
     summaryCard.addView(TextView(act).apply {
