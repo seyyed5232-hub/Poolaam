@@ -130,6 +130,128 @@ private class LedgerTimeline(context: android.content.Context, private val creat
     }
 }
 
+
+/** Empty state styled to match the animated installment empty state. */
+private fun MainActivity.buildPersonLedgerEmptyState(isClaim: Boolean): LinearLayout {
+    val root = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        layoutDirection = View.LAYOUT_DIRECTION_RTL
+        setPadding(0,ledgerDp(this@buildPersonLedgerEmptyState,26f),0,0)
+    }
+    val artwork = FrameLayout(this)
+    fun paper(color: Int, stroke: Int) = View(this).apply {
+        background = GradientDrawable().apply {
+            setColor(color)
+            setStroke(ledgerDp(this@buildPersonLedgerEmptyState,1f),stroke)
+            cornerRadius = ledgerDp(this@buildPersonLedgerEmptyState,8f).toFloat()
+        }
+    }
+    artwork.addView(paper(0xFF101010.toInt(),0xFF292929.toInt()),
+        FrameLayout.LayoutParams(ledgerDp(this,56f),ledgerDp(this,68f),Gravity.CENTER).apply {
+            leftMargin=ledgerDp(this@buildPersonLedgerEmptyState,9f)
+            topMargin=ledgerDp(this@buildPersonLedgerEmptyState,8f)
+        })
+    val front = LinearLayout(this).apply {
+        orientation=LinearLayout.VERTICAL
+        setPadding(ledgerDp(this@buildPersonLedgerEmptyState,12f),ledgerDp(this@buildPersonLedgerEmptyState,13f),ledgerDp(this@buildPersonLedgerEmptyState,12f),0)
+        background=ledgerRound(this@buildPersonLedgerEmptyState,0xFF151515.toInt(),8f,0xFF414141.toInt())
+    }
+    repeat(3) { index ->
+        front.addView(View(this).apply {
+            background=ledgerRound(this@buildPersonLedgerEmptyState,if(index==0) 0xFF555555.toInt() else 0xFF363636.toInt(),2f)
+        },LinearLayout.LayoutParams(ledgerDp(this,if(index==1) 30f else 22f),ledgerDp(this,2f)).apply {
+            bottomMargin=ledgerDp(this@buildPersonLedgerEmptyState,8f)
+        })
+    }
+    artwork.addView(front,FrameLayout.LayoutParams(ledgerDp(this,56f),ledgerDp(this,68f),Gravity.CENTER).apply {
+        rightMargin=ledgerDp(this@buildPersonLedgerEmptyState,8f)
+        bottomMargin=ledgerDp(this@buildPersonLedgerEmptyState,5f)
+    })
+    val marker = TextView(this).apply {
+        text=if(isClaim) "+" else "−"
+        textSize=18f
+        setTextColor(Color.WHITE)
+        typeface=fontMono()
+        gravity=Gravity.CENTER
+        includeFontPadding=false
+        background=GradientDrawable().apply {
+            shape=GradientDrawable.OVAL
+            setColor(0xFFE5202A.toInt())
+            setStroke(ledgerDp(this@buildPersonLedgerEmptyState,2f),0xFF151515.toInt())
+        }
+        elevation=ledgerDp(this@buildPersonLedgerEmptyState,3f).toFloat()
+    }
+    artwork.addView(marker,FrameLayout.LayoutParams(ledgerDp(this,28f),ledgerDp(this,28f),Gravity.TOP or Gravity.LEFT).apply {
+        leftMargin=ledgerDp(this@buildPersonLedgerEmptyState,70f)
+        topMargin=ledgerDp(this@buildPersonLedgerEmptyState,14f)
+    })
+    root.addView(artwork,LinearLayout.LayoutParams(ledgerDp(this,112f),ledgerDp(this,112f)))
+
+    var pulse: android.animation.ValueAnimator? = null
+    root.addOnAttachStateChangeListener(object: View.OnAttachStateChangeListener {
+        override fun onViewAttachedToWindow(v: View) {
+            if(pulse?.isRunning==true) return
+            val animationsOff=try {
+                android.provider.Settings.Global.getFloat(contentResolver,android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,1f)==0f
+            } catch (_: Throwable) { false }
+            if(animationsOff) return
+            pulse=android.animation.ValueAnimator.ofFloat(0.88f,1f).apply {
+                duration=1100L
+                repeatCount=android.animation.ValueAnimator.INFINITE
+                repeatMode=android.animation.ValueAnimator.REVERSE
+                addUpdateListener {
+                    val scale=it.animatedValue as Float
+                    marker.scaleX=scale
+                    marker.scaleY=scale
+                    marker.alpha=0.65f+(scale-0.88f)/0.12f*0.35f
+                }
+                start()
+            }
+        }
+        override fun onViewDetachedFromWindow(v: View) {
+            pulse?.cancel()
+            pulse=null
+        }
+    })
+
+    val headline=LinearLayout(this).apply {
+        orientation=LinearLayout.HORIZONTAL
+        gravity=Gravity.CENTER
+        layoutDirection=View.LAYOUT_DIRECTION_RTL
+        setPadding(0,ledgerDp(this@buildPersonLedgerEmptyState,18f),0,0)
+    }
+    fun part(value: String,color: Int)=TextView(this).apply {
+        text=value
+        setTextColor(color)
+        textSize=19f
+        typeface=fontText(400)
+        gravity=Gravity.CENTER
+        includeFontPadding=false
+    }
+    headline.addView(part("فعلاً خبری از ",0xFFEEEEEE.toInt()))
+    headline.addView(part(if(isClaim) "طلب" else "بدهی",0xFFE5202A.toInt()))
+    headline.addView(part(" نیست",0xFFEEEEEE.toInt()))
+    root.addView(headline)
+    root.addView(TextView(this).apply {
+        text=if(isClaim) "اولین طلبت رو از همین‌جا اضافه کن." else "اولین بدهی‌ات رو از همین‌جا اضافه کن."
+        setTextColor(0xFF777777.toInt())
+        textSize=12f
+        typeface=fontText(400)
+        gravity=Gravity.CENTER
+        textAlignment=View.TEXT_ALIGNMENT_CENTER
+        layoutDirection=View.LAYOUT_DIRECTION_RTL
+        setPadding(0,ledgerDp(this@buildPersonLedgerEmptyState,8f),0,0)
+    })
+    root.addView(View(this).apply {
+        background=ledgerRound(this@buildPersonLedgerEmptyState,0xFFE5202A.toInt(),2f)
+        alpha=0.9f
+    },LinearLayout.LayoutParams(ledgerDp(this,24f),ledgerDp(this,2f)).apply {
+        topMargin=ledgerDp(this@buildPersonLedgerEmptyState,18f)
+    })
+    return root
+}
+
 internal fun MainActivity.buildDebtClaimSection(target: LinearLayout, isClaim: Boolean, query: String = "") {
     target.removeAllViews()
     target.setPadding(0,0,0,ledgerDp(this,100f))
@@ -171,9 +293,16 @@ internal fun MainActivity.buildDebtClaimSection(target: LinearLayout, isClaim: B
         topMargin=ledgerDp(this@buildDebtClaimSection,3f); bottomMargin=ledgerDp(this@buildDebtClaimSection,17f)
     })
 
-    if (visible.isEmpty()) target.addView(ledgerText(
-        if(query.isNotBlank()) "موردی پیدا نشد." else if(isClaim) "هنوز طلبی ثبت نکرده‌ای." else "هنوز بدهی‌ای ثبت نکرده‌ای.",
-        13f,LEDGER_MUTED).apply { gravity=Gravity.CENTER; setPadding(0,ledgerDp(this@buildDebtClaimSection,32f),0,ledgerDp(this@buildDebtClaimSection,32f)) })
+    if (visible.isEmpty()) {
+        if (query.isNotBlank()) {
+            target.addView(ledgerText("موردی پیدا نشد.",13f,LEDGER_MUTED).apply {
+                gravity=Gravity.CENTER
+                setPadding(0,ledgerDp(this@buildDebtClaimSection,32f),0,ledgerDp(this@buildDebtClaimSection,32f))
+            })
+        } else if (entries.isEmpty()) {
+            target.addView(buildPersonLedgerEmptyState(this,isClaim))
+        }
+    }
     visible.forEach { e -> target.addView(personEntryCard(e,isClaim,false),LinearLayout.LayoutParams(-1,-2).apply {
         bottomMargin=ledgerDp(this@buildDebtClaimSection,12f)
     }) }
