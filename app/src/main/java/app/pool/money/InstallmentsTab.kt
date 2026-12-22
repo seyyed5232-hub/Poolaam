@@ -302,7 +302,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
             gravity = Gravity.LEFT
             addView(TextView(act).apply {
                 text = days?.let { iFa(kotlin.math.abs(it.toLong())) } ?: "—"
-                textSize = 46
+                textSize = 46f
                 typeface = act.fontText(600)
                 setTextColor(indicatorColor)
                 includeFontPadding = false
