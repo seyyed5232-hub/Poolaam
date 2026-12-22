@@ -184,7 +184,7 @@ class MainActivity : Activity() {
                 MotionEvent.ACTION_DOWN -> {
                     downX = ev.x
                     downY = ev.y
-                    gestureTarget = findTouchTarget(this, ev.x + scrollX, ev.y + scrollY)
+                    gestureTarget = findTouchTarget(this, ev.x, ev.y)
                     trackingSwipe = !isTouchTargetInteractive(gestureTarget)
                     // Let ScrollView and its children establish their normal touch handling.
                     super.onInterceptTouchEvent(ev)
