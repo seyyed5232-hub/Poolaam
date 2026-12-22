@@ -169,7 +169,9 @@ internal fun MainActivity.showInstallmentEditSheet(
     }
     body.addView(amountLabel)
     body.addView(amountRow)
-    val summary=esText(act,"",12f,muted).apply { typeface=act.fontText(400); gravity=Gravity.RIGHT; setPadding(0,esDp(act,12),0,esDp(act,12)) }
+    val summaryLabel=esText(act,"",12f,muted).apply { typeface=act.fontText(400); gravity=Gravity.RIGHT }
+    val summaryValue=esText(act,"",13f,white).apply { typeface=act.fontMono(); gravity=Gravity.LEFT }
+    val summary=LinearLayout(act).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; gravity=Gravity.CENTER_VERTICAL; setPadding(esDp(act,4),esDp(act,12),esDp(act,4),esDp(act,12)); addView(summaryLabel,LinearLayout.LayoutParams(0,-2,1f)); addView(summaryValue,LinearLayout.LayoutParams(-2,-2)) }
     var dueTs=initialDueTs
     var updateMonths: () -> Unit = {}
     fun updateProgress() {
@@ -180,10 +182,8 @@ internal fun MainActivity.showInstallmentEditSheet(
         val remainingValue=saturatingMultiplyNonNegative(currentAmount,remaining.toLong())
         var lastDue=dueTs
         try { repeat((total-1).coerceAtLeast(0)) { lastDue=advanceInstallmentDue(lastDue,30,inst?.anchorDay ?: 0) } } catch (_: Throwable) { lastDue=dueTs }
-        summary.text=if(isNew)
-            esNumericText(act,"جمع خرید · تا "+Jalali.formatShort(lastDue)+"   "+String.format("%,d",totalValue))
-        else
-            esNumericText(act,"مانده   "+String.format("%,d",remainingValue))
+        summaryLabel.text=if(isNew) "جمع خرید · تا "+Jalali.formatShort(lastDue) else "مانده"
+        summaryValue.text=esNumericText(act,String.format("%,d",if(isNew) totalValue else remainingValue))
         updateMonths()
     }
     updateProgress()
@@ -297,7 +297,8 @@ internal fun MainActivity.showInstallmentEditSheet(
             }
         }
     }
-    fields.addView(LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; setPadding(0,esDp(act,10),0,esDp(act,10)); addView(label("سررسید بعدی","calendar"),LinearLayout.LayoutParams(0,-2,1f)); due.gravity=Gravity.LEFT or Gravity.CENTER_VERTICAL; due.setPadding(esDp(act,4),0,0,0); addView(due,LinearLayout.LayoutParams(0,esDp(act,42),1f)) })
+    val dueRow=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; setPadding(0,esDp(act,10),0,esDp(act,10)); addView(label(if(isNew) "اولین سررسید" else "سررسید بعدی","calendar"),LinearLayout.LayoutParams(0,-2,1f)); due.gravity=Gravity.LEFT or Gravity.CENTER_VERTICAL; due.setPadding(esDp(act,4),0,0,0); addView(due,LinearLayout.LayoutParams(0,esDp(act,42),1f)) }
+    fields.addView(dueRow)
     divider()
 
     if(isNew) {
@@ -318,7 +319,7 @@ internal fun MainActivity.showInstallmentEditSheet(
         totalRow.setPadding(0,esDp(act,12),0,esDp(act,12))
     }
 
-    body.addView(fields,LinearLayout.LayoutParams(-1,-2).apply { topMargin=esDp(act,16) })
+    // The form hierarchy is assembled below in separate new/edit layouts.
 
     val monthSection=LinearLayout(act).apply { orientation=LinearLayout.VERTICAL; visibility=if(isNew) View.GONE else View.VISIBLE }
     val monthGrid=android.widget.GridLayout(act).apply { columnCount=3; layoutDirection=View.LAYOUT_DIRECTION_RTL }
@@ -368,8 +369,7 @@ internal fun MainActivity.showInstallmentEditSheet(
         }
     }
     updateMonths()
-    body.addView(monthSection,body.indexOfChild(fields),LinearLayout.LayoutParams(-1,-2).apply { topMargin=esDp(act,12) })
-    if(isNew) body.addView(summary,body.indexOfChild(fields)+1) else body.addView(summary,body.indexOfChild(fields))
+
 
     val paidTitle=esText(act,"تعداد اقساط پرداخت‌شده",13f,muted).apply { setPadding(esDp(act,4),esDp(act,20),esDp(act,4),esDp(act,8)) }
     body.addView(paidTitle)
@@ -427,6 +427,111 @@ internal fun MainActivity.showInstallmentEditSheet(
     reminderRow("روز سررسید","bell",remindDue){remindDue=it}
     reminderRow("یک روز بعد، اگر پرداخت نشده","bell",remindAfter){remindAfter=it}
     body.addView(reminders)
+
+    // Rebuild the visible hierarchy to follow the supplied HTML reference.
+    body.removeAllViews()
+    fields.removeAllViews()
+    providerRow.removeView(addCategory)
+    if (isNew) {
+        header.removeAllViews()
+        headerText.removeAllViews()
+        headerText.addView(esText(act,"قسط تازه",22f,white,true))
+        headerText.addView(esText(act,"افزودن قسط جدید",12f,muted).apply { setPadding(0,esDp(act,4),0,0) })
+        header.addView(headerText,LinearLayout.LayoutParams(-1,-2))
+        fields.background=null
+        fields.setPadding(0,0,0,0)
+        body.addView(header)
+        body.addView(amountLabel)
+        body.addView(amountRow)
+        body.addView(esText(act,"سرویس",12f,muted).apply { setPadding(0,esDp(act,16),0,esDp(act,8)) })
+        body.addView(providerScroll,LinearLayout.LayoutParams(-1,esDp(act,42)))
+        titleWrap.removeAllViews()
+        titleWrap.orientation=LinearLayout.VERTICAL
+        titleWrap.setPadding(0,esDp(act,14),0,0)
+        titleWrap.addView(esText(act,"چی خریدی؟",13f,muted).apply { setPadding(0,0,0,esDp(act,6)) })
+        titleEdit.background=esBg(chip,esDp(act,14))
+        titleEdit.setPadding(esDp(act,14),0,esDp(act,14),0)
+        titleWrap.addView(titleEdit,LinearLayout.LayoutParams(-1,esDp(act,48)))
+        body.addView(titleWrap)
+        body.addView(totalRow)
+        body.addView(dueRow)
+        val summaryDivider=View(act).apply {
+            background=android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.TRANSPARENT)
+                setStroke(esDp(act,1),Color.rgb(65,65,65),esDp(act,4).toFloat(),esDp(act,4).toFloat())
+            }
+        }
+        body.addView(summaryDivider,LinearLayout.LayoutParams(-1,esDp(act,1)).apply { topMargin=esDp(act,10) })
+        body.addView(summary)
+    } else {
+        header.removeAllViews()
+        headerText.removeAllViews()
+        header.addView(esText(act,inst!!.title,22f,white,true),LinearLayout.LayoutParams(0,-2,1f))
+        header.addView(esText(act,"ویرایش قسط",13f,muted),LinearLayout.LayoutParams(-2,-2))
+        body.addView(header)
+        val editSubline=LinearLayout(act).apply {
+            orientation=LinearLayout.HORIZONTAL
+            layoutDirection=View.LAYOUT_DIRECTION_RTL
+            gravity=Gravity.CENTER_VERTICAL
+            setPadding(0,esDp(act,5),0,0)
+            addView(esText(act,provider,12f,muted),LinearLayout.LayoutParams(0,-2,1f))
+            addView(esText(act,"قسط اول از ${total.toPersianDigits()}",12f,muted))
+        }
+        body.addView(editSubline)
+        body.addView(amountRow,LinearLayout.LayoutParams(-1,-2).apply { topMargin=esDp(act,12) })
+        val dueMeta=esText(act,"سررسید "+Jalali.formatShort(dueTs),12f,muted).apply { setPadding(0,esDp(act,2),0,esDp(act,12)) }
+        body.addView(dueMeta)
+        due.setOnClickListener {
+            act.showJalaliDatePicker(dueTs) { selected ->
+                dueTs=selected
+                due.text=Jalali.formatIso(selected).substringBefore(" ")
+                dueMeta.text="سررسید "+Jalali.formatShort(selected)
+                updateProgress()
+            }
+        }
+        body.addView(monthSection,LinearLayout.LayoutParams(-1,-2).apply { topMargin=esDp(act,4) })
+        body.addView(summary)
+        fields.background=esBg(group,esDp(act,18))
+        fields.setPadding(esDp(act,14),esDp(act,6),esDp(act,14),esDp(act,6))
+        fields.addView(titleWrap); divider()
+        val providerValue=esText(act,provider.ifBlank { "انتخاب سرویس" },15f,white).apply { gravity=Gravity.LEFT or Gravity.CENTER_VERTICAL }
+        val providerField=LinearLayout(act).apply {
+            orientation=LinearLayout.HORIZONTAL
+            gravity=Gravity.CENTER_VERTICAL
+            layoutDirection=View.LAYOUT_DIRECTION_RTL
+            setPadding(0,esDp(act,9),0,esDp(act,9))
+            addView(esText(act,"سرویس",14f,muted),LinearLayout.LayoutParams(0,-2,1f))
+            addView(providerValue,LinearLayout.LayoutParams(-2,esDp(act,42)))
+            addView(esText(act,"‹",22f,muted).apply { gravity=Gravity.CENTER; setPadding(esDp(act,8),0,0,0) })
+            isClickable=true
+            setOnClickListener {
+                val cats=availableCategories
+                if(cats.isNotEmpty()) android.app.AlertDialog.Builder(act)
+                    .setTitle("انتخاب سرویس")
+                    .setItems(cats.map { it.name }.toTypedArray()) { _, which ->
+                        val chosen=cats[which]
+                        categoryId=chosen.id
+                        provider=chosen.name
+                        providerValue.text=chosen.name
+                        editSubline.getChildAt(0).let { if(it is TextView) it.text=chosen.name }
+                    }.show()
+            }
+        }
+        fields.addView(providerField); divider()
+        fields.addView(totalRow); divider()
+        fields.addView(dueRow)
+        body.addView(fields,LinearLayout.LayoutParams(-1,-2).apply { topMargin=esDp(act,14) })
+        body.addView(paidTitle)
+        body.addView(paidCard)
+        body.addView(reminderTitle)
+        body.addView(reminders)
+    }
+    if(isNew) {
+        body.addView(paidTitle)
+        body.addView(paidCard)
+        body.addView(reminderTitle)
+        body.addView(reminders)
+    }
     scroll.addView(body)
     root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
 
