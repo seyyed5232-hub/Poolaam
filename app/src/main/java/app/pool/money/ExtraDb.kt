@@ -402,7 +402,8 @@ object ExtraDb {
     fun addInst(
         c: Context, provider: String, title: String, instAmount: Long,
         totalCount: Int, firstDueTs: Long, intervalDays: Int = 30,
-        categoryId: Long? = null
+        categoryId: Long? = null,
+        remindBefore: Boolean = true, remindDue: Boolean = true, remindAfter: Boolean = true
     ): Long {
         require(provider.isNotBlank() && title.isNotBlank())
         require(instAmount > 0L && totalCount in 1..36)
@@ -429,9 +430,9 @@ object ExtraDb {
             if (resolvedCategoryId != null) put("category_id", resolvedCategoryId)
             put("active", 1)
             // Explicit values also cover databases whose original column default was 0.
-            put("remind_before", 1)
-            put("remind_due", 1)
-            put("remind_after", 1)
+            put("remind_before", if (remindBefore) 1 else 0)
+            put("remind_due", if (remindDue) 1 else 0)
+            put("remind_after", if (remindAfter) 1 else 0)
         }
         val id = db(c).insert("installments", null, cv)
         if (id > 0L) InstallmentReminderScheduler.scheduleFor(c, id)
