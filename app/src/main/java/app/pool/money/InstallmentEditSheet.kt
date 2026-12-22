@@ -29,7 +29,7 @@ private fun esDp(c: android.content.Context, n: Int) = (n * c.resources.displayM
 private fun esDp(c: android.content.Context, n: Float) = (n * c.resources.displayMetrics.density + 0.5f).toInt() // fractional dp for vector stroke widths
 private fun esBg(color: Int, radius: Int) = GradientDrawable().apply { setColor(color); cornerRadius = radius.toFloat() }
 private fun esText(c: android.content.Context, value: String, size: Float, color: Int, bold: Boolean = false) =
-    TextView(c).apply { text=value; textSize=size; setTextColor(color); typeface=try { c.fontText(if(bold) 700 else 400) } catch (_: Throwable) { Typeface.create("sans-serif", Typeface.NORMAL) }; includeFontPadding=false; gravity=Gravity.CENTER_VERTICAL }
+    TextView(c).apply { text=value; textSize=size; setTextColor(color); typeface=try { c.fontText(400) } catch (_: Throwable) { Typeface.create("sans-serif", Typeface.NORMAL) }; includeFontPadding=false; gravity=Gravity.CENTER_VERTICAL }
 
 private fun esNumericText(c: android.content.Context, value: String): CharSequence {
     val result = SpannableString(value)
@@ -109,6 +109,7 @@ internal fun MainActivity.showInstallmentEditSheet(
     var remindDue=inst?.remindDue ?: true
     var remindAfter=inst?.remindAfter ?: true
     var editProgressLabel: TextView? = null
+    var paidRowCaption: TextView? = null
 
     val scroll=ScrollView(this).apply { isVerticalScrollBarEnabled=false; clipToPadding=false }
     val body=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; setPadding(0,esDp(act,8),0,esDp(act,18)) }
@@ -185,6 +186,7 @@ internal fun MainActivity.showInstallmentEditSheet(
         try { repeat((total-1).coerceAtLeast(0)) { lastDue=advanceInstallmentDue(lastDue,30,inst?.anchorDay ?: 0) } } catch (_: Throwable) { lastDue=dueTs }
         summaryLabel.text=if(isNew) "جمع خرید · تا "+Jalali.formatShort(lastDue) else "مانده"
         summaryValue.text=esNumericText(act,String.format("%,d",if(isNew) totalValue else remainingValue))
+        paidRowCaption?.text="از "+total+" قسط"
         editProgressLabel?.text="قسط "+(paid+1).coerceAtMost(total).toString()+" از "+total.toString()
         updateMonths()
     }
@@ -296,7 +298,7 @@ internal fun MainActivity.showInstallmentEditSheet(
             setOnClickListener { performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); cb() }
         }
         row.addView(btn("−",minus),LinearLayout.LayoutParams(esDp(act,if(isNew) 44 else 34),esDp(act,if(isNew) 44 else 34)))
-        row.addView(value,LinearLayout.LayoutParams(esDp(act,42),esDp(act,34)))
+        row.addView(value,LinearLayout.LayoutParams(esDp(act,if(isNew) 34 else 42),esDp(act,34)))
         row.addView(btn("+",plus),LinearLayout.LayoutParams(esDp(act,if(isNew) 44 else 34),esDp(act,if(isNew) 44 else 34)))
         return row
     }
@@ -506,6 +508,7 @@ internal fun MainActivity.showInstallmentEditSheet(
         headerText.removeAllViews()
         headerText.addView(esText(act,"قسط تازه",22f,white,true).apply {
             gravity=Gravity.RIGHT or Gravity.CENTER_VERTICAL
+            typeface=act.fontText(700)
         })
         header.addView(headerText,LinearLayout.LayoutParams(-1,-2))
         body.addView(header)
@@ -515,6 +518,7 @@ internal fun MainActivity.showInstallmentEditSheet(
         amount.textSize=44f
         amount.setHintTextColor(Color.rgb(90,90,90))
         amount.typeface=android.graphics.Typeface.create(act.fontMono(),android.graphics.Typeface.BOLD)
+        amount.paint.isFakeBoldText=true
         currencyLabel.textSize=13f
         amountRow.setPadding(0,0,0,0)
         body.addView(amountRow,LinearLayout.LayoutParams(-1,-2))
@@ -622,6 +626,18 @@ internal fun MainActivity.showInstallmentEditSheet(
     if(isNew) {
         paidCard.background=null
         paidCard.setPadding(0,0,0,0)
+        if(paidCard.childCount>1) paidCard.removeViewAt(1)
+        paidTitle.visibility=View.GONE
+        paidRow.setPadding(0,esDp(act,16),0,0)
+        paidRow.removeAllViews()
+        val paidCaption=LinearLayout(act).apply {
+            orientation=LinearLayout.VERTICAL
+            addView(esText(act,"تعداد اقساط پرداخت‌شده",14f,white))
+            addView(esText(act,"از "+total+" قسط",13f,muted))
+        }
+        paidRowCaption=paidCaption.getChildAt(1) as TextView
+        paidRow.addView(paidCaption,LinearLayout.LayoutParams(0,-2,1f))
+        paidRow.addView(stepper(paidVal,{paid=(paid-1).coerceAtLeast(0);paidVal.text=paid.toString();updateProgress()},{paid=(paid+1).coerceAtMost(total);paidVal.text=paid.toString();updateProgress()}))
         reminders.background=null
         reminders.setPadding(0,0,0,0)
         body.addView(paidTitle)
@@ -633,7 +649,7 @@ internal fun MainActivity.showInstallmentEditSheet(
     root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
 
     val footer=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; gravity=Gravity.CENTER_VERTICAL; setPadding(0,esDp(act,10),0,esDp(act,4)) }
-    val save=esText(act,"ذخیره تغییرات",16f,Color.BLACK,true).apply { gravity=Gravity.CENTER; background=esBg(white,esDp(act,15)) }
+    val save=esText(act,"ذخیره تغییرات",16f,Color.BLACK,true).apply { gravity=Gravity.CENTER; background=esBg(white,esDp(act,15)); typeface=act.fontText(700) }
     val delete=LinearLayout(act).apply {
         orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER; background=esBg(chip,esDp(act,15))
         addView(esGlyph(act,"trash",red,16),LinearLayout.LayoutParams(esDp(act,40),esDp(act,40)))
@@ -815,7 +831,7 @@ internal fun MainActivity.showInstallmentEditSheet(
     dlg.setContentView(root)
     dlg.window?.apply {
         setBackgroundDrawableResource(android.R.color.transparent)
-        setLayout(WindowManager.LayoutParams.MATCH_PARENT,(act.resources.displayMetrics.heightPixels*0.92f).toInt())
+        setLayout(WindowManager.LayoutParams.MATCH_PARENT,(act.resources.displayMetrics.heightPixels*(if(isNew) 0.76f else 0.92f)).toInt())
         setGravity(Gravity.BOTTOM)
         addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         attributes=attributes.apply { dimAmount=0.65f }
@@ -823,7 +839,7 @@ internal fun MainActivity.showInstallmentEditSheet(
     }
     dlg.setCancelable(false)
     dlg.show()
-    dlg.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT,(act.resources.displayMetrics.heightPixels*0.92f).toInt())
+    dlg.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT,(act.resources.displayMetrics.heightPixels*(if(isNew) 0.76f else 0.92f)).toInt())
     root.post {
         if(!dlg.isShowing) return@post
         sheetShown=true
