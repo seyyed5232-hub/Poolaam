@@ -336,7 +336,7 @@ object ExtraDb {
         val out = ArrayList<Inst>()
         db(c).rawQuery(
             "SELECT id,provider,title,total_amount,paid_count,total_count,installment_amount,first_due_ts,interval_days,active,payment_account,remind_before,remind_due,remind_after,anchor_day,category_id " +
-                "FROM installments WHERE active = 1 ORDER BY id ASC", null
+                "FROM installments WHERE active = 1 AND paid_count < total_count ORDER BY id ASC", null
         ).use {
             while (it.moveToNext()) {
                 out.add(
