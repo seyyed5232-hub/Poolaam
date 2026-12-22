@@ -978,6 +978,7 @@ private fun buildInstallmentCard(
     var toggleView: View? = null
     val rowMonthKeys = ArrayList<Pair<Int, Int>?>()
     val rowPaidStates = ArrayList<Boolean>()
+    val rowViews = ArrayList<View>()
 
     if (hasRemaining) {
         // firstDueTs همیشه تاریخ قسط بعدیِ پرداخت‌نشده است؛ برای تاریخچه،
@@ -999,7 +1000,6 @@ private fun buildInstallmentCard(
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
         }
-        val rowViews = ArrayList<View>()
         var dueForRow = firstDue
         for (index in 0 until inst.totalCount) {
             val date = installmentDueDate(dueForRow) ?: break
