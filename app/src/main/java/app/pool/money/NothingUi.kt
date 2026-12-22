@@ -219,7 +219,7 @@ fun Context.mono(text: String, sp: Float, color: Int = NC.WHITE, bold: Boolean =
 }
 
 fun Context.hero(text: String, sp: Float = 52f, color: Int = NC.WHITE): TextView {
-    val t = TextView(this)
+    val t = object : TextView(this), NativeHeroDigits {}
     t.text = text
     t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
     t.setTextColor(color)
