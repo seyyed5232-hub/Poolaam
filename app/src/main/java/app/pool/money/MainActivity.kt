@@ -17,6 +17,7 @@ import android.widget.Toast
 class MainActivity : Activity() {
 
     internal var tab = 0
+    internal var installmentsMode = "قسط"
     internal var reportMode = "ماه"
     internal var reportAccFilter: Long? = null
     internal var searchQuery = ""
