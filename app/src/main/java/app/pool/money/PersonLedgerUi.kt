@@ -381,7 +381,7 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
                 ledgerDp(ctx,12f),ledgerDp(ctx,9f))
             setOnClickListener { person.setText(p.name); selectedPersonId=p.id }
         }
-        chipRow.addView(chip,LinearLayout.LayoutParams(-2,ledgerDp(ctx,40f)).apply {
+        chipRow.addView(chip,LinearLayout.LayoutParams(-2,ledgerDp(ctx,44f)).apply {
             marginEnd=ledgerDp(ctx,7f)
         })
     }
@@ -399,7 +399,7 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
             }
         }
     }
-    chipRow.addView(addChip,LinearLayout.LayoutParams(-2,ledgerDp(ctx,40f)))
+    chipRow.addView(addChip,LinearLayout.LayoutParams(-2,ledgerDp(ctx,44f)))
     val horizontal=android.widget.HorizontalScrollView(this).apply {
         isHorizontalScrollBarEnabled=false; layoutDirection=View.LAYOUT_DIRECTION_RTL
         addView(chipRow)
