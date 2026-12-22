@@ -212,7 +212,7 @@ private fun MainActivity.personEntryCard(e: ExtraDb.PersonEntry, isClaim: Boolea
     val top=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL }
     val identity=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL }
     val nameRow=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL }
-    nameRow.addView(View(this).apply { background=GradientDrawable().apply { shape=GradientDrawable.OVAL; setColor(if(settled) 0xFF444444.toInt() else if(late) LEDGER_RED else Color.WHITE) } },
+    nameRow.addView(View(this).apply { background=GradientDrawable().apply { shape=GradientDrawable.OVAL; setColor(if(settled) 0xFF444444.toInt() else 0xFFE5202A.toInt()) } },
         LinearLayout.LayoutParams(ledgerDp(this,7f),ledgerDp(this,7f)).apply { marginEnd=ledgerDp(this@personEntryCard,7f) })
     nameRow.addView(ledgerText(e.personName,18f,if(settled) LEDGER_MUTED else 0xFFEEEEEE.toInt(),500))
     identity.addView(nameRow)
