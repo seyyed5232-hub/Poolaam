@@ -723,12 +723,14 @@ class SqliteMigrationIntegrationTest {
                     "AND kind=(SELECT kind FROM tx_categories WHERE id=5) AND id<>5"
             )
             childRenameConflict.use { assertTrue(it.next()) }
+            db.createStatement().execute("DELETE FROM tx_categories WHERE id=6")
+            db.createStatement().execute("UPDATE tx_categories SET name='سوخت' WHERE id=5")
 
             // A subcategory move must also see archived siblings, otherwise the
             // UNIQUE(name,parent_id,kind) constraint rejects the update at runtime.
             val childConflict = db.createStatement().executeQuery(
                 "SELECT 1 FROM tx_categories child JOIN tx_categories other ON other.parent_id=3 " +
-                    "WHERE child.id=5 AND other.id<>child.id AND other.name='سوخت' COLLATE NOCASE"
+                    "WHERE child.id=5 AND other.id<>child.id AND other.name=child.name COLLATE NOCASE"
             )
             childConflict.use { assertTrue(it.next()) }
         }
