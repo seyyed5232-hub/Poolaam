@@ -45,8 +45,13 @@ object ReportCalc {
                 Triple(start, end, text)
             }
             ReportPeriod.WEEK -> {
-                val end = addDays(today, 1 - off * 7)
-                val start = addDays(end, -7)
+                val calendar = cal().apply { timeInMillis = today }
+                // Android Calendar: Saturday is 7, Sunday is 1. Modulo 7
+                // gives the number of days elapsed since the last Saturday.
+                val daysSinceSaturday = calendar.get(Calendar.DAY_OF_WEEK) % 7
+                val currentWeekStart = addDays(today, -daysSinceSaturday)
+                val start = addDays(currentWeekStart, -off * 7)
+                val end = addDays(start, 7)
                 val s = Jalali.fromMillis(start)
                 val e = Jalali.fromMillis(addDays(end, -1))
                 val text = if (s.jm == e.jm) {
@@ -313,7 +318,7 @@ object ReportCalc {
 
         val heroLabel = when (period) {
             ReportPeriod.DAY -> "خرج امروز"
-            ReportPeriod.WEEK -> "خرج ۷ روز اخیر"
+            ReportPeriod.WEEK -> "خرج این هفته"
             ReportPeriod.MONTH -> "خرج این ماه"
             ReportPeriod.YEAR -> "خرج ۱۲ ماه اخیر"
         }
