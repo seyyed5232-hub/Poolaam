@@ -778,6 +778,11 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
 
                 val titleTv = txt(titleOf(tx), PoolTypography.CARD, NC.WHITE, 500).apply { gravity = Gravity.RIGHT }
                 topLine.addView(titleTv, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                if (tx.id in splitTransactionIdsForHome) {
+                    topLine.addView(SplitTransactionIconView(act), LinearLayout.LayoutParams(dp(act,18), dp(act,18)).apply {
+                        marginStart = dp(act,7)
+                    })
+                }
 
                 val sign = if (tx.type == "in") "+" else "-"
                 val amtView = mono("$sign${Money.fmt(tx.amount)}", 15f, NC.WHITE, tx.type == "in").apply {
