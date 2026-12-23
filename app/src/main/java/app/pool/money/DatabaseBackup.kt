@@ -343,6 +343,15 @@ internal object DatabaseBackup {
                 }
                 if (!foundColumns.containsAll(columns)) throw IOException("Backup table is incomplete: $table")
             }
+            if (database.version >= 5) {
+                val accountColumns = HashSet<String>()
+                database.rawQuery("PRAGMA table_info(`accounts`)", null).use { cursor ->
+                    while (cursor.moveToNext()) accountColumns.add(cursor.getString(1))
+                }
+                if (!accountColumns.containsAll(setOf("opening_balance", "opening_balance_ts"))) {
+                    throw IOException("Backup account balances are incomplete")
+                }
+            }
             if (database.version > CURRENT_DB_VERSION) throw IOException("Database requires a newer app version")
             return true
         } finally {
