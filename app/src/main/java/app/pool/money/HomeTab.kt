@@ -917,7 +917,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         searchOpening = true
         searchTile.bringToFront()
         val startWidth = searchTile.width.coerceAtLeast(dp(act, 44))
-        val targetWidth = header.width.coerceAtLeast(startWidth)
+        val targetWidth = (header.width - dp(act, 52)).coerceAtLeast(startWidth)
         val bg = searchTile.background as? GradientDrawable
         val widthAnimator = ValueAnimator.ofInt(startWidth, targetWidth).apply {
             duration = 720L
@@ -934,8 +934,10 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             addListener(object : AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: Animator) {
                     tab = 3
-                    act.refresh(true)
-                    act.updateNav(true)
+                    // The organic expansion is the transition; avoid stacking
+                    // the generic tab slide/fade on top of the search morph.
+                    act.refresh(false)
+                    act.updateNav(false)
                 }
             })
         }
