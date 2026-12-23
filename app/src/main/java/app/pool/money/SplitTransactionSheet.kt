@@ -219,6 +219,44 @@ internal object SplitTransactionSheet {
                 body.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(act,8) })
             }
 
+            val modeRow = LinearLayout(act).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutDirection = View.LAYOUT_DIRECTION_RTL
+            }
+            fun modeButton(text: String, isPercent: Boolean) = label(text, 12f, Color.WHITE, 500).apply {
+                gravity = Gravity.CENTER
+                background = bg(Color.parseColor(if (percentMode == isPercent) "#343434" else CARD), 9f)
+                setPadding(0, dp(act,9), 0, dp(act,9))
+                setOnClickListener {
+                    if (percentMode != isPercent) {
+                        if (isPercent) {
+                            val amounts = drafts.map { parseAmount(it.amountText) ?: 0L }
+                            var sum = 0L
+                            amounts.forEach { if (Long.MAX_VALUE - sum >= it) sum += it }
+                            if (sum != tx.amount) { act.toast("ابتدا مجموع مبالغ را برابر مبلغ کل کن"); return@setOnClickListener }
+                            var used = 0
+                            amounts.dropLast(1).forEachIndexed { index, amount ->
+                                val bp = BigDecimal.valueOf(amount).multiply(BigDecimal(10000))
+                                    .divide(BigDecimal.valueOf(tx.amount), 0, RoundingMode.DOWN).intValueExact()
+                                drafts[index].amountText = formatPercent(bp)
+                                used += bp
+                            }
+                            drafts.last().amountText = formatPercent(10000 - used)
+                        } else {
+                            val bps = drafts.map { parsePercentBps(it.amountText) ?: 0 }
+                            val amounts = TransactionCategoryRepo.splitByBasisPoints(tx.amount, bps)
+                            if (amounts == null) { act.toast("درصدها باید مجموعاً دقیقاً ۱۰۰٪ شوند"); return@setOnClickListener }
+                            amounts.forEachIndexed { index, amount -> drafts[index].amountText = amount.toString() }
+                        }
+                        percentMode = isPercent
+                        render()
+                    }
+                }
+            }
+            modeRow.addView(modeButton("مبلغی", false), LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(act,4) })
+            modeRow.addView(modeButton("درصدی", true), LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(act,4) })
+            body.addView(modeRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(act,8) })
+
             val controls = LinearLayout(act).apply {
                 orientation = LinearLayout.HORIZONTAL
                 layoutDirection = View.LAYOUT_DIRECTION_RTL
@@ -239,9 +277,13 @@ internal object SplitTransactionSheet {
                 background = bg(Color.parseColor(CARD), 10f)
                 setPadding(dp(act,8), dp(act,11), dp(act,8), dp(act,11))
                 setOnClickListener {
-                    val amounts = TransactionCategoryRepo.splitEvenly(tx.amount, drafts.size)
+                    val amounts = TransactionCategoryRepo.splitEvenly(
+                        if (percentMode) 10000L else tx.amount, drafts.size
+                    )
                     if (amounts == null) { act.toast("مبلغ برای این تعداد بخش کافی نیست"); return@setOnClickListener }
-                    amounts.forEachIndexed { i, amount -> drafts[i].amountText = amount.toString() }
+                    amounts.forEachIndexed { i, amount ->
+                        drafts[i].amountText = if (percentMode) formatPercent(amount.toInt()) else amount.toString()
+                    }
                     render()
                 }
             }
