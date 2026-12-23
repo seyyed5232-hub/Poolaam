@@ -212,7 +212,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
     c.addView(searchInput, LinearLayout.LayoutParams(-1, iDp(act, 44f)).apply { bottomMargin = iDp(act, 12f) })
     search.setOnClickListener {
         searchExpanded = !searchExpanded
-        searchInput.visibility = if (searchExpanded) View.VISIBLE else View.GONE
+        animateTabSearchField(searchInput, searchExpanded, iDp(act, 44f))
         if (searchExpanded) searchInput.requestFocus()
     }
 
