@@ -318,7 +318,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
             act.toast("ذخیره عنوان انجام نشد")
             return@setOnClickListener
         }
-        headerTitleTv.text = entered.ifBlank { transactionDefaultTitle(t, isValidTransfer, accNameFull) }
+        headerTitleTv.text = entered.ifBlank { transactionDefaultTitle(t, isValidTransfer) }
         titleEditRow.visibility = View.GONE
         hideTitleKeyboard()
     }
