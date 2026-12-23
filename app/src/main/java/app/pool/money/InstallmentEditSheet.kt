@@ -401,7 +401,7 @@ internal fun MainActivity.showInstallmentEditSheet(
         layoutDirection=View.LAYOUT_DIRECTION_RTL
         setPadding(0,esDp(act,10),0,esDp(act,10))
         addView(label(if(isNew) "سررسید بعدی" else "سررسید بعدی","calendar"),LinearLayout.LayoutParams(0,-2,1f))
-        due.gravity=Gravity.LEFT or Gravity.TOP
+        due.gravity=if(isNew) Gravity.CENTER else Gravity.LEFT or Gravity.TOP
         due.background=GradientDrawable().apply {
             setColor(Color.rgb(25,25,25))
             cornerRadius=esDp(act,12).toFloat()
