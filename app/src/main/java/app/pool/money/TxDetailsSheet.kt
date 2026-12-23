@@ -233,12 +233,8 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
     val accObj = Repo.accounts(this).firstOrNull { it.id == t.accountId }
     val accNameFull = accObj?.name ?: accName
 
-    val title = when {
-        isValidTransfer -> "انتقال بین حساب‌ها"
-        currentParts.isNotEmpty() && currentParts[0].isNotBlank() -> currentParts[0]
-        t.type == "in" -> "واریز"
-        else -> accNameFull
-    }
+    val savedTitle = Repo.transactionTitles(this, listOf(t.id))[t.id]
+    val title = savedTitle ?: transactionDefaultTitle(t, isValidTransfer, accNameFull)
     val typeLabel = when {
         isValidTransfer && t.type == "out" -> "انتقال خروجی"
         isValidTransfer -> "انتقال ورودی"
@@ -250,18 +246,76 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
     headerRow.orientation = LinearLayout.HORIZONTAL
     headerRow.gravity = Gravity.CENTER_VERTICAL
     headerRow.layoutDirection = View.LAYOUT_DIRECTION_RTL
-    headerRow.addView(
-        txt(title, PoolTypography.TITLE, NC.WHITE, 500).apply { gravity = Gravity.RIGHT },
-        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-    )
+    val headerTitleTv = txt(title, PoolTypography.TITLE, NC.WHITE, 500).apply { gravity = Gravity.RIGHT }
+    headerRow.addView(headerTitleTv, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+    val editTitleButton = txt("ویرایش", PoolTypography.CAPTION, NC.MUTED, 500).apply {
+        isSingleLine = true
+        setPadding(dp(act, 8), dp(act, 5), dp(act, 8), dp(act, 5))
+        background = roundBg(Color.parseColor("#1A1A1A"), 0, 9)
+    }
+    headerRow.addView(editTitleButton)
     headerRow.addView(txt(typeLabel, PoolTypography.CAPTION, NC.MUTED, 400))
     body.addView(headerRow, LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT,
         LinearLayout.LayoutParams.WRAP_CONTENT
     ).apply { topMargin = dp(act, 6) })
 
-    val amtRow = LinearLayout(this)
-    amtRow.orientation = LinearLayout.HORIZONTAL
+    val titleEditRow = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        layoutDirection = View.LAYOUT_DIRECTION_RTL
+        background = roundBg(Color.parseColor("#141414"), 0, 11)
+        setPadding(dp(act, 10), dp(act, 4), dp(act, 10), dp(act, 4))
+        visibility = View.GONE
+    }
+    val titleEdit = EditText(this).apply {
+        background = null
+        setText(title)
+        setTextColor(NC.WHITE)
+        setHintTextColor(NC.MUTED)
+        hint = "عنوان تراکنش"
+        textSize = PoolTypography.BODY
+        typeface = fontText(400)
+        isSingleLine = true
+        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        gravity = Gravity.CENTER_VERTICAL or Gravity.RIGHT
+        setPadding(0, dp(act, 7), 0, dp(act, 7))
+    }
+    titleEditRow.addView(titleEdit, LinearLayout.LayoutParams(0, dp(act, 40), 1f))
+    val saveTitleButton = txt("ذخیره", PoolTypography.CAPTION, Color.BLACK, 500).apply {
+        gravity = Gravity.CENTER
+        background = roundBg(NC.WHITE, 0, 9)
+        setPadding(dp(act, 12), dp(act, 7), dp(act, 12), dp(act, 7))
+    }
+    titleEditRow.addView(saveTitleButton)
+    body.addView(titleEditRow, LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+    ).apply { topMargin = dp(act, 8); bottomMargin = dp(act, 4) })
+
+    fun hideTitleKeyboard() {
+        val imm = act.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        imm.hideSoftInputFromWindow(titleEdit.windowToken, 0)
+    }
+    editTitleButton.setOnClickListener {
+        titleEditRow.visibility = View.VISIBLE
+        titleEdit.setText(headerTitleTv.text)
+        titleEdit.requestFocus()
+        titleEdit.setSelection(titleEdit.text.length)
+        val imm = act.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        imm.showSoftInput(titleEdit, InputMethodManager.SHOW_IMPLICIT)
+    }
+    saveTitleButton.setOnClickListener {
+        val entered = titleEdit.text.toString().trim()
+        if (!Repo.setTransactionTitle(act, t.id, entered)) {
+            act.toast("ذخیره عنوان انجام نشد")
+            return@setOnClickListener
+        }
+        headerTitleTv.text = entered.ifBlank { transactionDefaultTitle(t, isValidTransfer, accNameFull) }
+        titleEditRow.visibility = View.GONE
+        hideTitleKeyboard()
+    }
+
+    val amtRow = LinearLayout(this)    amtRow.orientation = LinearLayout.HORIZONTAL
     amtRow.gravity = Gravity.CENTER_VERTICAL
     amtRow.layoutDirection = View.LAYOUT_DIRECTION_RTL
     amtRow.setPadding(0, dp(act, 12), 0, dp(act, 4))
