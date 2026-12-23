@@ -649,8 +649,8 @@ internal fun MainActivity.showInstallmentEditSheet(
             setPadding(0,esDp(act,9),0,esDp(act,9))
             addView(esText(act,"سرویس",14f,muted),LinearLayout.LayoutParams(0,-2,1f))
             addView(providerValue,LinearLayout.LayoutParams(-2,esDp(act,42)))
-            addView(esText(act,"‹",22f,muted).apply { gravity=Gravity.CENTER },
-                LinearLayout.LayoutParams(-2,-2).apply { marginStart=esDp(act,12) })
+            addView(esText(act,"‹",22f,white).apply { gravity=Gravity.CENTER },
+                LinearLayout.LayoutParams(-2,-2).apply { marginStart=esDp(act,4) })
             isClickable=true
             setOnClickListener {
                 val cats=availableCategories
