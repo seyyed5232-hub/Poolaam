@@ -247,14 +247,12 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
     headerRow.orientation = LinearLayout.HORIZONTAL
     headerRow.gravity = Gravity.CENTER_VERTICAL
     headerRow.layoutDirection = View.LAYOUT_DIRECTION_RTL
-    val headerTitleTv = txt(title, PoolTypography.TITLE, NC.WHITE, 500).apply { gravity = Gravity.RIGHT }
-    headerRow.addView(headerTitleTv, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-    val editTitleButton = txt("ویرایش", PoolTypography.CAPTION, NC.MUTED, 500).apply {
-        isSingleLine = true
-        setPadding(dp(act, 8), dp(act, 5), dp(act, 8), dp(act, 5))
-        background = roundBg(Color.parseColor("#1A1A1A"), 0, 9)
+    val headerTitleTv = txt(title, PoolTypography.TITLE, NC.WHITE, 500).apply {
+        gravity = Gravity.RIGHT
+        isClickable = true
+        isFocusable = true
     }
-    headerRow.addView(editTitleButton)
+    headerRow.addView(headerTitleTv, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
     headerRow.addView(txt(typeLabel, PoolTypography.CAPTION, NC.MUTED, 400))
     body.addView(headerRow, LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT,
@@ -278,24 +276,12 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
         textSize = PoolTypography.BODY
         typeface = fontText(400)
         isSingleLine = true
+        imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         gravity = Gravity.CENTER_VERTICAL or Gravity.RIGHT
         setPadding(0, dp(act, 7), 0, dp(act, 7))
     }
     titleEditRow.addView(titleEdit, LinearLayout.LayoutParams(0, dp(act, 40), 1f))
-    val saveTitleButton = txt("ذخیره", PoolTypography.CAPTION, Color.BLACK, 500).apply {
-        gravity = Gravity.CENTER
-        background = roundBg(NC.WHITE, 0, 9)
-        setPadding(dp(act, 12), dp(act, 7), dp(act, 12), dp(act, 7))
-    }
-    titleEditRow.addView(saveTitleButton)
-    val suggestionButton = suggestedTitle?.let { suggestion ->
-        txt("پیشنهاد قبلی: $suggestion", PoolTypography.CAPTION, NC.MUTED, 400).apply {
-            setPadding(dp(act, 8), dp(act, 7), dp(act, 8), dp(act, 7))
-            setOnClickListener { titleEdit.setText(suggestion); titleEdit.setSelection(titleEdit.text.length) }
-        }
-    }
-    suggestionButton?.let { titleEditRow.addView(it) }
     body.addView(titleEditRow, LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
     ).apply { topMargin = dp(act, 8); bottomMargin = dp(act, 4) })
@@ -304,23 +290,35 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
         val imm = act.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
         imm.hideSoftInputFromWindow(titleEdit.windowToken, 0)
     }
-    editTitleButton.setOnClickListener {
+    fun saveEditedTitle() {
+        val entered = titleEdit.text.toString().trim()
+        if (!Repo.setTransactionTitle(act, t.id, entered)) {
+            act.toast("ذخیره عنوان انجام نشد")
+            return
+        }
+        headerTitleTv.text = entered.ifBlank { transactionDefaultTitle(t, isValidTransfer) }
+        titleEditRow.visibility = View.GONE
+        headerTitleTv.visibility = View.VISIBLE
+        titleEdit.clearFocus()
+        hideTitleKeyboard()
+    }
+    headerTitleTv.setOnClickListener {
         titleEditRow.visibility = View.VISIBLE
+        headerTitleTv.visibility = View.GONE
         titleEdit.setText(headerTitleTv.text)
         titleEdit.requestFocus()
         titleEdit.setSelection(titleEdit.text.length)
         val imm = act.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
         imm.showSoftInput(titleEdit, InputMethodManager.SHOW_IMPLICIT)
     }
-    saveTitleButton.setOnClickListener {
-        val entered = titleEdit.text.toString().trim()
-        if (!Repo.setTransactionTitle(act, t.id, entered)) {
-            act.toast("ذخیره عنوان انجام نشد")
-            return@setOnClickListener
-        }
-        headerTitleTv.text = entered.ifBlank { transactionDefaultTitle(t, isValidTransfer) }
-        titleEditRow.visibility = View.GONE
-        hideTitleKeyboard()
+    titleEdit.setOnEditorActionListener { _, actionId, event ->
+        val done = actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE ||
+            (event?.keyCode == android.view.KeyEvent.KEYCODE_ENTER &&
+                event.action == android.view.KeyEvent.ACTION_UP)
+        if (done) {
+            saveEditedTitle()
+            true
+        } else false
     }
 
     val amtRow = LinearLayout(this)
