@@ -84,6 +84,38 @@ internal fun MainActivity.showInstallmentEditSheet(
     initialProvider: String = "",
     initialCategoryId: Long? = null
 ) {
+
+private fun formatInstallmentHeroAmount(field: EditText) {
+    var formatting = false
+    field.addTextChangedListener(object : android.text.TextWatcher {
+        override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+        override fun afterTextChanged(s: android.text.Editable?) {
+            if (formatting) return
+            val raw = s?.toString().orEmpty()
+            val digits = raw.filter { it in '0'..'9' }
+            val formatted = digits.reversed().chunked(3).joinToString(",").reversed()
+            if (raw == formatted) return
+            val cursor = field.selectionStart.coerceAtLeast(0).coerceAtMost(raw.length)
+            val digitsBeforeCursor = raw.take(cursor).count { it in '0'..'9' }
+            formatting = true
+            field.setText(formatted)
+            var newCursor = 0
+            var seen = 0
+            while (newCursor < formatted.length && seen < digitsBeforeCursor) {
+                if (formatted[newCursor] in '0'..'9') seen++
+                newCursor++
+            }
+            field.setSelection(newCursor.coerceIn(0, formatted.length))
+            formatting = false
+        }
+    })
+    val initial = field.text.toString()
+    val digits = initial.filter { it in '0'..'9' }
+    val formatted = digits.reversed().chunked(3).joinToString(",").reversed()
+    if (initial != formatted) field.setText(formatted)
+}
+
     val act=this
     val isNew = inst == null
     val initialDueTs = inst?.firstDueTs ?: (Jalali.todayStart() + 5L * 86400000L)
@@ -228,6 +260,7 @@ internal fun MainActivity.showInstallmentEditSheet(
         override fun onTextChanged(s:CharSequence?, start:Int, before:Int, count:Int) {}
         override fun afterTextChanged(s:android.text.Editable?) { updateProgress() }
     })
+    formatInstallmentHeroAmount(amount)
 
     body.addView(esText(act,"سرویس",12f,muted).apply { setPadding(0,esDp(act,16),0,esDp(act,8)) })
     val providerRow=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_RTL }
