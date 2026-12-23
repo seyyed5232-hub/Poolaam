@@ -104,9 +104,12 @@ internal object TransactionCategoryManagementSheet {
                 // Reuse the category name field as the icon suggestion query.
                 val iconGrid = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_LTR }
                 body.addView(iconGrid, LinearLayout.LayoutParams(-1, -2))
+                val parentContext = current.parentId?.let { parentId ->
+                    TransactionCategoryRepo.categories(act, kind).firstOrNull { it.id == parentId }?.name
+                }.orEmpty()
                 fun renderIconGrid(query: String) {
                     iconGrid.removeAllViews()
-                    CategoryIconCatalog.rank(query, current.name).chunked(6).forEach { group ->
+                    CategoryIconCatalog.rank(query, current.name + " " + parentContext).chunked(6).forEach { group ->
                         val row = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_LTR }
                         group.forEach { key ->
                             val cell = FrameLayout(act).apply {
