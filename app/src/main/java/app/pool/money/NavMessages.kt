@@ -474,19 +474,20 @@ object NavMessages {
         }
 
         val catSource = if (weekOutTxs.isNotEmpty()) weekOutTxs else monthOutTxs
+        val catChip = if (weekOutTxs.isNotEmpty()) "هفته" else "ماه"
         if (catSource.isNotEmpty()) {
             val byCat = catSource.groupBy { it.note.split("·").getOrNull(1)?.trim().orEmpty().ifEmpty { "سایر" } }
             val topEntry = byCat.maxByOrNull { it.value.fold(0L) { total, tx -> saturatingAdd(total, tx.amount) } }
             if (topEntry != null) {
                 val catName = shortName(topEntry.key)
                 val v = pickVariant("report_top_cat", dayOfYear, listOf("بیشترین خرج: $catName", "بیشترین خرجت $catName بود"))
-                defs.add(MsgDef("report_top_cat", "category", 4, false, v, "بیشترین: $catName", "۷ روز", false))
+                defs.add(MsgDef("report_top_cat", "category", 4, false, v, "بیشترین: $catName", catChip, false))
 
                 val total = catSource.fold(0L) { sum, tx -> saturatingAdd(sum, tx.amount) }
                 if (total > 0) {
                     val share = safePercentDelta(topEntry.value.fold(0L) { sum, tx -> saturatingAdd(sum, tx.amount) }, total)
                     val v2 = pickVariant("report_cat_share", dayOfYear, listOf("$catName ${faNumS(share)}٪ خرجته", "${faNumS(share)}٪ خرج روی $catName"))
-                    defs.add(MsgDef("report_cat_share", "category_share", 5, false, v2, "${faNumS(share)}٪ $catName", "۷ روز", false))
+                    defs.add(MsgDef("report_cat_share", "category_share", 5, false, v2, "${faNumS(share)}٪ $catName", catChip, false))
                 }
             }
         }
@@ -498,7 +499,7 @@ object NavMessages {
                 pct > 0 -> "${faNumS(pct)}٪ بیشتر از هفته قبل"
                 else -> "${faNumS(-pct)}٪ کمتر از هفته قبل"
             }
-            defs.add(MsgDef("report_week_cmp", "compare", 6, false, v, "مقایسه هفته", "۷ روز", false))
+            defs.add(MsgDef("report_week_cmp", "compare", 6, false, v, "مقایسه هفته", "هفته", false))
         }
         if (prevMonthOut > 0 && monthOut > 0) {
             val pct = safePercentDelta(saturatingSubtract(monthOut, prevMonthOut), prevMonthOut)
@@ -540,7 +541,7 @@ object NavMessages {
             if (dailyAvg > 0) {
                 val amt = compactToman(dailyAvg)
                 val v = pickVariant("report_daily_avg", dayOfYear, listOf("میانگین روزانه $amt", "روزی $amt میانگین"))
-                defs.add(MsgDef("report_daily_avg", "info", 10, false, v, "میانگین روزانه", "۷ روز", false))
+                defs.add(MsgDef("report_daily_avg", "info", 10, false, v, "میانگین روزانه", "هفته", false))
             }
 
             val byDay = last7.groupBy {
@@ -550,7 +551,7 @@ object NavMessages {
             if (heaviest != null) {
                 val dayName = dayNameOfShamsiDate(heaviest.key.third, heaviest.key.first, heaviest.key.second)
                 val v = pickVariant("report_heaviest_day", dayOfYear, listOf("گران‌ترین روز: $dayName", "بیشترین خرج روی $dayName"))
-                defs.add(MsgDef("report_heaviest_day", "info", 11, false, v, "گران‌ترین روز", "۷ روز", false))
+                defs.add(MsgDef("report_heaviest_day", "info", 11, false, v, "گران‌ترین روز", "هفته", false))
             }
 
             var gap = 0
@@ -570,11 +571,11 @@ object NavMessages {
 
         if (weekOutTxs.isEmpty()) {
             val v = pickVariant("report_week_none", dayOfYear, listOf("این هفته خرجی ثبت نشده", "این هفته خرجی نداری", "هفته بدون خرج"))
-            defs.add(MsgDef("report_week_none", "amount", 13, false, v, "این هفته خالی", "۷ روز", false))
+            defs.add(MsgDef("report_week_none", "amount", 13, false, v, "این هفته خالی", "هفته", false))
             if (prevWeekOutTxs.isNotEmpty()) {
                 val amt = compactToman(prevWeekOut)
                 val v2 = pickVariant("report_week_prev", dayOfYear, listOf("هفته قبل $amt بود", "هفته قبل $amt خرج شد"))
-                defs.add(MsgDef("report_week_prev", "compare", 14, false, v2, "هفته قبل", "۷ روز", false))
+                defs.add(MsgDef("report_week_prev", "compare", 14, false, v2, "هفته قبل", "هفته", false))
             }
         }
 
@@ -588,7 +589,7 @@ object NavMessages {
         val defaultChip = when {
             outTxs.isEmpty() -> "خالی"
             monthOutTxs.isNotEmpty() && weekOutTxs.isEmpty() -> "این ماه"
-            else -> "۷ روز"
+            else -> "هفته"
         }
 
         return buildTab("report", "", "report", "report", defs, dayOfYear, defaultChip)
