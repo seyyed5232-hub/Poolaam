@@ -547,11 +547,9 @@ object TransactionCategoryRepo {
                 }
                 d.insertOrThrow("tx_split_parts", null, cv)
             }
-            val meta = ContentValues().apply { putNull("category_id"); putNull("subcategory_id") }
-            if (d.update("tx_meta", meta, "tx_id=?", arrayOf(txId.toString())) == 0) {
-                meta.put("tx_id", txId)
-                d.insertOrThrow("tx_meta", null, meta)
-            }
+            // Keep the transaction's previous single-category metadata intact.
+            // It is ignored while split parts exist, and restores the original
+            // category/subcategory if the user later removes the split.
             d.setTransactionSuccessful()
             return true
         } finally { d.endTransaction() }
@@ -571,7 +569,9 @@ object TransactionCategoryRepo {
             d.rawQuery(
                 "SELECT t.note,m.category_id,m.subcategory_id FROM tx t " +
                     "JOIN tx_meta m ON m.tx_id=t.id WHERE t.id<>? AND t.status='saved' " +
-                    "AND t.type=? AND m.category_id IS NOT NULL ORDER BY t.ts DESC LIMIT 120",
+                    "AND t.type=? AND m.category_id IS NOT NULL " +
+                    "AND NOT EXISTS(SELECT 1 FROM tx_split_parts sp WHERE sp.tx_id=t.id) " +
+                    "ORDER BY t.ts DESC LIMIT 120",
                 arrayOf(tx.id.toString(), tx.type)
             ).use { cur ->
                 while (cur.moveToNext()) {
@@ -620,6 +620,21 @@ object TransactionCategoryRepo {
             arrayOf(matched.second, kind)
         ).use { if (it.moveToFirst()) it.getLong(0) else null } ?: return null
         return CategorySuggestion(categoryId, matched.second, null, null, 0.72f, "بر اساس متن تراکنش")
+    }
+
+    @Synchronized
+    fun splitTransactionIds(c: Context, txIds: Collection<Long>): Set<Long> {
+        val ids = txIds.filter { it > 0L }.distinct()
+        if (ids.isEmpty()) return emptySet()
+        val out = LinkedHashSet<Long>()
+        for (batch in ids.chunked(800)) {
+            val marks = batch.joinToString(",") { "?" }
+            db(c).rawQuery(
+                "SELECT DISTINCT tx_id FROM tx_split_parts WHERE tx_id IN ($marks)",
+                batch.map { it.toString() }.toTypedArray()
+            ).use { cur -> while (cur.moveToNext()) out.add(cur.getLong(0)) }
+        }
+        return out
     }
 
     @Synchronized
