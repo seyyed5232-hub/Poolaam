@@ -93,7 +93,7 @@ class Db private constructor(c: Context) : SQLiteOpenHelper(c.applicationContext
         }
         transferGroupIndexMigrationSql(oldVersion)?.let(d::execSQL)
         val accountColumns = d.rawQuery("PRAGMA table_info(accounts)", null).use { cur ->
-            buildSet { while (cur.moveToNext()) add(cur.getString(1)) }
+            HashSet<String>().apply { while (cur.moveToNext()) add(cur.getString(1)) }
         }
         accountOpeningBalanceMigrationStatements(oldVersion, accountColumns).forEach(d::execSQL)
     }
