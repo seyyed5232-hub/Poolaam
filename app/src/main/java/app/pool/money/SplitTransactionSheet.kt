@@ -39,6 +39,10 @@ internal object SplitTransactionSheet {
             act.toast("این تراکنش قابل تقسیم نیست")
             return
         }
+        if (tx.amount < 2L) {
+            act.toast("برای تقسیم، مبلغ تراکنش باید حداقل ۲ تومان باشد")
+            return
+        }
         TransactionCategoryRepo.ensure(act)
         var percentMode = false
         val dlg = Dialog(act)
