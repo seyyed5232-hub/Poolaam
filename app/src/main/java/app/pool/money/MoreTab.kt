@@ -284,7 +284,7 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
             TransactionCategoryManagementSheet.show(act, if (index == 0) "out" else "in")
         }
     }
-    row("پشتیبان‌گیری و بازیابی", "database", "ذخیره یا بازیابی همه اطلاعات برنامه") {
+    row("پشتیبان‌گیری و بازیابی", "database", "ذخیره یا بازیابی حساب‌ها، تراکنش‌ها، دسته‌ها و اقساط") {
         showNothingList("پشتیبان‌گیری و بازیابی", listOf("ساخت نسخه پشتیبان", "بازیابی از نسخه پشتیبان")) { choice ->
             if (choice == 0) chooseBackupDestination() else chooseBackupSource()
         }

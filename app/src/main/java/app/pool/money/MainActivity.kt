@@ -96,6 +96,10 @@ class MainActivity : Activity() {
                         android.os.Process.killProcess(android.os.Process.myPid())
                     }
                 }
+                8103 -> {
+                    ExcelExport.write(this, uri)
+                    toast("فایل اکسل با موفقیت ذخیره شد")
+                }
             }
         } catch (error: Exception) {
             toast(
@@ -120,6 +124,15 @@ class MainActivity : Activity() {
             type = "*/*"
         }
         startActivityForResult(intent, 8102)
+    }
+
+    internal fun chooseExcelDestination() {
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            putExtra(Intent.EXTRA_TITLE, "Poolaam_Export.xlsx")
+        }
+        startActivityForResult(intent, 8103)
     }
 
     override fun onResume() {
