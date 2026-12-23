@@ -660,60 +660,103 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
     fun choosePerson() {
         val picker=Dialog(ctx)
         picker.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        val panel=LinearLayout(ctx).apply {
-            orientation=LinearLayout.VERTICAL; layoutDirection=View.LAYOUT_DIRECTION_RTL
+        val panel=SwipeDismissSheetLayout(ctx).apply {
+            orientation=LinearLayout.VERTICAL
+            layoutDirection=View.LAYOUT_DIRECTION_RTL
             background=GradientDrawable().apply {
-                setColor(0xFF111111.toInt())
-                val rad=ledgerDp(ctx,24f).toFloat()
+                setColor(0xFF121212.toInt())
+                val rad=ledgerDp(ctx,26f).toFloat()
                 cornerRadii=floatArrayOf(rad,rad,rad,rad,0f,0f,0f,0f)
             }
-            setPadding(ledgerDp(ctx,18f),ledgerDp(ctx,12f),ledgerDp(ctx,18f),ledgerDp(ctx,26f))
+            setPadding(ledgerDp(ctx,20f),ledgerDp(ctx,12f),ledgerDp(ctx,20f),ledgerDp(ctx,30f))
+            onDismissRequest={ picker.dismissSmoothSheet() }
         }
-        panel.addView(View(ctx).apply { background=ledgerRound(ctx,0xFF333333.toInt(),2f) },
-            LinearLayout.LayoutParams(ledgerDp(ctx,34f),ledgerDp(ctx,3f)).apply { gravity=Gravity.CENTER; bottomMargin=ledgerDp(ctx,20f) })
-        panel.addView(ledgerText("شخص",13f,LEDGER_MUTED))
-        val list=LinearLayout(ctx).apply { orientation=LinearLayout.VERTICAL }
-        val sc=ScrollView(ctx).apply { addView(list) }
+        panel.addView(FrameLayout(ctx).apply {
+            addView(View(ctx).apply {
+                background=ledgerRound(ctx,0xFF444444.toInt(),2f)
+            },FrameLayout.LayoutParams(ledgerDp(ctx,32f),ledgerDp(ctx,3f),Gravity.CENTER))
+        },LinearLayout.LayoutParams(-1,ledgerDp(ctx,14f)))
+        panel.addView(ledgerText("شخص",PoolTypography.BODY,LEDGER_MUTED).apply {
+            typeface=fontText(400)
+            layoutDirection=View.LAYOUT_DIRECTION_RTL
+            setPadding(0,ledgerDp(ctx,10f),0,ledgerDp(ctx,4f))
+        })
+        val list=LinearLayout(ctx).apply {
+            orientation=LinearLayout.VERTICAL
+            layoutDirection=View.LAYOUT_DIRECTION_RTL
+        }
+        val sc=ScrollView(ctx).apply {
+            isFillViewport=false
+            clipToPadding=false
+            addView(list)
+        }
         fun pick(name:String,id:Long?) {
             person.setText(name); selectedPersonId=id; personValue.text=name+" ‹"
-            personValue.setTextColor(Color.WHITE); picker.dismiss()
+            personValue.setTextColor(Color.WHITE); picker.dismissSmoothSheet()
         }
-        ExtraDb.people(ctx).forEach { personItem ->
+        val people=ExtraDb.people(ctx)
+        people.forEachIndexed { index, personItem ->
             val selected=selectedPersonId==personItem.id
             val row=LinearLayout(ctx).apply {
-                orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL
-                setPadding(0,ledgerDp(ctx,18f),0,ledgerDp(ctx,18f))
-                addView(ledgerText(personItem.name,20f,if(selected) Color.WHITE else LEDGER_MUTED),LinearLayout.LayoutParams(0,-2,1f))
+                orientation=LinearLayout.HORIZONTAL
+                gravity=Gravity.CENTER_VERTICAL
+                layoutDirection=View.LAYOUT_DIRECTION_RTL
+                addView(ledgerText(personItem.name,PoolTypography.TITLE-2f,
+                    if(selected) Color.WHITE else LEDGER_MUTED).apply {
+                    typeface=fontText(400)
+                    layoutDirection=View.LAYOUT_DIRECTION_RTL
+                },LinearLayout.LayoutParams(0,ledgerDp(ctx,60f),1f))
                 addView(View(ctx).apply {
-                    background=ledgerRound(ctx,if(selected) LEDGER_RED else Color.TRANSPARENT,1f,if(selected) LEDGER_RED else 0xFF555555.toInt())
-                },LinearLayout.LayoutParams(ledgerDp(ctx,12f),ledgerDp(ctx,12f)))
-                setOnClickListener { pick(personItem.name,personItem.id) }
+                    background=GradientDrawable().apply {
+                        setColor(if(selected) LEDGER_RED else Color.TRANSPARENT)
+                        setStroke(ledgerDp(ctx,1f),if(selected) LEDGER_RED else 0xFF555555.toInt())
+                    }
+                },LinearLayout.LayoutParams(ledgerDp(ctx,8f),ledgerDp(ctx,8f)).apply {
+                    marginStart=ledgerDp(ctx,12f)
+                })
+                setOnClickListener {
+                    performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                    pick(personItem.name,personItem.id)
+                }
             }
             list.addView(row)
-            list.addView(View(ctx).apply { setBackgroundColor(0xFF222222.toInt()) },LinearLayout.LayoutParams(-1,ledgerDp(ctx,1f)))
+            if(index<people.lastIndex || true) {
+                list.addView(View(ctx).apply { setBackgroundColor(0xFF1E1E1E.toInt()) },
+                    LinearLayout.LayoutParams(-1,ledgerDp(ctx,1f)))
+            }
         }
-        list.addView(ledgerText("شخص جدید                                      +",20f,Color.WHITE).apply {
-            setPadding(0,ledgerDp(ctx,18f),0,ledgerDp(ctx,18f))
+        val addPersonRow=LinearLayout(ctx).apply {
+            orientation=LinearLayout.HORIZONTAL
+            gravity=Gravity.CENTER_VERTICAL
+            layoutDirection=View.LAYOUT_DIRECTION_RTL
+            addView(ledgerText("شخص جدید",PoolTypography.TITLE-2f,Color.WHITE,500).apply {
+                typeface=fontText(400)
+            },LinearLayout.LayoutParams(0,ledgerDp(ctx,60f),1f))
+            addView(ledgerText("+",20f,Color.WHITE,400),LinearLayout.LayoutParams(-2,-2))
             setOnClickListener {
-                picker.dismiss()
-                showNothingInput("شخص جدید",hint="نام شخص",positiveLabel="انتخاب") { raw ->
-                    val name=raw.trim()
-                    if(name.isNotBlank()) {
-                        val found=ExtraDb.people(ctx).firstOrNull { it.name.equals(name,true) }
-                        person.setText(found?.name ?: name); selectedPersonId=found?.id
-                        personValue.text=(found?.name ?: name)+" ‹"; personValue.setTextColor(Color.WHITE)
+                picker.dismissSmoothSheet {
+                    showNothingInput("شخص جدید",hint="نام شخص",positiveLabel="انتخاب") { raw ->
+                        val name=raw.trim()
+                        if(name.isNotBlank()) {
+                            val found=ExtraDb.people(ctx).firstOrNull { it.name.equals(name,true) }
+                            person.setText(found?.name ?: name); selectedPersonId=found?.id
+                            personValue.text=(found?.name ?: name)+" ‹"; personValue.setTextColor(Color.WHITE)
+                        }
                     }
                 }
             }
-        })
+        }
+        list.addView(addPersonRow)
         panel.addView(sc,LinearLayout.LayoutParams(-1,-2))
         picker.setContentView(panel)
         picker.window?.apply {
             setBackgroundDrawableResource(android.R.color.transparent)
             setLayout(WindowManager.LayoutParams.MATCH_PARENT,WindowManager.LayoutParams.WRAP_CONTENT)
-            setGravity(Gravity.BOTTOM); addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            setGravity(Gravity.BOTTOM)
+            addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             attributes=attributes.apply { dimAmount=.65f }
         }
+        picker.setCanceledOnTouchOutside(true)
         picker.showSmoothSheet()
     }
     personRow.setOnClickListener { choosePerson() }
