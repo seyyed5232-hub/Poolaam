@@ -581,6 +581,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     val allTxs = Repo.txs(this, 400)
     val transactionIdsForHome = allTxs.map { it.id }
     val categorySelectionsForHome = TransactionCategoryRepo.selectionsForTransactions(this, transactionIdsForHome)
+    val transactionTitlesForHome = Repo.transactionTitles(this, transactionIdsForHome)
     val splitTransactionIdsForHome = TransactionCategoryRepo.splitTransactionIds(this, transactionIdsForHome)
     val validTransferGroupsForHome = Repo.validTransferGroupIdsForTransactions(this, allTxs)
     val validRailIds = railAccounts.map { it.id }.toSet()
@@ -678,13 +679,8 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     }
 
     fun titleOf(t: Tx): String {
-        if (t.groupId != null && t.groupId in validTransferGroupsForHome) return "انتقال"
-        val parts = t.note.split("·").map { it.trim() }
-        if (parts.isNotEmpty() && parts[0].isNotBlank()) return parts[0]
-        return when {
-            t.type == "in" -> "واریز"
-            else -> rawAccounts.firstOrNull { it.id == t.accountId }?.name ?: "تراکنش"
-        }
+        transactionTitlesForHome[t.id]?.let { return it }
+        return transactionDefaultTitle(t, t.groupId != null && t.groupId in validTransferGroupsForHome)
     }
 
     fun buildTimelineFor(accId: Long?): LinearLayout {
