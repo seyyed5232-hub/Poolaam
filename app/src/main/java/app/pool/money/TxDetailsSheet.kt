@@ -234,6 +234,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
     val accNameFull = accObj?.name ?: accName
 
     val savedTitle = Repo.transactionTitles(this, listOf(t.id))[t.id]
+    val suggestedTitle = Repo.suggestedTransactionTitle(this, t)
     val title = savedTitle ?: transactionDefaultTitle(t, isValidTransfer)
     val typeLabel = when {
         isValidTransfer && t.type == "out" -> "انتقال خروجی"
@@ -288,6 +289,13 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
         setPadding(dp(act, 12), dp(act, 7), dp(act, 12), dp(act, 7))
     }
     titleEditRow.addView(saveTitleButton)
+    val suggestionButton = suggestedTitle?.let { suggestion ->
+        txt("پیشنهاد قبلی: $suggestion", PoolTypography.CAPTION, NC.MUTED, 400).apply {
+            setPadding(dp(act, 8), dp(act, 7), dp(act, 8), dp(act, 7))
+            setOnClickListener { titleEdit.setText(suggestion); titleEdit.setSelection(titleEdit.text.length) }
+        }
+    }
+    suggestionButton?.let { titleEditRow.addView(it) }
     body.addView(titleEditRow, LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
     ).apply { topMargin = dp(act, 8); bottomMargin = dp(act, 4) })
