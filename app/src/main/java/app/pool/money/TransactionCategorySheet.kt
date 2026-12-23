@@ -84,6 +84,7 @@ internal object TransactionCategorySheet {
             })
 
             val scroll = ScrollView(act).apply { isFillViewport = false }
+            root.gestureExclusionView = scroll
             val body = LinearLayout(act).apply {
                 orientation = LinearLayout.VERTICAL
                 layoutDirection = View.LAYOUT_DIRECTION_RTL
