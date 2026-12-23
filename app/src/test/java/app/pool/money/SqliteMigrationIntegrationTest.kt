@@ -596,4 +596,42 @@ class SqliteMigrationIntegrationTest {
     }
 
 
+
+    @Test
+    fun default_category_seeding_does_not_recreate_a_renamed_default() {
+        DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->
+            db.createStatement().use { st ->
+                st.execute(
+                    "CREATE TABLE tx_categories (id INTEGER PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL)"
+                )
+                st.execute(
+                    "CREATE TABLE tx_category_migrations (migration_key TEXT PRIMARY KEY)"
+                )
+                // Existing installs already had their defaults seeded. A renamed
+                // default is now the only row and must not trigger reseeding.
+                st.execute("INSERT INTO tx_categories VALUES (1,'خوراکی‌های روزمره','expense')")
+            }
+
+            val count = db.createStatement().executeQuery("SELECT COUNT(*) FROM tx_categories").use {
+                assertTrue(it.next()); it.getInt(1)
+            }
+            assertFalse(shouldSeedDefaultTransactionCategories(count, seedMarkerApplied = false))
+
+            db.createStatement().execute(
+                "INSERT INTO tx_category_migrations(migration_key) VALUES ('default_categories_v1')"
+            )
+            assertFalse(shouldSeedDefaultTransactionCategories(count, seedMarkerApplied = true))
+
+            db.createStatement().executeQuery("SELECT name FROM tx_categories").use {
+                assertTrue(it.next())
+                assertEquals("خوراکی‌های روزمره", it.getString(1))
+                assertFalse(it.next())
+            }
+        }
+
+        // A genuinely fresh install still receives the default catalogue.
+        assertTrue(shouldSeedDefaultTransactionCategories(0, seedMarkerApplied = false))
+    }
+
+
 }
