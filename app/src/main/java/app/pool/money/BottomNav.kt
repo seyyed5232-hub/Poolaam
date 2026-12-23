@@ -349,7 +349,7 @@ private class DotPatternBgView(c: Context) : View(c) {
             while (x < w + sp) {
                 val fx = (x / w).coerceIn(0f, 1f)
                 val a = ((1f - fx) / 0.65f).coerceIn(0f, 1f)
-                val ra = 20 * a
+                val ra = 26 * a
                 if (ra > 1f) { p.alpha = ra.toInt().coerceIn(0, 255); canvas.drawCircle(x, y, r, p) }
                 x += sp
             }
