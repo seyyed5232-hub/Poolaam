@@ -338,9 +338,9 @@ object NavMessages {
         }
 
         if (todayDisplayTxs.isNotEmpty()) {
-            val nToday = faNumS(todayTxs.size)
+            val nToday = faNumS(todayDisplayTxs.size)
             val first = todayDisplayTxs.minByOrNull { it.ts }
-            if (first != null && todayTxs.size == 1) {
+            if (first != null && todayDisplayTxs.size == 1) {
                 val v = pickVariant("home_first_tx", dayOfYear, listOf("اولین تراکنش امروزته", "اولین تراکنش امروز ثبت شد"))
                 defs.add(MsgDef("home_first_tx", "tx", 7, false, v, "اولین تراکنش", "$nToday امروز", false))
             } else {
