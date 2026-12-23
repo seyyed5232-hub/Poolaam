@@ -289,10 +289,21 @@ object TransactionCategoryRepo {
         if (!valid) return false
         val exists = d.rawQuery("SELECT 1 FROM tx WHERE id=?", arrayOf(txId.toString())).use { it.moveToFirst() }
         if (!exists) return false
+        val categoryName = d.rawQuery("SELECT name FROM tx_categories WHERE id=?", arrayOf(categoryId.toString()))
+            .use { if (it.moveToFirst()) it.getString(0) else return false }
+        val subcategoryName = subcategoryId?.let { id ->
+            d.rawQuery("SELECT name FROM tx_categories WHERE id=?", arrayOf(id.toString()))
+                .use { if (it.moveToFirst()) it.getString(0) else null }
+        }
+        val currentNote = d.rawQuery("SELECT note FROM tx WHERE id=?", arrayOf(txId.toString()))
+            .use { if (it.moveToFirst()) it.getString(0).orEmpty() else return false }
+        val title = currentNote.split("·").firstOrNull()?.trim().orEmpty().ifBlank { "تراکنش" }
+        val updatedNote = "$title · $categoryName · ${subcategoryName.orEmpty()}"
         d.beginTransaction()
         try {
             d.delete("tx_split_parts", "tx_id=?", arrayOf(txId.toString()))
             upsertTxMeta(d, txId, categoryId, subcategoryId)
+            d.update("tx", ContentValues().apply { put("note", updatedNote) }, "id=?", arrayOf(txId.toString()))
             d.setTransactionSuccessful()
             return true
         } finally { d.endTransaction() }
