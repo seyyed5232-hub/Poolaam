@@ -872,6 +872,25 @@ internal class ReportScreen(private val act: MainActivity) {
             holderByIdx[origIdx] = holder
         }
 
+        // Restore the focused row after rebuilding the list. Previously the click
+        // handler expanded the old holder, then rebuildRowsOnly() immediately removed
+        // it, leaving the user with no visible transactions for the selected day.
+        val selectedRowIndex = ReportState.selectedRow
+        if (selectedRowIndex >= 0) {
+            val selectedHolder = holderByIdx[selectedRowIndex]
+            if (selectedHolder != null) {
+                for (holder in currentRowViews) {
+                    val selected = holder.index == selectedRowIndex
+                    holder.label.setTextColor(if (selected) ReportTokens.text else ReportTokens.muted)
+                    holder.amount.setTextColor(if (selected) ReportTokens.text else ReportTokens.muted)
+                    holder.root.alpha = if (selected) 1f else 0.45f
+                }
+                selectedHolder.expandHost.addView(buildExpandedTx(selectedRowIndex))
+            } else {
+                ReportState.selectedRow = -1
+            }
+        }
+
         // Selecting a category immediately reveals its complete period breakdown.
         // Tapping a specific time row switches back to that row's focused details.
         val selectedCat = ReportState.selectedCategory
