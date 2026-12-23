@@ -1,0 +1,345 @@
+package app.pool.money
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+
+/**
+ * Structured transaction categories and split allocations.
+ *
+ * The original transaction row remains the single source of truth for account
+ * balance and transaction history. Split rows are analytical allocations only.
+ */
+data class TransactionCategory(
+    val id: Long,
+    val name: String,
+    val iconKey: String,
+    val kind: String,
+    val parentId: Long? = null,
+    val sortOrder: Int = 0
+)
+
+data class TransactionSplitPart(
+    val id: Long,
+    val txId: Long,
+    val amount: Long,
+    val categoryId: Long,
+    val categoryName: String,
+    val subcategoryId: Long?,
+    val subcategoryName: String?,
+    val note: String,
+    val sortOrder: Int
+)
+
+data class ReportSplitPart(
+    val amount: Long,
+    val categoryName: String,
+    val subcategoryName: String?
+)
+
+object TransactionCategoryRepo {
+    private fun db(c: Context) = Db.get(c).writableDatabase
+
+    private val defaults = listOf(
+        Triple("خوراکی", "utensils", "expense"),
+        Triple("حمل‌ونقل", "car-front", "expense"),
+        Triple("خانه", "house", "expense"),
+        Triple("خرید", "shopping-bag", "expense"),
+        Triple("قبض", "receipt", "expense"),
+        Triple("سلامت", "heart-pulse", "expense"),
+        Triple("تفریح", "gamepad-2", "expense"),
+        Triple("آموزش", "graduation-cap", "expense"),
+        Triple("سفر", "plane", "expense"),
+        Triple("پوشاک", "shirt", "expense"),
+        Triple("سایر هزینه‌ها", "shapes", "expense"),
+        Triple("حقوق", "wallet", "income"),
+        Triple("هدیه", "gift", "income"),
+        Triple("سایر درآمدها", "coins", "income")
+    )
+
+    @Synchronized
+    fun ensure(c: Context) {
+        ExtraDb.ensure(c)
+        val d = db(c)
+        d.beginTransaction()
+        try {
+            d.execSQL(
+                "CREATE TABLE IF NOT EXISTS tx_categories (" +
+                    "id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL COLLATE NOCASE, " +
+                    "icon_key TEXT NOT NULL DEFAULT 'shapes', kind TEXT NOT NULL DEFAULT 'expense', " +
+                    "parent_id INTEGER, sort_order INTEGER NOT NULL DEFAULT 0, " +
+                    "archived INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL DEFAULT 0, " +
+                    "UNIQUE(name,parent_id,kind))"
+            )
+            d.execSQL(
+                "CREATE TABLE IF NOT EXISTS tx_split_parts (" +
+                    "id INTEGER PRIMARY KEY AUTOINCREMENT, tx_id INTEGER NOT NULL, " +
+                    "amount INTEGER NOT NULL CHECK(amount>0), category_id INTEGER NOT NULL, " +
+                    "subcategory_id INTEGER, note TEXT NOT NULL DEFAULT '', sort_order INTEGER NOT NULL DEFAULT 0)"
+            )
+            d.execSQL("CREATE INDEX IF NOT EXISTS tx_split_tx ON tx_split_parts(tx_id,sort_order,id)")
+            d.execSQL("CREATE INDEX IF NOT EXISTS tx_category_parent ON tx_categories(parent_id,sort_order,id)")
+            fun ensureMetaColumn(name: String, declaration: String) {
+                val exists = d.rawQuery("PRAGMA table_info(tx_meta)", null).use { cur ->
+                    var found = false
+                    while (cur.moveToNext()) if (cur.getString(1) == name) found = true
+                    found
+                }
+                if (!exists) d.execSQL("ALTER TABLE tx_meta ADD COLUMN $name $declaration")
+            }
+            ensureMetaColumn("category_id", "INTEGER")
+            ensureMetaColumn("subcategory_id", "INTEGER")
+
+            val count = d.rawQuery("SELECT COUNT(*) FROM tx_categories WHERE parent_id IS NULL", null).use {
+                if (it.moveToFirst()) it.getInt(0) else 0
+            }
+            if (count == 0) {
+                val now = System.currentTimeMillis()
+                defaults.forEachIndexed { index, item ->
+                    val cv = ContentValues().apply {
+                        put("name", item.first); put("icon_key", item.second)
+                        put("kind", item.third); put("sort_order", index); put("created_at", now)
+                    }
+                    d.insertWithOnConflict("tx_categories", null, cv, SQLiteDatabase.CONFLICT_IGNORE)
+                }
+            }
+
+            // One-time migration: preserve every existing note-based category.
+            d.execSQL("CREATE TABLE IF NOT EXISTS tx_category_migrations (migration_key TEXT PRIMARY KEY)")
+            val migrated = d.rawQuery(
+                "SELECT 1 FROM tx_category_migrations WHERE migration_key='legacy_note_categories_v1'",
+                null
+            ).use { it.moveToFirst() }
+            if (!migrated) {
+                val legacy = ArrayList<Pair<Long, String>>()
+                d.rawQuery("SELECT id,note,type FROM tx ORDER BY id", null).use { cur ->
+                    while (cur.moveToNext()) {
+                        val note = cur.getString(1).orEmpty()
+                        val parts = note.split("·").map { it.trim() }
+                        val name = parts.getOrNull(1).orEmpty()
+                        if (name.isNotBlank()) legacy.add(cur.getLong(0) to (name + "|" + cur.getString(2)))
+                    }
+                }
+                legacy.forEach { (txId, encoded) ->
+                    val name = encoded.substringBeforeLast("|")
+                    val kind = if (encoded.substringAfterLast("|") == "in") "income" else "expense"
+                    val categoryId = findOrCreateCategory(d, name, kind)
+                    val values = ContentValues().apply { put("category_id", categoryId) }
+                    d.update("tx_meta", values, "tx_id=?", arrayOf(txId.toString()))
+                    if (d.rawQuery("SELECT 1 FROM tx_meta WHERE tx_id=?", arrayOf(txId.toString())).use { !it.moveToFirst() }) {
+                        values.put("tx_id", txId)
+                        d.insertWithOnConflict("tx_meta", null, values, SQLiteDatabase.CONFLICT_IGNORE)
+                    }
+                }
+                d.execSQL("INSERT OR IGNORE INTO tx_category_migrations(migration_key) VALUES('legacy_note_categories_v1')")
+            }
+            d.execSQL("DELETE FROM tx_split_parts WHERE tx_id NOT IN (SELECT id FROM tx)")
+            d.setTransactionSuccessful()
+        } finally {
+            d.endTransaction()
+        }
+    }
+
+    private fun findOrCreateCategory(d: android.database.sqlite.SQLiteDatabase, name: String, kind: String): Long {
+        val existing = d.rawQuery(
+            "SELECT id FROM tx_categories WHERE name=? COLLATE NOCASE AND parent_id IS NULL AND kind=?",
+            arrayOf(name, kind)
+        ).use { if (it.moveToFirst()) it.getLong(0) else null }
+        if (existing != null) return existing
+        val cv = ContentValues().apply {
+            put("name", name); put("kind", kind); put("icon_key", "shapes")
+            put("created_at", System.currentTimeMillis())
+        }
+        return d.insertOrThrow("tx_categories", null, cv)
+    }
+
+    @Synchronized
+    fun categories(c: Context, kind: String? = null, includeArchived: Boolean = false): List<TransactionCategory> {
+        ensure(c)
+        val out = ArrayList<TransactionCategory>()
+        val where = ArrayList<String>()
+        val args = ArrayList<String>()
+        if (kind != null) { where.add("kind=?"); args.add(kind) }
+        if (!includeArchived) where.add("archived=0")
+        val sql = "SELECT id,name,icon_key,kind,parent_id,sort_order FROM tx_categories" +
+            (if (where.isEmpty()) "" else " WHERE " + where.joinToString(" AND ")) +
+            " ORDER BY sort_order,name COLLATE NOCASE"
+        db(c).rawQuery(sql, args.takeIf { it.isNotEmpty() }?.toTypedArray()).use { cur ->
+            while (cur.moveToNext()) out.add(
+                TransactionCategory(cur.getLong(0), cur.getString(1), cur.getString(2), cur.getString(3),
+                    if (cur.isNull(4)) null else cur.getLong(4), cur.getInt(5))
+            )
+        }
+        return out
+    }
+
+    @Synchronized
+    fun subcategories(c: Context, parentId: Long, includeArchived: Boolean = false): List<TransactionCategory> {
+        ensure(c)
+        val out = ArrayList<TransactionCategory>()
+        db(c).rawQuery(
+            "SELECT id,name,icon_key,kind,parent_id,sort_order FROM tx_categories WHERE parent_id=?" +
+                (if (includeArchived) "" else " AND archived=0") + " ORDER BY sort_order,name COLLATE NOCASE",
+            arrayOf(parentId.toString())
+        ).use { cur ->
+            while (cur.moveToNext()) out.add(TransactionCategory(
+                cur.getLong(0), cur.getString(1), cur.getString(2), cur.getString(3),
+                cur.getLong(4), cur.getInt(5)
+            ))
+        }
+        return out
+    }
+
+    @Synchronized
+    fun addCategory(c: Context, name: String, iconKey: String, kind: String): Long =
+        addCategoryRow(c, name, iconKey, kind, null)
+
+    @Synchronized
+    fun addSubcategory(c: Context, parentId: Long, name: String, iconKey: String): Long {
+        ensure(c)
+        val parentKind = db(c).rawQuery(
+            "SELECT kind FROM tx_categories WHERE id=? AND parent_id IS NULL AND archived=0",
+            arrayOf(parentId.toString())
+        ).use { if (it.moveToFirst()) it.getString(0) else null } ?: return -1L
+        return addCategoryRow(c, name, iconKey, parentKind, parentId)
+    }
+
+    private fun addCategoryRow(c: Context, name: String, iconKey: String, kind: String, parentId: Long?): Long {
+        ensure(c)
+        val clean = name.trim()
+        if (clean.isBlank() || clean.length > 36 || kind !in listOf("expense", "income")) return -1L
+        val cv = ContentValues().apply {
+            put("name", clean); put("icon_key", iconKey.ifBlank { "shapes" })
+            put("kind", kind); if (parentId == null) putNull("parent_id") else put("parent_id", parentId)
+            put("created_at", System.currentTimeMillis())
+        }
+        return db(c).insertWithOnConflict("tx_categories", null, cv, SQLiteDatabase.CONFLICT_IGNORE)
+    }
+
+    @Synchronized
+    fun assign(c: Context, txId: Long, categoryId: Long, subcategoryId: Long? = null): Boolean {
+        ensure(c)
+        val d = db(c)
+        val valid = d.rawQuery(
+            "SELECT 1 FROM tx_categories p WHERE p.id=? AND p.parent_id IS NULL AND p.archived=0 " +
+                "AND (? IS NULL OR EXISTS(SELECT 1 FROM tx_categories s WHERE s.id=? AND s.parent_id=p.id AND s.archived=0))",
+            arrayOf(categoryId.toString(), subcategoryId?.toString(), subcategoryId?.toString())
+        ).use { it.moveToFirst() }
+        if (!valid) return false
+        val exists = d.rawQuery("SELECT 1 FROM tx WHERE id=?", arrayOf(txId.toString())).use { it.moveToFirst() }
+        if (!exists) return false
+        val cv = ContentValues().apply {
+            put("tx_id", txId); put("category_id", categoryId)
+            if (subcategoryId == null) putNull("subcategory_id") else put("subcategory_id", subcategoryId)
+        }
+        d.beginTransaction()
+        try {
+            d.delete("tx_split_parts", "tx_id=?", arrayOf(txId.toString()))
+            d.insertWithOnConflict("tx_meta", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+            d.setTransactionSuccessful()
+            return true
+        } finally { d.endTransaction() }
+    }
+
+    @Synchronized
+    fun setSplit(c: Context, txId: Long, parts: List<NewSplitPart>): Boolean {
+        ensure(c)
+        if (parts.size < 2 || parts.size > 30 || parts.any { it.amount <= 0L }) return false
+        val d = db(c)
+        val tx = d.rawQuery(
+            "SELECT amount,type,group_id FROM tx WHERE id=? AND status='saved'",
+            arrayOf(txId.toString())
+        ).use { cur ->
+            if (!cur.moveToFirst()) null else Triple(cur.getLong(0), cur.getString(1),
+                if (cur.isNull(2)) null else cur.getLong(2))
+        } ?: return false
+        if (tx.second !in listOf("in", "out") || tx.third != null) return false
+        var sum = 0L
+        for (part in parts) {
+            if (Long.MAX_VALUE - sum < part.amount) return false
+            sum += part.amount
+            val valid = d.rawQuery(
+                "SELECT 1 FROM tx_categories p WHERE p.id=? AND p.parent_id IS NULL AND p.archived=0 " +
+                    "AND EXISTS(SELECT 1 FROM tx_categories s WHERE s.id=? AND s.parent_id=p.id AND s.archived=0) " .replace(
+                        "AND EXISTS(SELECT 1 FROM tx_categories s WHERE s.id=? AND s.parent_id=p.id AND s.archived=0)",
+                        "AND (? IS NULL OR EXISTS(SELECT 1 FROM tx_categories s WHERE s.id=? AND s.parent_id=p.id AND s.archived=0))"
+                    ),
+                arrayOf(part.categoryId.toString(), part.subcategoryId?.toString(), part.subcategoryId?.toString())
+            ).use { it.moveToFirst() }
+            if (!valid) return false
+        }
+        if (sum != tx.first) return false
+
+        d.beginTransaction()
+        try {
+            d.delete("tx_split_parts", "tx_id=?", arrayOf(txId.toString()))
+            parts.forEachIndexed { index, part ->
+                val cv = ContentValues().apply {
+                    put("tx_id", txId); put("amount", part.amount); put("category_id", part.categoryId)
+                    if (part.subcategoryId == null) putNull("subcategory_id") else put("subcategory_id", part.subcategoryId)
+                    put("note", part.note.trim()); put("sort_order", index)
+                }
+                d.insertOrThrow("tx_split_parts", null, cv)
+            }
+            val meta = ContentValues().apply { put("tx_id", txId); putNull("category_id"); putNull("subcategory_id") }
+            d.insertWithOnConflict("tx_meta", null, meta, SQLiteDatabase.CONFLICT_REPLACE)
+            d.setTransactionSuccessful()
+            return true
+        } finally { d.endTransaction() }
+    }
+
+    @Synchronized
+    fun splitParts(c: Context, txIds: Collection<Long>): Map<Long, List<ReportSplitPart>> {
+        ensure(c)
+        val ids = txIds.filter { it > 0L }.distinct()
+        if (ids.isEmpty()) return emptyMap()
+        val out = LinkedHashMap<Long, MutableList<ReportSplitPart>>()
+        for (batch in ids.chunked(800)) {
+            val marks = batch.joinToString(",") { "?" }
+            db(c).rawQuery(
+                "SELECT p.tx_id,p.amount,c.name,s.name FROM tx_split_parts p " +
+                    "JOIN tx_categories c ON c.id=p.category_id " +
+                    "LEFT JOIN tx_categories s ON s.id=p.subcategory_id " +
+                    "WHERE p.tx_id IN ($marks) ORDER BY p.tx_id,p.sort_order,p.id",
+                batch.map { it.toString() }.toTypedArray()
+            ).use { cur ->
+                while (cur.moveToNext()) out.getOrPut(cur.getLong(0)) { ArrayList() }.add(
+                    ReportSplitPart(cur.getLong(1), cur.getString(2), if (cur.isNull(3)) null else cur.getString(3))
+                )
+            }
+        }
+        return out
+    }
+
+    @Synchronized
+    fun splitPartsForTransaction(c: Context, txId: Long): List<TransactionSplitPart> {
+        ensure(c)
+        val out = ArrayList<TransactionSplitPart>()
+        db(c).rawQuery(
+            "SELECT p.id,p.tx_id,p.amount,p.category_id,c.name,p.subcategory_id,s.name,p.note,p.sort_order " +
+                "FROM tx_split_parts p JOIN tx_categories c ON c.id=p.category_id " +
+                "LEFT JOIN tx_categories s ON s.id=p.subcategory_id WHERE p.tx_id=? ORDER BY p.sort_order,p.id",
+            arrayOf(txId.toString())
+        ).use { cur ->
+            while (cur.moveToNext()) out.add(TransactionSplitPart(
+                cur.getLong(0), cur.getLong(1), cur.getLong(2), cur.getLong(3), cur.getString(4),
+                if (cur.isNull(5)) null else cur.getLong(5), if (cur.isNull(6)) null else cur.getString(6),
+                cur.getString(7), cur.getInt(8)
+            ))
+        }
+        return out
+    }
+
+    @Synchronized
+    fun removeSplit(c: Context, txId: Long): Boolean {
+        ensure(c)
+        return db(c).delete("tx_split_parts", "tx_id=?", arrayOf(txId.toString())) > 0
+    }
+
+    data class NewSplitPart(
+        val amount: Long,
+        val categoryId: Long,
+        val subcategoryId: Long? = null,
+        val note: String = ""
+    )
+}
