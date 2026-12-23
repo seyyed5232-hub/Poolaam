@@ -63,6 +63,11 @@ class RepoSafetyTest {
         assertEquals("%بانکملت%", Repo.txSearchPattern("بانک ملت"))
         assertEquals("%1000000%", Repo.txSearchPattern("1,000٬000"))
         assertEquals("%علی%", Repo.txSearchPattern("علي"))
+        assertEquals("%1234567890%", Repo.txSearchPattern("۱۲۳۴۵۶۷۸۹۰"))
+        assertEquals("%1234567890%", Repo.txSearchPattern("١٢٣٤٥٦٧٨٩٠"))
+        val sql = Repo.txSearchSqlNormalize("sample_text")
+        assertTrue(sql.contains("REPLACE(LOWER(sample_text), '٠', '0')"))
+        assertTrue(sql.contains("'۹', '9'"))
     }
 
     @Test
