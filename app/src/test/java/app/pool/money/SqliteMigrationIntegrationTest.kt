@@ -99,6 +99,32 @@ class SqliteMigrationIntegrationTest {
     }
 
     @Test
+    fun legacy_tx_meta_migration_adds_title_without_losing_category_or_memo() {
+        DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->
+            db.createStatement().use { statement ->
+                statement.execute("CREATE TABLE tx_meta (tx_id INTEGER PRIMARY KEY, category TEXT NOT NULL DEFAULT '', memo TEXT NOT NULL DEFAULT '')")
+                statement.execute("INSERT INTO tx_meta(tx_id,category,memo) VALUES (9,'خوراکی','یادداشت قبلی')")
+            }
+            val columns = db.createStatement().executeQuery("PRAGMA table_info(tx_meta)")
+            val names = HashSet<String>()
+            columns.use { while (it.next()) names.add(it.getString("name")) }
+            val migration = txMetaTitleMigrationSql(names) ?: throw AssertionError("Title migration expected")
+            db.createStatement().use { it.execute(migration) }
+            val row = db.createStatement().executeQuery("SELECT tx_id,category,title,memo FROM tx_meta WHERE tx_id=9")
+            row.use {
+                assertTrue(it.next())
+                assertEquals(9, it.getInt(1))
+                assertEquals("خوراکی", it.getString(2))
+                assertEquals("", it.getString(3))
+                assertEquals("یادداشت قبلی", it.getString(4))
+            }
+            val updated = db.createStatement().executeQuery("PRAGMA table_info(tx_meta)")
+            val updatedNames = HashSet<String>()
+            updated.use { while (it.next()) updatedNames.add(it.getString("name")) }
+            assertEquals(null, txMetaTitleMigrationSql(updatedNames))
+        }
+    }
+    @Test
     fun installment_payment_eligibility_sql_rejects_invalid_legacy_rows() {
         DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->
             db.createStatement().use { statement ->
