@@ -318,6 +318,34 @@ object TransactionCategoryRepo {
         } finally { d.endTransaction() }
     }
 
+    /** Divide by amount, distributing any remainder one rial at a time from the first row. */
+    fun splitEvenly(total: Long, count: Int): List<Long>? {
+        if (total <= 0L || count !in 2..30 || total < count.toLong()) return null
+        val base = total / count
+        val remainder = (total % count).toInt()
+        return List(count) { index -> base + if (index < remainder) 1L else 0L }
+    }
+
+    /** Percentages are integer basis points (10000 = 100.00%); last row absorbs rounding. */
+    fun splitByBasisPoints(total: Long, basisPoints: List<Int>): List<Long>? {
+        if (total <= 0L || basisPoints.size !in 2..30 ||
+            basisPoints.any { it <= 0 || it > 10000 } ||
+            basisPoints.sumOf { it.toLong() } != 10000L) return null
+        val out = ArrayList<Long>(basisPoints.size)
+        var used = 0L
+        basisPoints.dropLast(1).forEach { bp ->
+            val amount = (total / 10000L) * bp.toLong() +
+                ((total % 10000L) * bp.toLong()) / 10000L
+            if (amount <= 0L || Long.MAX_VALUE - used < amount) return null
+            out.add(amount)
+            used += amount
+        }
+        val last = total - used
+        if (last <= 0L) return null
+        out.add(last)
+        return out
+    }
+
     @Synchronized
     fun setSplit(c: Context, txId: Long, parts: List<NewSplitPart>): Boolean {
         ensure(c)
