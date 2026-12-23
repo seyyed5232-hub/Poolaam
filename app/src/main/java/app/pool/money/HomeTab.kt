@@ -562,6 +562,8 @@ private class AccountsRailView(c: Context) : View(c) {
 }
 
 internal fun MainActivity.buildHome(c: LinearLayout) {
+    // Ensure the category schema once per home render, not once for every transaction row.
+    TransactionCategoryRepo.ensure(this)
     val act = this
     val jd = Jalali.today()
     val now = System.currentTimeMillis()
