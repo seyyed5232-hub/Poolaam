@@ -109,14 +109,21 @@ object TransactionCategoryRepo {
 
     /** Semantic icon catalogue; UI renders these using the app's monochrome icon treatment. */
     val availableIconKeys: List<String> = listOf(
-        "utensils", "coffee", "sandwich", "bread", "tomato", "sausage", "cookie", "soda", "bottle", "apple", "banana", "carrot", "fish", "egg", "cheese", "cake", "ice-cream", "burger", "pizza", "fries", "milk", "tea", "basket", "car-front", "bus", "train-front", "plane", "bike", "motorcycle",
+        "utensils", "coffee", "sandwich", "bread", "tomato", "sausage", "cookie", "soda", "bottle",
+        "apple", "banana", "carrot", "fish", "egg", "cheese", "cake", "ice-cream", "burger", "pizza",
+        "fries", "milk", "tea", "basket", "garlic", "onion", "pepper", "cucumber", "grapes",
+        "strawberry", "watermelon", "orange", "lemon", "avocado", "chicken", "steak", "shrimp",
+        "rice", "pasta", "soup", "honey", "donut", "cupcake", "popcorn", "juice", "yogurt", "butter",
+        "car-front", "bus", "train-front", "plane", "bike", "motorcycle",
         "fuel", "house", "sofa", "lamp", "washing-machine", "lightbulb", "receipt", "wifi",
         "shopping-bag", "shopping-cart", "shirt", "footprints", "watch", "gift", "heart-pulse",
         "pill", "stethoscope", "dumbbell", "gamepad-2", "ticket", "music", "book-open",
         "graduation-cap", "laptop", "smartphone", "briefcase-business", "wallet", "banknote",
         "coins", "credit-card", "hand-coins", "chart-no-axes-combined", "baby", "paw-print",
         "scissors", "wrench", "hammer", "sprout", "flower-2", "sun", "cloud", "umbrella",
-        "map-pin", "globe", "calendar-days", "clock", "package", "boxes", "shapes", "ellipsis"
+        "map-pin", "globe", "calendar-days", "clock", "package", "boxes", "shapes", "ellipsis",
+        "bed", "tv", "fridge", "microwave", "door", "key", "fan", "camera", "film", "headphones",
+        "guitar", "ball", "mountain", "tent", "piggy-bank", "calculator", "landmark"
     )
 
     private val defaults = listOf(
