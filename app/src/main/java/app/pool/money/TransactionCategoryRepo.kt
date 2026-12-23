@@ -65,6 +65,16 @@ internal fun replaceTransactionNoteCategory(note: String, categoryName: String):
     return parts.joinToString(" · ")
 }
 
+internal fun isValidSplitAmountTotal(total: Long, amounts: List<Long>): Boolean {
+    if (total <= 0L || amounts.size !in 2..30 || amounts.any { it <= 0L }) return false
+    var sum = 0L
+    for (amount in amounts) {
+        if (Long.MAX_VALUE - sum < amount) return false
+        sum += amount
+    }
+    return sum == total
+}
+
 internal fun isValidCategoryIconKey(iconKey: String): Boolean =
     iconKey in TransactionCategoryRepo.availableIconKeys
 
@@ -515,33 +525,33 @@ object TransactionCategoryRepo {
 
     @Synchronized
     fun setSplit(c: Context, txId: Long, parts: List<NewSplitPart>): Boolean {
-        ensure(c)
-        if (parts.size < 2 || parts.size > 30 || parts.any { it.amount <= 0L }) return false
+        if (!isValidSplitAmountTotal(parts.sumOf { it.amount.coerceAtLeast(0L) }, parts.map { it.amount })) return false
         val d = db(c)
-        val tx = d.rawQuery(
-            "SELECT amount,type,group_id FROM tx WHERE id=? AND status='saved'",
-            arrayOf(txId.toString())
-        ).use { cur ->
-            if (!cur.moveToFirst()) null else Triple(cur.getLong(0), cur.getString(1),
-                if (cur.isNull(2)) null else cur.getLong(2))
-        } ?: return false
-        if (tx.second !in listOf("in", "out") || tx.third != null) return false
-        var sum = 0L
-        for (part in parts) {
-            if (Long.MAX_VALUE - sum < part.amount) return false
-            sum += part.amount
-            val expectedKind = if (tx.second == "in") "income" else "expense"
-            val validSql = "SELECT 1 FROM tx_categories p WHERE p.id=? AND p.parent_id IS NULL AND p.archived=0 AND p.kind=?" +
-                if (part.subcategoryId == null) "" else " AND EXISTS(SELECT 1 FROM tx_categories s WHERE s.id=? AND s.parent_id=p.id AND s.archived=0)"
-            val validArgs = if (part.subcategoryId == null) arrayOf(part.categoryId.toString(), expectedKind)
-                else arrayOf(part.categoryId.toString(), expectedKind, part.subcategoryId.toString())
-            val valid = d.rawQuery(validSql, validArgs).use { it.moveToFirst() }
-            if (!valid) return false
-        }
-        if (sum != tx.first) return false
-
         d.beginTransaction()
         try {
+            // Read and validate the parent and all category references inside the
+            // same write transaction as replacement, preventing stale amount/category
+            // checks from racing with another edit.
+            val tx = d.rawQuery(
+                "SELECT amount,type,group_id FROM tx WHERE id=? AND status='saved'",
+                arrayOf(txId.toString())
+            ).use { cur ->
+                if (!cur.moveToFirst()) null else Triple(cur.getLong(0), cur.getString(1),
+                    if (cur.isNull(2)) null else cur.getLong(2))
+            } ?: return false
+            if (tx.second !in listOf("in", "out") || tx.third != null ||
+                !isValidSplitAmountTotal(tx.first, parts.map { it.amount })) return false
+
+            val expectedKind = if (tx.second == "in") "income" else "expense"
+            for (part in parts) {
+                val validSql = "SELECT 1 FROM tx_categories p WHERE p.id=? AND p.parent_id IS NULL AND p.archived=0 AND p.kind=?" +
+                    if (part.subcategoryId == null) "" else " AND EXISTS(SELECT 1 FROM tx_categories s WHERE s.id=? AND s.parent_id=p.id AND s.archived=0)"
+                val validArgs = if (part.subcategoryId == null) arrayOf(part.categoryId.toString(), expectedKind)
+                    else arrayOf(part.categoryId.toString(), expectedKind, part.subcategoryId.toString())
+                val valid = d.rawQuery(validSql, validArgs).use { it.moveToFirst() }
+                if (!valid) return false
+            }
+
             d.delete("tx_split_parts", "tx_id=?", arrayOf(txId.toString()))
             parts.forEachIndexed { index, part ->
                 val cv = ContentValues().apply {
@@ -556,7 +566,9 @@ object TransactionCategoryRepo {
             // category/subcategory if the user later removes the split.
             d.setTransactionSuccessful()
             return true
-        } finally { d.endTransaction() }
+        } finally {
+            d.endTransaction()
+        }
     }
 
     private fun normalizeSuggestionText(value: String): String =
