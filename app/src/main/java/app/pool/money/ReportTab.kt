@@ -22,6 +22,50 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import java.util.Locale
 
+
+// A restrained expand/collapse for search fields, shared by all main tabs.
+internal fun animateTabSearchField(view: View, show: Boolean, targetHeight: Int) {
+    (view.getTag() as? ValueAnimator)?.cancel()
+    val lp = view.layoutParams ?: return
+    val currentHeight = lp.height.takeIf { it > 0 } ?: if (show) 1 else targetHeight
+    if (show) {
+        view.visibility = View.VISIBLE
+        view.alpha = 0f
+        view.translationY = view.resources.displayMetrics.density * 3f
+    }
+    val startHeight = if (show) 1 else currentHeight
+    val endHeight = if (show) targetHeight else 1
+    val animator = ValueAnimator.ofInt(startHeight, endHeight).apply {
+        duration = if (show) 220L else 170L
+        interpolator = PathInterpolator(0.2f, 0f, 0f, 1f)
+        addUpdateListener {
+            lp.height = it.animatedValue as Int
+            view.layoutParams = lp
+            val fraction = it.animatedFraction
+            view.alpha = if (show) fraction else 1f - fraction
+            view.translationY = if (show) (1f - fraction) * view.resources.displayMetrics.density * 3f
+                else fraction * view.resources.displayMetrics.density * 3f
+        }
+        var wasCancelled = false
+        addListener(object : android.animation.AnimatorListenerAdapter() {
+            override fun onAnimationCancel(animation: android.animation.Animator) {
+                wasCancelled = true
+            }
+            override fun onAnimationEnd(animation: android.animation.Animator) {
+                if (view.getTag() === this@apply) view.setTag(null)
+                if (wasCancelled) return
+                view.alpha = 1f
+                view.translationY = 0f
+                lp.height = targetHeight
+                view.layoutParams = lp
+                if (!show) view.visibility = View.GONE
+            }
+        })
+    }
+    view.setTag(animator)
+    animator.start()
+}
+
 internal object ReportState {
     var period: ReportPeriod = ReportPeriod.MONTH
     var offset: Int = 0
@@ -279,7 +323,7 @@ internal class ReportScreen(private val act: MainActivity) {
         })
         searchBtn.setOnClickListener {
             reportSearchExpanded = !reportSearchExpanded
-            reportSearchInput.visibility = if (reportSearchExpanded) View.VISIBLE else View.GONE
+            animateTabSearchField(reportSearchInput, reportSearchExpanded, dp(act, 44))
             if (reportSearchExpanded) {
                 reportSearchInput.requestFocus()
                 val imm = act.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
