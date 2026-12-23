@@ -194,6 +194,9 @@ internal object TransactionCategorySheet {
                 actionRow("افزودن دسته‌بندی", "plus") {
                     createParent = null; createMode = true; selectedIcon = "shapes"; draftName = ""; render()
                 }
+                actionRow("مدیریت دسته‌ها", "shapes") {
+                    dlg.dismissSmoothSheet { TransactionCategoryManagementSheet.show(act, kind) }
+                }
             }
 
             dlg.setContentView(root)
