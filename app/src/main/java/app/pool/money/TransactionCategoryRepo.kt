@@ -48,9 +48,9 @@ data class ReportSplitPart(
 )
 
 internal fun replaceTransactionNoteCategory(note: String, categoryName: String): String {
-    val parts = note.split("·").toMutableList()
+    val parts = note.split("·").map { it.trim() }.toMutableList()
     while (parts.size < 2) parts.add("")
-    parts[1] = categoryName
+    parts[1] = categoryName.trim()
     return parts.joinToString(" · ")
 }
 
