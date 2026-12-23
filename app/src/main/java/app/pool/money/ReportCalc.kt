@@ -290,7 +290,11 @@ object ReportCalc {
         val curTotals = categoriesResult.second
         val prevCatsTotals = categoriesResult.third
 
-        val curSlices = rowSlices(period, curStart, curEnd)
+        val curSlices = rowSlices(period, curStart, curEnd).let { slices ->
+            if (period == ReportPeriod.DAY && safeOffset > 0) {
+                slices.map { (_, start, end) -> Triple(rangeText, start, end) }
+            } else slices
+        }
 
         val rows = ArrayList<ReportRow>(curSlices.size)
         for (i in curSlices.indices) {
