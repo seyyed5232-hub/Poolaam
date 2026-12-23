@@ -26,6 +26,12 @@ class TransactionTitleTest {
     }
 
     @Test
+    fun merchant_is_used_only_when_sms_explicitly_names_it() {
+        assertEquals("دیجی‌کالا جت", transactionDefaultTitle(tx("out", "خرید از دیجی‌کالا جت\nمبلغ: 220000")))
+        assertEquals("خرید", transactionDefaultTitle(tx("out", "خرید مبلغ: 220000")))
+    }
+
+    @Test
     fun valid_internal_transfer_and_legacy_note_title_are_preserved() {
         assertEquals("انتقال بین حساب‌ها", transactionDefaultTitle(tx("out", "", ""), true))
         assertEquals("عنوان قبلی", transactionDefaultTitle(tx("out", "raw", "عنوان قبلی · خوراکی")))
