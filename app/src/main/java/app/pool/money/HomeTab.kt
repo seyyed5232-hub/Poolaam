@@ -32,6 +32,7 @@ private val pendingOrder = ArrayList<Long>()
 private var pendingIndex = 0
 private var allSavedUntil = 0L
 private var lastRailIndex = 0
+private var homeSearchQuery = ""
 
 private fun spf(c: Context, v: Float): Float =
     TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, v, c.resources.displayMetrics)
@@ -688,10 +689,22 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         timelineCol.orientation = LinearLayout.VERTICAL
         timelineCol.layoutDirection = View.LAYOUT_DIRECTION_RTL
 
+        val query = homeSearchQuery.trim().lowercase()
+            .replace("ي", "ی").replace("ك", "ک")
+            .replace("۰", "0").replace("۱", "1").replace("۲", "2").replace("۳", "3")
+            .replace("۴", "4").replace("۵", "5").replace("۶", "6").replace("۷", "7")
+            .replace("۸", "8").replace("۹", "9")
         var saved = allTxs.filter {
             it.status == "saved" &&
                 it.accountId in validRailIds &&
-                (accId == null || it.accountId == accId)
+                (accId == null || it.accountId == accId) &&
+                (query.isBlank() || listOf(
+                    titleOf(it), it.note, Money.fmt(it.amount),
+                    Jalali.formatShort(it.ts), Jalali.formatTime(it.ts),
+                    rawAccounts.firstOrNull { a -> a.id == it.accountId }?.name.orEmpty(),
+                    catOf(it), if (it.type == "in") "درآمد واریز" else "هزینه برداشت"
+                ).joinToString(" ").lowercase()
+                    .replace("ي", "ی").replace("ك", "ک").contains(query))
         }
 
         if (accId == null) {
@@ -891,8 +904,48 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     header.addView(addTile, LinearLayout.LayoutParams(dp(act, 44), dp(act, 44)).apply {
         leftMargin = dp(act, 8)
     })
+    val searchTile = FrameLayout(this).apply {
+        background = tileBg()
+        clipToOutline = true
+    }
+    val searchIc = IconView(this).apply { kind = "search"; color = NC.WHITE }
+    searchTile.addView(searchIc, FrameLayout.LayoutParams(dp(act, 22), dp(act, 22), Gravity.CENTER))
+    header.addView(searchTile, LinearLayout.LayoutParams(dp(act, 44), dp(act, 44)))
 
     pageCol.addView(header)
+    var homeSearchExpanded = false
+    val homeSearchInput = android.widget.EditText(act).apply {
+        hint = "جست‌وجوی تراکنش‌ها"
+        setHintTextColor(NC.MUTED)
+        setTextColor(NC.WHITE)
+        textSize = 14f
+        typeface = act.fontText(400)
+        setSingleLine(true)
+        background = roundBg(NC.CARD2, NC.STROKE, 14)
+        setPadding(dp(act, 14), dp(act, 10), dp(act, 14), dp(act, 10))
+        setText(homeSearchQuery)
+        visibility = View.GONE
+    }
+    pageCol.addView(homeSearchInput, LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT, dp(act, 48)
+    ).apply { topMargin = dp(act, 10); bottomMargin = dp(act, 4) })
+    searchTile.setOnClickListener {
+        homeSearchExpanded = !homeSearchExpanded
+        homeSearchInput.visibility = if (homeSearchExpanded) View.VISIBLE else View.GONE
+        if (homeSearchExpanded) {
+            homeSearchInput.requestFocus()
+            val imm = act.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+            imm.showSoftInput(homeSearchInput, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+        }
+    }
+    homeSearchInput.setOnEditorActionListener { _, actionId, _ ->
+        if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH ||
+            actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE) {
+            homeSearchQuery = homeSearchInput.text?.toString().orEmpty()
+            act.refresh(true)
+            true
+        } else false
+    }
 
     val heroHost = FrameLayout(this)
     heroHost.clipChildren = true
