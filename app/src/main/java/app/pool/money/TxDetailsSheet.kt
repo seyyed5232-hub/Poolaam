@@ -234,7 +234,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
     val accNameFull = accObj?.name ?: accName
 
     val savedTitle = Repo.transactionTitles(this, listOf(t.id))[t.id]
-    val title = savedTitle ?: transactionDefaultTitle(t, isValidTransfer, accNameFull)
+    val title = savedTitle ?: transactionDefaultTitle(t, isValidTransfer)
     val typeLabel = when {
         isValidTransfer && t.type == "out" -> "انتقال خروجی"
         isValidTransfer -> "انتقال ورودی"
