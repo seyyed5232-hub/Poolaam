@@ -182,8 +182,9 @@ internal object CategoryIconCatalog {
     ): List<String> {
         val queryTokens = tokens(query)
         val contextText = normalize(context)
+        val categoryContext = normalize(context + " " + query)
         val categoryWords = categoryAliases.entries
-            .firstOrNull { (name, _) -> contextText.contains(normalize(name)) }
+            .firstOrNull { (name, _) -> categoryContext.contains(normalize(name)) }
             ?.value.orEmpty().split(" ").filter { it.isNotBlank() }
 
         return all.withIndex().sortedWith(
