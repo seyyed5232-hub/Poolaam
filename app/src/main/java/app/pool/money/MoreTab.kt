@@ -97,34 +97,28 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
                 val row = txt("${ins.provider} · ${ins.title} · قسط ${Money.fmt(ins.instAmount)}", 12f, NC.WHITE, 500)
                 row.setPadding(0, dp(act, 7), 0, dp(act, 7))
                 row.setOnClickListener {
-                    tab = 2
-                    refresh(true)
-                    act.updateNav(true)
+                    act.showInstallmentEditSheet(ins)
                 }
                 resBox.addView(row)
             }
             totalFound += insts.size
         }
 
-        val people = ExtraDb.people(this).filter { p ->
-            norm("${p.name} ${safeMagnitude(p.amount)} ${Money.fmt(safeMagnitude(p.amount))}").contains(q)
+        val entries = ExtraDb.personEntries(this).filter { e ->
+            norm("${e.personName} ${e.note} ${e.originalAmount} ${e.remainingAmount} ${Money.fmt(e.originalAmount)}").contains(q)
         }
-        if (people.isNotEmpty()) {
-            resBox.addView(txt("اشخاص (${people.size})", 11f, NC.MUTED, 400).apply {
+        if (entries.isNotEmpty()) {
+            resBox.addView(txt("بدهی‌ها و طلب‌ها (${entries.size})", 11f, NC.MUTED, 400).apply {
                 setPadding(0, dp(act, 8), 0, dp(act, 4))
             })
-            for (p in people) {
-                val sign = if (p.amount >= 0) "+" else "-"
-                val row = txt("${p.name} · $sign${Money.fmt(safeMagnitude(p.amount))}", 12f, NC.WHITE, 500)
+            for (e in entries) {
+                val kind = if (e.direction == "claim") "طلب" else "بدهی"
+                val row = txt("${e.personName} · $kind · ${Money.fmt(e.remainingAmount)}", 12f, NC.WHITE, 500)
                 row.setPadding(0, dp(act, 7), 0, dp(act, 7))
-                row.setOnClickListener {
-                    tab = 2
-                    refresh(true)
-                    act.updateNav(true)
-                }
+                row.setOnClickListener { act.showPersonEntryDetail(e.id) }
                 resBox.addView(row)
             }
-            totalFound += people.size
+            totalFound += entries.size
         }
 
         val assets = ExtraDb.assets(this).filter { a ->
