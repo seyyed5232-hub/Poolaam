@@ -30,6 +30,7 @@ class MainActivity : Activity() {
     private var bottomNav: BottomNavBar? = null
     private var lastRenderedTab: Int? = null
     private var pendingBackupPassword: CharArray? = null
+    private var backupOperationRunning = false
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -104,17 +105,26 @@ class MainActivity : Activity() {
             8101 -> {
                 val password = pendingBackupPassword
                 pendingBackupPassword = null
-                if (password == null) {
-                    toast("رمز عبور نسخه پشتیبان در دسترس نیست؛ دوباره تلاش کن")
+                if (password == null || backupOperationRunning) {
+                    password?.fill('\u0000')
+                    toast("عملیات دیگری در حال اجراست؛ دوباره تلاش کن")
                     return
                 }
-                try {
-                    DatabaseBackup.writeBackup(this, uri, password)
-                    toast("نسخه پشتیبان رمزگذاری‌شده ذخیره و بررسی شد")
-                } catch (_: Exception) {
-                    password.fill('\u0000')
-                    toast("ساخت یا بررسی نسخه پشتیبان ناموفق بود؛ فایل را قابل اعتماد فرض نکن")
-                }
+                backupOperationRunning = true
+                Thread {
+                    val success = try {
+                        DatabaseBackup.writeBackup(applicationContext, uri, password)
+                        true
+                    } catch (_: Exception) {
+                        password.fill('\u0000')
+                        false
+                    }
+                    runOnUiThread {
+                        backupOperationRunning = false
+                        if (success) toast("نسخه پشتیبان رمزگذاری‌شده ذخیره و بررسی شد")
+                        else toast("ساخت یا بررسی نسخه پشتیبان ناموفق بود؛ فایل را قابل اعتماد فرض نکن")
+                    }
+                }.start()
             }
             8102 -> {
                 showNothingInput(
@@ -124,32 +134,60 @@ class MainActivity : Activity() {
                     message = "رمز عبور فقط برای بازکردن همین فایل استفاده می‌شود و قابل بازیابی نیست.",
                     password = true
                 ) { entered ->
+                    if (backupOperationRunning) {
+                        toast("عملیات دیگری در حال اجراست")
+                        return@showNothingInput
+                    }
                     val password = entered.toCharArray()
-                    try {
-                        DatabaseBackup.stageRestore(this, uri, password)
-                        showNothingConfirm(
-                            title = "تأیید نهایی بازیابی",
-                            message = "فایل رمزگشایی و بررسی شد. با تأیید، اطلاعات فعلی با اطلاعات این نسخه جایگزین می‌شوند. نسخه فعلی تا پایان بررسی جایگزینی حفظ می‌شود.",
-                            positive = "بستن و بازیابی",
-                            negative = "انصراف",
-                            onNegative = { DatabaseBackup.cancelPendingRestore(this) },
-                            swipeDismiss = false
-                        ) {
-                            try {
-                                DatabaseBackup.commitPreparedRestore(this)
-                                finishAffinity()
-                                android.os.Process.killProcess(android.os.Process.myPid())
-                            } catch (_: Exception) {
-                                DatabaseBackup.cancelPendingRestore(this)
-                                toast("آماده‌سازی بازیابی کامل نشد؛ اطلاعات فعلی دست‌نخورده ماند")
+                    backupOperationRunning = true
+                    toast("در حال رمزگشایی و بررسی نسخه پشتیبان…")
+                    Thread {
+                        val success = try {
+                            DatabaseBackup.stageRestore(applicationContext, uri, password)
+                            true
+                        } catch (_: Exception) {
+                            DatabaseBackup.cancelPendingRestore(applicationContext)
+                            false
+                        } finally {
+                            password.fill('\u0000')
+                        }
+                        runOnUiThread {
+                            backupOperationRunning = false
+                            if (!success) {
+                                toast("رمز اشتباه است یا فایل پشتیبان خراب و ناسازگار است؛ اطلاعات فعلی تغییری نکرد")
+                            } else {
+                                showNothingConfirm(
+                                    title = "تأیید نهایی بازیابی",
+                                    message = "فایل رمزگشایی و بررسی شد. با تأیید، اطلاعات فعلی با اطلاعات این نسخه جایگزین می‌شوند. نسخه فعلی تا پایان بررسی جایگزینی حفظ می‌شود.",
+                                    positive = "بستن و بازیابی",
+                                    negative = "انصراف",
+                                    onNegative = { DatabaseBackup.cancelPendingRestore(this) },
+                                    swipeDismiss = false
+                                ) {
+                                    if (backupOperationRunning) return@showNothingConfirm
+                                    backupOperationRunning = true
+                                    Thread {
+                                        val committed = try {
+                                            DatabaseBackup.commitPreparedRestore(applicationContext)
+                                            true
+                                        } catch (_: Exception) {
+                                            DatabaseBackup.cancelPendingRestore(applicationContext)
+                                            false
+                                        }
+                                        runOnUiThread {
+                                            backupOperationRunning = false
+                                            if (committed) {
+                                                finishAffinity()
+                                                android.os.Process.killProcess(android.os.Process.myPid())
+                                            } else {
+                                                toast("آماده‌سازی بازیابی کامل نشد؛ اطلاعات فعلی دست‌نخورده ماند")
+                                            }
+                                        }
+                                    }.start()
+                                }
                             }
                         }
-                    } catch (_: Exception) {
-                        DatabaseBackup.cancelPendingRestore(this)
-                        toast("رمز اشتباه است یا فایل پشتیبان خراب و ناسازگار است؛ اطلاعات فعلی تغییری نکرد")
-                    } finally {
-                        password.fill('\u0000')
-                    }
+                    }.start()
                 }
             }
             8103 -> {

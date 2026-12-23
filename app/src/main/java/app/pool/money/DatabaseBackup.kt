@@ -184,7 +184,8 @@ internal object DatabaseBackup {
         val pending = File(context.filesDir, PENDING_NAME)
         val pendingMeta = File(context.filesDir, "$PENDING_NAME.meta")
         if (!prepared.isFile || !preparedMeta.isFile) throw IOException("Validated restore is missing")
-        val metadata = Properties().apply { FileInputStream(preparedMeta).use(::load) }
+        val metadata = Properties()
+        FileInputStream(preparedMeta).use { metadata.load(it) }
         if (metadata.getProperty("formatVersion")?.toIntOrNull() != FORMAT_VERSION) {
             throw IOException("Unsupported prepared restore format")
         }
@@ -205,8 +206,11 @@ internal object DatabaseBackup {
     }
 
     fun clearAbandonedPreparedRestore(context: Context) {
-        listOf(PREPARED_NAME, "$PREPARED_NAME.meta", "$PREPARED_NAME.tmp", "$PREPARED_NAME.meta.tmp")
-            .forEach { File(context.cacheDir, it).delete() }
+        listOf(
+            PREPARED_NAME, "$PREPARED_NAME.meta", "$PREPARED_NAME.tmp", "$PREPARED_NAME.meta.tmp",
+            "poolaam_snapshot.tmp", "poolaam_archive.tmp", "poolaam_verify.tmp", "poolaam_verify.db",
+            "poolaam_restore_archive.tmp", "poolaam_restore_db.tmp"
+        ).forEach { File(context.cacheDir, it).delete() }
     }
 
     fun cancelPendingRestore(context: Context) {
@@ -246,7 +250,8 @@ internal object DatabaseBackup {
                 return
             }
             if (!pendingMeta.isFile) throw IOException("Restore metadata is missing")
-            val metadata = Properties().apply { FileInputStream(pendingMeta).use(::load) }
+            val metadata = Properties()
+            FileInputStream(pendingMeta).use { metadata.load(it) }
             if (metadata.getProperty("formatVersion")?.toIntOrNull() != FORMAT_VERSION) {
                 throw IOException("Unsupported staged restore format")
             }
@@ -357,8 +362,10 @@ internal object DatabaseBackup {
         if (!magic.contentEquals(MAGIC.toByteArray(Charsets.US_ASCII))) {
             throw IOException("Unsupported or unencrypted backup file")
         }
-        val salt = ByteArray(SALT_BYTES).also(data::readFully)
-        val iv = ByteArray(IV_BYTES).also(data::readFully)
+        val salt = ByteArray(SALT_BYTES)
+        data.readFully(salt)
+        val iv = ByteArray(IV_BYTES)
+        data.readFully(iv)
         val cipher = cipher(Cipher.DECRYPT_MODE, password, salt, iv)
         archive.delete()
         try {
