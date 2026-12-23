@@ -231,7 +231,7 @@ object TransactionCategoryRepo {
     private fun addCategoryRow(c: Context, name: String, iconKey: String, kind: String, parentId: Long?): Long {
         ensure(c)
         val clean = name.trim()
-        if (clean.isBlank() || clean.length > 36 || kind !in listOf("expense", "income")) return -1L
+        if (clean.isBlank() || clean.length > 36 || clean.contains("·") || kind !in listOf("expense", "income")) return -1L
         val duplicate = if (parentId == null) {
             db(c).rawQuery("SELECT 1 FROM tx_categories WHERE name=? COLLATE NOCASE AND parent_id IS NULL AND kind=? AND archived=0",
                 arrayOf(clean, kind)).use { it.moveToFirst() }
@@ -263,7 +263,7 @@ object TransactionCategoryRepo {
     fun updateCategory(c: Context, id: Long, name: String, iconKey: String): Boolean {
         ensure(c)
         val clean = name.trim()
-        if (id <= 0L || clean.isBlank() || clean.length > 36 ||
+        if (id <= 0L || clean.isBlank() || clean.length > 36 || clean.contains("·") ||
             iconKey !in availableIconKeys) return false
         val d = db(c)
         val duplicate = d.rawQuery(
@@ -462,7 +462,7 @@ object TransactionCategoryRepo {
                 val cv = ContentValues().apply {
                     put("tx_id", txId); put("amount", part.amount); put("category_id", part.categoryId)
                     if (part.subcategoryId == null) putNull("subcategory_id") else put("subcategory_id", part.subcategoryId)
-                    put("note", part.note.trim()); put("sort_order", index)
+                    put("note", part.note.trim().replace("·", " ")); put("sort_order", index)
                 }
                 d.insertOrThrow("tx_split_parts", null, cv)
             }
