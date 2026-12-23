@@ -323,18 +323,13 @@ object ReportCalc {
         val total = curTotals.fold(0L, ::saturatingAdd)
         val prevTotal = prevCatsTotals.fold(0L, ::saturatingAdd)
 
-        val heroLabel = when (period) {
-            ReportPeriod.DAY -> if (flow == ReportFlow.INCOME) "درآمد امروز" else "خرج امروز"
-            ReportPeriod.WEEK -> if (flow == ReportFlow.INCOME) "درآمد این هفته" else "خرج این هفته"
-            ReportPeriod.MONTH -> if (flow == ReportFlow.INCOME) "درآمد این ماه" else "خرج این ماه"
-            ReportPeriod.YEAR -> if (flow == ReportFlow.INCOME) "درآمد امسال" else "خرج امسال"
-        }
         val periodWord = when (period) {
             ReportPeriod.DAY -> if (safeOffset == 0) "امروز" else "آن روز"
             ReportPeriod.WEEK -> if (safeOffset == 0) "این هفته" else "آن هفته"
             ReportPeriod.MONTH -> if (safeOffset == 0) "این ماه" else "آن ماه"
             ReportPeriod.YEAR -> if (safeOffset == 0) "امسال" else "آن سال"
         }
+        val heroLabel = (if (flow == ReportFlow.INCOME) "درآمد " else "خرج ") + periodWord
         val unitWord = when (period) {
             ReportPeriod.DAY, ReportPeriod.WEEK, ReportPeriod.MONTH -> "روزانه"
             ReportPeriod.YEAR -> "ماهانه"
