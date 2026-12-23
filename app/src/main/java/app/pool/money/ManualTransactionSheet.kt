@@ -100,7 +100,7 @@ internal object ManualTransactionSheet {
                         onClick()
                     }
                 }
-                row.addView(label(text, PoolTypography.TITLE,
+                row.addView(label(text, PoolTypography.TITLE - 2f,
                     if (selected) Color.parseColor("#F2F2F2") else Color.parseColor("#9A9A9A")
                 ).apply {
                     gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
