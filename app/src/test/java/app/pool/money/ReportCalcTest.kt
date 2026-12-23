@@ -515,4 +515,45 @@ class ReportCalcTest {
         )
     }
 
+
+    @Test
+    fun split_allocations_reconcile_for_all_report_periods_and_adjacent_ranges() {
+        val now = shamsi(1405, 9, 26) + 3_600_000L
+        for (period in ReportPeriod.values()) {
+            val maxOffset = ReportCalc.maxOffset(period)
+            for (offset in 0..minOf(1, maxOffset - 1)) {
+                val currentRange = ReportCalc.periodRange(period, offset, now)
+                val previousRange = ReportCalc.periodRange(period, offset + 1, now)
+                val currentTx = tx(
+                    800L + offset, currentRange.first + (currentRange.second - currentRange.first) / 2L,
+                    100_000L, "خرید · خرید · "
+                )
+                val previousTx = tx(
+                    900L + offset, previousRange.first + (previousRange.second - previousRange.first) / 2L,
+                    50_000L, "خرید · خرید · "
+                )
+                val allocations = mapOf(
+                    currentTx.id to listOf(
+                        ReportSplitPart(60_000L, "خوراکی", "میوه"),
+                        ReportSplitPart(40_000L, "خانه", "نظافت")
+                    ),
+                    previousTx.id to listOf(
+                        ReportSplitPart(30_000L, "خوراکی", "میوه"),
+                        ReportSplitPart(20_000L, "خانه", "نظافت")
+                    )
+                )
+                val report = ReportCalc.buildReport(
+                    period, offset, null, listOf(currentTx, previousTx), now,
+                    splitParts = allocations
+                )
+                assertEquals("current total for $period offset=$offset", 100_000L, report.total)
+                assertEquals("previous total for $period offset=$offset", 50_000L, report.prevTotal)
+                assertEquals(60_000L, report.categoryTotals[report.categories.indexOfFirst { it.name == "خوراکی" }])
+                assertEquals(40_000L, report.categoryTotals[report.categories.indexOfFirst { it.name == "خانه" }])
+                assertReportReconciles(report)
+            }
+        }
+    }
+
+
 }
