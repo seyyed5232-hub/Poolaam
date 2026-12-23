@@ -93,11 +93,18 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
         }
 
         val installmentCategories = ExtraDb.installmentCategories(this).associateBy { it.id }
-        val insts = ExtraDb.insts(this).filter { ins ->
+        val insts = ExtraDb.insts(this, includeCompleted = true).filter { ins ->
             val category = ins.categoryId?.let { installmentCategories[it]?.name }.orEmpty()
+            val dueDate = Jalali.formatShort(ins.firstDueTs)
+            val state = when {
+                !ins.active -> "غیرفعال متوقف"
+                ins.paidCount >= ins.totalCount -> "تکمیل شده پرداخت شده"
+                else -> "فعال باقی مانده پرداخت نشده"
+            }
             norm("${ins.provider} ${ins.title} ${ins.paymentAccount} ${category} " +
                 "${ins.totalAmount} ${Money.fmt(ins.totalAmount)} ${ins.instAmount} " +
-                "${Money.fmt(ins.instAmount)} ${ins.paidCount} ${ins.totalCount}").contains(q)
+                "${Money.fmt(ins.instAmount)} ${ins.paidCount} ${ins.totalCount} " +
+                "$dueDate $state قسط اقساط").contains(q)
         }
         if (insts.isNotEmpty()) {
             resBox.addView(txt("اقساط (${insts.size})", 11f, NC.MUTED, 400).apply {
@@ -120,9 +127,10 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
         val entries = ExtraDb.personEntries(this).filter { e ->
             val settlements = ExtraDb.personSettlements(this, e.id)
                 .joinToString(" ") { "${it.amount} ${Money.fmt(it.amount)} ${it.note} ${it.settledAt}" }
-            norm("${e.personName} ${e.note} ${e.direction} ${e.originalAmount} " +
+            val directionLabel = if (e.direction == "claim") "طلب طلبکار" else "بدهی بدهکار"
+            norm("${e.personName} ${e.note} ${e.direction} $directionLabel ${e.originalAmount} " +
                 "${e.remainingAmount} ${Money.fmt(e.originalAmount)} ${Money.fmt(e.remainingAmount)} " +
-                "${e.createdAt} ${e.dueAt ?: ""} $settlements").contains(q)
+                "${Jalali.formatShort(e.createdAt)} ${e.dueAt?.let { Jalali.formatShort(it) } ?: ""} $settlements").contains(q)
         }
         if (entries.isNotEmpty()) {
             resBox.addView(txt("بدهی‌ها و طلب‌ها (${entries.size})", 11f, NC.MUTED, 400).apply {
