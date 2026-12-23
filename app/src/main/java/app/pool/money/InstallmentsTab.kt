@@ -679,46 +679,37 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         modeButtons.forEach { (key, button) ->
             val selected = key == mode
             button.animate().cancel()
-            if (animateChange) {
-                button.animate().alpha(0.35f).scaleX(0.97f).scaleY(0.97f)
-                    .setDuration(140L).setInterpolator(INST_EASE)
-                    .withEndAction {
-                        button.background = roundBg(if (selected) Color.WHITE else Color.TRANSPARENT, 0, 11)
-                        button.setTextColor(if (selected) Color.BLACK else ReportTokens.muted)
-                        button.animate().alpha(1f).scaleX(1f).scaleY(1f)
-                            .setDuration(260L).setInterpolator(INST_EASE).start()
-                    }.start()
-            } else {
-                button.alpha = 1f
-                button.scaleX = 1f
-                button.scaleY = 1f
-                button.background = roundBg(if (selected) Color.WHITE else Color.TRANSPARENT, 0, 11)
-                button.setTextColor(if (selected) Color.BLACK else ReportTokens.muted)
+            button.alpha = 1f
+            button.scaleX = 1f
+            button.scaleY = 1f
+            button.background = roundBg(if (selected) Color.WHITE else Color.TRANSPARENT, 0, 11)
+            button.setTextColor(if (selected) Color.BLACK else ReportTokens.muted)
+            if (animateChange && selected) {
+                button.alpha = 0.78f
+                button.scaleX = 0.98f
+                button.scaleY = 0.98f
+                button.animate().alpha(1f).scaleX(1f).scaleY(1f)
+                    .setDuration(380L).setInterpolator(INST_EASE).start()
             }
         }
 
         selectedMode = mode
         act.installmentsMode = mode
         val installmentsMode = mode == "قسط"
-        if (animateChange && previousSection !== nextSection) {
-            previousSection.animate().cancel()
-            previousSection.visibility = View.GONE
-            nextSection.animate().cancel()
+        // Cancel unfinished transitions on rapid taps and restore both sections.
+        installmentSection.animate().cancel()
+        personalSection.animate().cancel()
+        installmentSection.visibility = if (installmentsMode) View.VISIBLE else View.GONE
+        personalSection.visibility = if (installmentsMode) View.GONE else View.VISIBLE
+        previousSection.alpha = 1f
+        previousSection.translationY = 0f
+        nextSection.alpha = 1f
+        nextSection.translationY = 0f
+        if (animateChange) {
             nextSection.alpha = 0f
-            nextSection.translationY = iDpf(act, 7f)
-            nextSection.visibility = View.VISIBLE
+            nextSection.translationY = iDpf(act, 5f)
             nextSection.animate().alpha(1f).translationY(0f)
-                .setDuration(320L).setInterpolator(INST_EASE).start()
-        } else {
-            installmentSection.visibility = if (installmentsMode) View.VISIBLE else View.GONE
-            personalSection.visibility = if (installmentsMode) View.GONE else View.VISIBLE
-            if (animateChange) {
-                nextSection.animate().cancel()
-                nextSection.alpha = 0.72f
-                nextSection.translationY = iDpf(act, 4f)
-                nextSection.animate().alpha(1f).translationY(0f)
-                    .setDuration(300L).setInterpolator(INST_EASE).start()
-            }
+                .setDuration(440L).setInterpolator(INST_EASE).start()
         }
         summaryCard.visibility = if (installmentsMode) View.VISIBLE else View.GONE
         searchInput.hint = if (installmentsMode) "جست‌وجوی عنوان یا دسته‌بندی" else "جست‌وجوی نام شخص یا بابت"
