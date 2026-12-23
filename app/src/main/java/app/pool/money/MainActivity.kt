@@ -207,8 +207,8 @@ class MainActivity : FragmentActivity() {
         showNothingMultiInput(
             "بازه تاریخ خروجی اکسل",
             listOf(
-                DialogField("از تاریخ شمسی (اختیاری)"),
-                DialogField("تا تاریخ شمسی (اختیاری)")
+                DialogField("از تاریخ شمسی (اختیاری)", jalaliDatePicker = true),
+                DialogField("تا تاریخ شمسی (اختیاری)", jalaliDatePicker = true)
             )
         ) { values ->
             fun parseDate(raw: String): Long? {
