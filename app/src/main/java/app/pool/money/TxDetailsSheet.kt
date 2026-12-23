@@ -792,6 +792,28 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
         LinearLayout.LayoutParams.WRAP_CONTENT
     ).apply { bottomMargin = dp(act, if (t.status == "pending") 10 else 4) })
 
+    if (t.status == "saved" && !isValidTransfer) {
+        val hasSplit = TransactionCategoryRepo.splitPartsForTransaction(act, t.id).isNotEmpty()
+        root.addView(txt(
+            if (hasSplit) "مدیریت تقسیم‌بندی" else "تقسیم تراکنش",
+            PoolTypography.BODY, NC.WHITE, 500
+        ).apply {
+            isSingleLine = true
+            gravity = Gravity.CENTER
+            background = roundBg(Color.parseColor("#1A1A1A"), 0, 12)
+            setPadding(0, dp(act, 11), 0, dp(act, 11))
+            setOnClickListener {
+                SplitTransactionSheet.show(act, t) {
+                    val updated = Repo.txById(act, t.id) ?: t
+                    dlg.dismissSmoothSheet {
+                        act.showTxDetailsSheet(updated, accName)
+                        act.refresh(false)
+                    }
+                }
+            }
+        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(act,8) })
+    }
+
     if (t.status == "pending") {
         val regBtn = txt("ثبت تراکنش", PoolTypography.BODY, Color.BLACK, 500).apply {
             isSingleLine = true
