@@ -39,7 +39,7 @@ data class TransactionCategorySelection(
     val subcategoryName: String?
 ) {
     val displayName: String
-        get() = categoryName + (subcategoryName?.let { "  ←  $it" } ?: "")
+        get() = categoryName + (subcategoryName?.let { "  ›  $it" } ?: "")
 }
 
 data class CategorySuggestion(
