@@ -5,6 +5,8 @@ import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.text.InputType
+import android.text.TextWatcher
+import android.text.Editable
 import android.view.Gravity
 import android.view.View
 import android.view.Window
@@ -34,6 +36,7 @@ internal object TransactionCategorySheet {
         var createMode = false
         var selectedIcon = "shapes"
         var selectedParent: TransactionCategory? = null
+        var draftName = ""
 
         fun bg(color: Int, radius: Float = 12f) = GradientDrawable().apply {
             setColor(color); cornerRadius = dp(act, radius)
@@ -105,9 +108,15 @@ internal object TransactionCategorySheet {
                     hint = if (createParent == null) "نام دسته‌بندی" else "نام زیردسته"
                     setTextColor(Color.WHITE); setHintTextColor(Color.parseColor(MUTED))
                     textSize = 14f; inputType = InputType.TYPE_CLASS_TEXT
+                    setText(draftName)
                     background = bg(Color.parseColor(CARD), 12f)
                     setPadding(dp(act,14), dp(act,12), dp(act,14), dp(act,12))
                     layoutDirection = View.LAYOUT_DIRECTION_RTL
+                    addTextChangedListener(object : TextWatcher {
+                        override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { draftName = s?.toString().orEmpty() }
+                        override fun afterTextChanged(s: Editable?) {}
+                    })
                 }
                 body.addView(name, LinearLayout.LayoutParams(-1, dp(act,50)).apply { bottomMargin = dp(act,12) })
                 body.addView(label("انتخاب آیکون", 12f, Color.parseColor(MUTED), 500).apply {
@@ -139,7 +148,7 @@ internal object TransactionCategorySheet {
                     background = bg(Color.WHITE, 12f)
                     setPadding(0, dp(act,13), 0, dp(act,13))
                     setOnClickListener {
-                        val value = name.text.toString().trim()
+                        val value = draftName.trim()
                         if (value.isBlank()) { act.toast("نام را وارد کن"); return@setOnClickListener }
                         val id = if (createParent == null)
                             TransactionCategoryRepo.addCategory(act, value, selectedIcon, kind)
@@ -168,7 +177,7 @@ internal object TransactionCategorySheet {
                     actionRow(child.name, child.iconKey) { finish(parent, child) }
                 }
                 actionRow("افزودن زیردسته", "plus") {
-                    createParent = parent; createMode = true; selectedIcon = "shapes"; render()
+                    createParent = parent; createMode = true; selectedIcon = "shapes"; draftName = ""; render()
                 }
                 label("انتخاب دسته دیگر", 12f, Color.parseColor(MUTED), 500).apply {
                     gravity = Gravity.CENTER; setPadding(0, dp(act,13), 0, dp(act,8))
@@ -183,7 +192,7 @@ internal object TransactionCategorySheet {
                     }
                 }
                 actionRow("افزودن دسته‌بندی", "plus") {
-                    createParent = null; createMode = true; selectedIcon = "shapes"; render()
+                    createParent = null; createMode = true; selectedIcon = "shapes"; draftName = ""; render()
                 }
             }
 
