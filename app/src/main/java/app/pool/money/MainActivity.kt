@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.animation.PathInterpolator
@@ -70,9 +71,9 @@ class MainActivity : Activity() {
         appUnlocked = !AppLock.isEnabled(this)
         if (!appUnlocked) showLockCover()
 
-        handleIntent(intent)
+        if (!AppLock.isEnabled(this)) handleIntent(intent)
         refresh(false)
-        requestNotificationPermissionIfNeeded()
+        if (!AppLock.isEnabled(this)) requestNotificationPermissionIfNeeded()
     }
 
     @Deprecated("Deprecated in Java")
@@ -88,7 +89,7 @@ class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        handleIntent(intent)
+        if (!AppLock.isEnabled(this) || appUnlocked) handleIntent(intent)
     }
 
     @Deprecated("Deprecated in Java")
@@ -328,6 +329,7 @@ class MainActivity : Activity() {
                 hideLockCover()
                 handleIntent(intent)
                 if (tab == 0 || tab >= 3) refresh(false) else updateNav(false)
+                requestNotificationPermissionIfNeeded()
             },
             onError = { message ->
                 authPromptActive = false
