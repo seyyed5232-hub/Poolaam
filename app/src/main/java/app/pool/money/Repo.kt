@@ -369,6 +369,25 @@ object Repo {
     }
 
     @Synchronized
+    fun renameAccount(c: Context, accountId: Long, name: String): Boolean {
+        val clean = name.trim()
+        if (clean.isBlank()) return false
+        val cv = ContentValues().apply { put("name", clean) }
+        return w(c).update("accounts", cv, "id=?", arrayOf(accountId.toString())) == 1
+    }
+
+    @Synchronized
+    fun deleteAccountIfEmpty(c: Context, accountId: Long): Boolean {
+        val d = w(c)
+        val hasTransactions = d.rawQuery(
+            "SELECT 1 FROM tx WHERE account_id=? LIMIT 1",
+            arrayOf(accountId.toString())
+        ).use { it.moveToFirst() }
+        if (hasTransactions) return false
+        return d.delete("accounts", "id=?", arrayOf(accountId.toString())) == 1
+    }
+
+    @Synchronized
     fun accountFor(c: Context, sender: String, hint: String?): Account? =
         matchAccountForSms(accounts(c), sender, hint)
 
