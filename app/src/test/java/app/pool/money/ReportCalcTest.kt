@@ -413,6 +413,44 @@ class ReportCalcTest {
     }
 
     @Test
+    fun split_allocations_respect_account_filter_without_double_counting() {
+        val now = shamsi(1405, 9, 26) + 3600_000L
+        val day = shamsi(1405, 9, 20)
+        val split = tx(151, day, 100_000L, "خرید · خرید · ").copy(accountId = 1L)
+        val otherAccount = tx(152, day + 60_000L, 90_000L, "خرید · خانه · ").copy(accountId = 2L)
+        val allocations = mapOf(
+            151L to listOf(
+                ReportSplitPart(65_000L, "خوراکی", "میوه"),
+                ReportSplitPart(35_000L, "خانه", "نظافت")
+            )
+        )
+
+        val first = ReportCalc.buildReport(
+            ReportPeriod.MONTH, 0, 1L, listOf(split, otherAccount), now,
+            splitParts = allocations
+        )
+        val second = ReportCalc.buildReport(
+            ReportPeriod.MONTH, 0, 2L, listOf(split, otherAccount), now,
+            splitParts = allocations
+        )
+
+        assertEquals(100_000L, first.total)
+        assertEquals(65_000L, first.categories.first { it.name == "خوراکی" }.total)
+        assertEquals(35_000L, first.categories.first { it.name == "خانه" }.total)
+        assertEquals(90_000L, second.total)
+        assertEquals(90_000L, second.categories.single().total)
+        assertReportReconciles(first)
+        assertReportReconciles(second)
+    }
+
+    @Test
+    fun category_icon_keys_reject_unknown_values() {
+        assertTrue(isValidCategoryIconKey("shapes"))
+        assertTrue(isValidCategoryIconKey("utensils"))
+        assertFalse(isValidCategoryIconKey("not-an-app-icon"))
+    }
+
+    @Test
     fun invalid_split_allocation_falls_back_to_original_transaction_without_partial_reporting() {
         val now = shamsi(1405, 9, 26) + 3600_000L
         val original = tx(201, shamsi(1405, 9, 20), 100_000L, "خرید · خوراکی · ")
