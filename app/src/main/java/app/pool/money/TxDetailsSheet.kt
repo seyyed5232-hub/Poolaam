@@ -297,7 +297,21 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
     ).apply { bottomMargin = dp(act, 14) })
 
     var catValueTv: TextView? = null
-    var catIconView: IconView? = null
+    var catIconView: CategoryIconView? = null
+    var catIconHost: LinearLayout? = null
+    var suggestionRowView: View? = null
+    fun updateCategoryIcon(iconKey: String) {
+        val host = catIconHost ?: return
+        catIconView?.let { old ->
+            val index = host.indexOfChild(old).coerceAtLeast(0)
+            host.removeView(old)
+            val next = CategoryIconView(act, iconKey)
+            host.addView(next, index, LinearLayout.LayoutParams(dp(act,18), dp(act,18)).apply {
+                leftMargin = dp(act,6)
+            })
+            catIconView = next
+        }
+    }
 
     // Quick category shortcuts are intentionally hidden for split transactions:
     // assigning a single category would clear their analytical allocations.
@@ -336,8 +350,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
                         v.animate().alpha(1f).setDuration(180).setInterpolator(PathInterpolator(0.18f, 0.88f, 0.24f, 1f)).start()
                     }
                     catValueTv?.text = cat
-                    catIconView?.kind = catIconKind(cat)
-                    catIconView?.invalidate()
+                    updateCategoryIcon(TransactionCategoryRepo.categoryIconKey(act, target.id) ?: "shapes")
                     act.refresh(false)
                 }
             }
@@ -446,16 +459,16 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
         valueWrap.gravity = Gravity.CENTER_VERTICAL
         valueWrap.layoutDirection = View.LAYOUT_DIRECTION_LTR
         val tv = txt(initialCat, PoolTypography.BODY, NC.WHITE, 500).apply { gravity = Gravity.CENTER_VERTICAL }
-        val ic = IconView(this).apply {
-            kind = catIconKind(initialCat)
-            color = NC.WHITE
-        }
+        val initialIconKey = savedCategory?.subcategoryId?.let { TransactionCategoryRepo.categoryIconKey(act, it) }
+            ?: savedCategory?.categoryIconKey ?: "shapes"
+        val ic = CategoryIconView(act, initialIconKey)
         valueWrap.addView(tv)
         valueWrap.addView(ic, LinearLayout.LayoutParams(dp(act, 18), dp(act, 18)).apply {
             leftMargin = dp(act, 6)
         })
         catValueTv = tv
         catIconView = ic
+        catIconHost = valueWrap
         catRow.addView(valueWrap)
         catRow.isClickable = true
         catRow.isFocusable = true
@@ -468,9 +481,8 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
                 val updated = Repo.txById(act, t.id) ?: t
                 currentNote = updated.note
                 currentParts = splitParts(updated.note)
-                catValueTv?.text = category.name + (subcategory?.let { " / ${it.name}" } ?: "")
-                catIconView?.kind = catIconKind(category.name)
-                catIconView?.invalidate()
+                catValueTv?.text = category.name + (subcategory?.let { "  ←  ${it.name}" } ?: "")
+                updateCategoryIcon(subcategory?.let { TransactionCategoryRepo.categoryIconKey(act, it.id) } ?: category.iconKey)
                 act.refresh(false)
             }
         }
@@ -765,16 +777,22 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
                 setOnClickListener {
                     if (TransactionCategoryRepo.assign(act, t.id, suggestion.categoryId, suggestion.subcategoryId)) {
                         val updated = Repo.txById(act, t.id) ?: t
-                        dlg.dismissSmoothSheet {
-                            act.showTxDetailsSheet(updated, accName)
-                            act.refresh(false)
-                        }
+                        currentNote = updated.note
+                        currentParts = splitParts(updated.note)
+                        val selected = TransactionCategoryRepo.selectionForTransaction(act, t.id)
+                        catValueTv?.text = selected?.displayName ?: suggestion.categoryName
+                        val iconKey = selected?.subcategoryId?.let { TransactionCategoryRepo.categoryIconKey(act, it) }
+                            ?: selected?.categoryIconKey ?: "shapes"
+                        updateCategoryIcon(iconKey)
+                        suggestionRowView?.visibility = View.GONE
+                        act.refresh(false)
                     }
                 }
             }
+            suggestionRowView = suggestionRow
             val description = txt(
                 "پیشنهاد دسته‌بندی: " + suggestion.categoryName +
-                    (suggestion.subcategoryName?.let { " / $it" } ?: ""),
+                    (suggestion.subcategoryName?.let { "  ←  $it" } ?: ""),
                 PoolTypography.BODY, NC.WHITE, 500
             )
             suggestionRow.addView(description, LinearLayout.LayoutParams(0, -2, 1f))
