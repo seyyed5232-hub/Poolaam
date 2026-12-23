@@ -244,8 +244,9 @@ object ReportCalc {
                 }
             }
             if (validParts == null) listOf(tx) else validParts.map { part ->
-                val detail = listOfNotNull(part.categoryName, part.subcategoryName).joinToString(" / ")
-                tx.copy(amount = part.amount, note = "${titleOf(tx)} · $detail · ")
+                val title = if (part.subcategoryName.isNullOrBlank()) titleOf(tx)
+                    else "${titleOf(tx)} / ${part.subcategoryName}"
+                tx.copy(amount = part.amount, note = "$title · ${part.categoryName} · ")
             }
         }
 
