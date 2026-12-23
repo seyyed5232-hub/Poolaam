@@ -385,11 +385,11 @@ object TransactionCategoryRepo {
             .use { if (it.moveToFirst()) it.getString(0) else null } ?: return false
         val expectedKind = if (txType == "in") "income" else "expense"
         if (txType !in listOf("in", "out")) return false
-        val valid = d.rawQuery(
-            "SELECT 1 FROM tx_categories p WHERE p.id=? AND p.parent_id IS NULL AND p.archived=0 AND p.kind=? " +
-                "AND (? IS NULL OR EXISTS(SELECT 1 FROM tx_categories s WHERE s.id=? AND s.parent_id=p.id AND s.archived=0))",
-            arrayOf(categoryId.toString(), expectedKind, subcategoryId?.toString(), subcategoryId?.toString())
-        ).use { it.moveToFirst() }
+        val validSql = "SELECT 1 FROM tx_categories p WHERE p.id=? AND p.parent_id IS NULL AND p.archived=0 AND p.kind=?" +
+            if (subcategoryId == null) "" else " AND EXISTS(SELECT 1 FROM tx_categories s WHERE s.id=? AND s.parent_id=p.id AND s.archived=0)"
+        val validArgs = if (subcategoryId == null) arrayOf(categoryId.toString(), expectedKind)
+            else arrayOf(categoryId.toString(), expectedKind, subcategoryId.toString())
+        val valid = d.rawQuery(validSql, validArgs).use { it.moveToFirst() }
         if (!valid) return false
         val categoryName = d.rawQuery("SELECT name FROM tx_categories WHERE id=?", arrayOf(categoryId.toString()))
             .use { if (it.moveToFirst()) it.getString(0) else return false }
@@ -453,11 +453,11 @@ object TransactionCategoryRepo {
             if (Long.MAX_VALUE - sum < part.amount) return false
             sum += part.amount
             val expectedKind = if (tx.second == "in") "income" else "expense"
-            val valid = d.rawQuery(
-                "SELECT 1 FROM tx_categories p WHERE p.id=? AND p.parent_id IS NULL AND p.archived=0 AND p.kind=? " +
-                    "AND (? IS NULL OR EXISTS(SELECT 1 FROM tx_categories s WHERE s.id=? AND s.parent_id=p.id AND s.archived=0))",
-                arrayOf(part.categoryId.toString(), expectedKind, part.subcategoryId?.toString(), part.subcategoryId?.toString())
-            ).use { it.moveToFirst() }
+            val validSql = "SELECT 1 FROM tx_categories p WHERE p.id=? AND p.parent_id IS NULL AND p.archived=0 AND p.kind=?" +
+                if (part.subcategoryId == null) "" else " AND EXISTS(SELECT 1 FROM tx_categories s WHERE s.id=? AND s.parent_id=p.id AND s.archived=0)"
+            val validArgs = if (part.subcategoryId == null) arrayOf(part.categoryId.toString(), expectedKind)
+                else arrayOf(part.categoryId.toString(), expectedKind, part.subcategoryId.toString())
+            val valid = d.rawQuery(validSql, validArgs).use { it.moveToFirst() }
             if (!valid) return false
         }
         if (sum != tx.first) return false
@@ -507,12 +507,16 @@ object TransactionCategoryRepo {
                     if (previousTitle == normalizedTitle) {
                         val categoryId = cur.getLong(1)
                         val subId = if (cur.isNull(2)) null else cur.getLong(2)
-                        val names = d.rawQuery(
-                            "SELECT p.name,s.name FROM tx_categories p LEFT JOIN tx_categories s ON s.id=? WHERE p.id=?",
-                            arrayOf(subId?.toString(), categoryId.toString())
-                        ).use { row ->
-                            if (row.moveToFirst()) row.getString(0) to if (row.isNull(1)) null else row.getString(1)
-                            else null
+                        val names = if (subId == null) {
+                            d.rawQuery("SELECT name FROM tx_categories WHERE id=?", arrayOf(categoryId.toString()))
+                                .use { row -> if (row.moveToFirst()) row.getString(0) to null else null }
+                        } else {
+                            d.rawQuery(
+                                "SELECT p.name,s.name FROM tx_categories p JOIN tx_categories s ON s.id=? AND s.parent_id=p.id WHERE p.id=?",
+                                arrayOf(subId.toString(), categoryId.toString())
+                            ).use { row ->
+                                if (row.moveToFirst()) row.getString(0) to row.getString(1) else null
+                            }
                         }
                         if (names != null) return CategorySuggestion(
                             categoryId, names.first, subId, names.second, 0.96f,
