@@ -871,6 +871,17 @@ internal fun MainActivity.showInstallmentEditSheet(
     dlg.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT,(act.resources.displayMetrics.heightPixels*(if(isNew) 0.66f else 0.92f)).toInt())
     root.post {
         if(!dlg.isShowing) return@post
+        if(isNew) {
+            // Size the initial sheet to end just after the complete paid-installments row.
+            // This keeps the reminder heading and its controls below the initial viewport.
+            val desiredHeight = root.paddingTop + scroll.top + paidCard.bottom +
+                footer.measuredHeight + root.paddingBottom
+            val maxHeight = (act.resources.displayMetrics.heightPixels * 0.90f).toInt()
+            val targetHeight = desiredHeight.coerceAtMost(maxHeight).coerceAtLeast(esDp(act,400))
+            dlg.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT,targetHeight)
+        }
+        root.post {
+        if(!dlg.isShowing) return@post
         sheetShown=true
         val h=root.height.coerceAtLeast(esDp(act,400)).toFloat()
         root.translationY=h
@@ -893,6 +904,6 @@ internal fun MainActivity.showInstallmentEditSheet(
             }
             start()
         }
+        }
     }
-}
 
