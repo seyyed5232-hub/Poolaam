@@ -327,7 +327,7 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
                 background = roundBg(
                     if (isUrgent && index < (days ?: 0).coerceIn(0, 5))
                         Color.parseColor("#D71921")
-                    else Color.WHITE,
+                    else Color.parseColor("#2a2a2a"),
                     0, 2
                 )
             }, LinearLayout.LayoutParams(iDp(act, 9f), iDp(act, 9f)).apply { marginEnd = iDp(act, 4f) })
