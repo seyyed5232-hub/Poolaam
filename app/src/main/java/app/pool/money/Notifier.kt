@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 
 object Notifier {
     private const val CH = "tx"
@@ -13,10 +14,12 @@ object Notifier {
     private fun code(id: Long): Int = (id % Int.MAX_VALUE).toInt()
 
     fun ensureChannel(c: Context) {
-        val nm = c.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(
-            NotificationChannel(CH, "Transactions", NotificationManager.IMPORTANCE_HIGH)
-        )
+        if (Build.VERSION.SDK_INT >= 26) {
+            val nm = c.getSystemService(NotificationManager::class.java)
+            nm.createNotificationChannel(
+                NotificationChannel(CH, "Transactions", NotificationManager.IMPORTANCE_HIGH)
+            )
+        }
     }
 
     fun cancel(c: Context, id: Long) {
@@ -34,8 +37,12 @@ object Notifier {
         val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         val k = code(id)
         val open = PendingIntent.getActivity(c, k, openIntent(c, id), flags)
-        val b = Notification.Builder(c, CH)
-            .setSmallIcon(R.drawable.ic_stat_poolaam)
+        val b = if (Build.VERSION.SDK_INT >= 26) {
+            Notification.Builder(c, CH)
+        } else {
+            Notification.Builder(c).setPriority(Notification.PRIORITY_HIGH)
+        }
+            .setSmallIcon(android.R.drawable.stat_notify_more)
             .setContentTitle(title)
             .setContentText(body)
             .setContentIntent(open)
