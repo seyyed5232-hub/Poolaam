@@ -525,7 +525,8 @@ object TransactionCategoryRepo {
 
     @Synchronized
     fun setSplit(c: Context, txId: Long, parts: List<NewSplitPart>): Boolean {
-        if (!isValidSplitAmountTotal(parts.sumOf { it.amount.coerceAtLeast(0L) }, parts.map { it.amount })) return false
+        ensure(c)
+        if (parts.size !in 2..30 || parts.any { it.amount <= 0L }) return false
         val d = db(c)
         d.beginTransaction()
         try {
