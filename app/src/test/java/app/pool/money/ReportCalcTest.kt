@@ -473,6 +473,11 @@ class ReportCalcTest {
         assertEquals(101L, percentage.sum())
         assertEquals(null, TransactionCategoryRepo.splitByBasisPoints(100L, listOf(5000, 4000)))
         assertEquals(null, TransactionCategoryRepo.splitEvenly(1L, 2))
+        assertTrue(isValidSplitAmountTotal(100L, listOf(60L, 40L)))
+        assertFalse(isValidSplitAmountTotal(100L, listOf(60L, 39L)))
+        assertFalse(isValidSplitAmountTotal(100L, listOf(100L)))
+        assertFalse(isValidSplitAmountTotal(100L, listOf(0L, 100L)))
+        assertFalse(isValidSplitAmountTotal(Long.MAX_VALUE, listOf(Long.MAX_VALUE, 1L)))
     }
 
     @Test
