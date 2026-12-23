@@ -739,7 +739,7 @@ class MainActivity : FragmentActivity() {
                 message = if (suggested != null)
                     "آخرین موجودی پیدا شده در پیامک‌های این فرستنده: ${Money.fmt(suggested)} تومان\nاگر با موجودی فعلی کارت فرق دارد، اصلاحش کن."
                 else "موجودی فعلی کارت را به تومان وارد کن. این مبلغ درآمد محسوب نمی‌شود.",
-                initial = suggested?.toString() ?: "0",
+                initial = suggested?.toString() ?: "",
                 hint = "موجودی به تومان",
                 numeric = true,
                 positiveLabel = "ثبت حساب"
