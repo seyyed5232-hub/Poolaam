@@ -705,7 +705,7 @@ class SqliteMigrationIntegrationTest {
                     "(2,'حمل‌ونقل','expense',NULL,0)," +
                     "(3,'خانه','expense',NULL,0)," +
                     "(4,'سوخت','expense',3,1)," +
-                    "(5,'قبض','expense',2,0)")
+                    "(5,'سوخت','expense',2,0)")
             }
 
             // Root categories allow NULL parent IDs in SQLite's UNIQUE constraint,
@@ -721,7 +721,7 @@ class SqliteMigrationIntegrationTest {
             // UNIQUE(name,parent_id,kind) constraint rejects the update at runtime.
             val childConflict = db.createStatement().executeQuery(
                 "SELECT 1 FROM tx_categories child JOIN tx_categories other ON other.parent_id=3 " +
-                    "WHERE child.id=5 AND other.id<>child.id AND other.name='سوخت' COLLATE NOCASE"
+                    "WHERE child.id=5 AND other.id<>child.id AND other.name=child.name COLLATE NOCASE"
             )
             childConflict.use { assertTrue(it.next()) }
         }
