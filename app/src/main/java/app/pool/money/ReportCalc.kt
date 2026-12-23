@@ -237,18 +237,25 @@ object ReportCalc {
         allTxs: List<Tx>,
         now: Long,
         validTransferGroups: Set<Long> = validTransferGroupIds(allTxs),
-        splitParts: Map<Long, List<ReportSplitPart>> = emptyMap()
+        splitParts: Map<Long, List<ReportSplitPart>> = emptyMap(),
+        flow: ReportFlow = ReportFlow.EXPENSE
     ): ReportData {
         val safeOffset = offset.coerceIn(0, maxOffset(period))
-        val filtered = allTxs.filter {
-            it.status == "saved" && it.type == "out" &&
-                    (it.groupId == null || it.groupId !in validTransferGroups || it.fee > 0L) &&
-                    (accountId == null || it.accountId == accountId)
-        }.map {
-            if (it.groupId != null && it.groupId in validTransferGroups) it.copy(
-                amount = it.fee,
+        val filtered = allTxs.filter { tx ->
+            val isSelectedFlow = tx.type == flow.transactionType
+            val isExternalMoneyMovement = when (flow) {
+                ReportFlow.EXPENSE ->
+                    tx.groupId == null || tx.groupId !in validTransferGroups || tx.fee > 0L
+                ReportFlow.INCOME ->
+                    tx.groupId == null || tx.groupId !in validTransferGroups
+            }
+            tx.status == "saved" && isSelectedFlow && isExternalMoneyMovement &&
+                    (accountId == null || tx.accountId == accountId)
+        }.map { tx ->
+            if (flow == ReportFlow.EXPENSE && tx.groupId != null && tx.groupId in validTransferGroups) tx.copy(
+                amount = tx.fee,
                 note = "انتقال · کارمزد انتقال · "
-            ) else it
+            ) else tx
         }
         val curRange = periodRange(period, safeOffset, now)
         val curStart = curRange.first
@@ -317,10 +324,10 @@ object ReportCalc {
         val prevTotal = prevCatsTotals.fold(0L, ::saturatingAdd)
 
         val heroLabel = when (period) {
-            ReportPeriod.DAY -> "خرج امروز"
-            ReportPeriod.WEEK -> "خرج این هفته"
-            ReportPeriod.MONTH -> "خرج این ماه"
-            ReportPeriod.YEAR -> "خرج ۱۲ ماه اخیر"
+            ReportPeriod.DAY -> if (flow == ReportFlow.INCOME) "درآمد امروز" else "خرج امروز"
+            ReportPeriod.WEEK -> if (flow == ReportFlow.INCOME) "درآمد این هفته" else "خرج این هفته"
+            ReportPeriod.MONTH -> if (flow == ReportFlow.INCOME) "درآمد این ماه" else "خرج این ماه"
+            ReportPeriod.YEAR -> if (flow == ReportFlow.INCOME) "درآمد ۱۲ ماه اخیر" else "خرج ۱۲ ماه اخیر"
         }
         val periodWord = when (period) {
             ReportPeriod.DAY -> if (safeOffset == 0) "امروز" else "آن روز"
@@ -337,6 +344,7 @@ object ReportCalc {
             period = period,
             offset = safeOffset,
             accountId = accountId,
+            flow = flow,
             rangeText = rangeText,
             heroLabel = heroLabel,
             heroPeriodWord = periodWord,
