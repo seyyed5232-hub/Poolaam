@@ -155,13 +155,14 @@ internal fun MainActivity.showInstallmentEditSheet(
     val dueDateText=esText(act,faDateWithoutYear(dueTs),13f,muted).apply { gravity=Gravity.CENTER }
     val currencyMetaRow=LinearLayout(act).apply {
         orientation=LinearLayout.HORIZONTAL
-        layoutDirection=View.LAYOUT_DIRECTION_LTR
+        layoutDirection=View.LAYOUT_DIRECTION_RTL
         gravity=Gravity.CENTER_VERTICAL
-        addView(dueDateText,LinearLayout.LayoutParams(-2,-1))
+        // Keep the date directly beside تومان, rather than at the far edge of the amount row.
+        addView(currencyText,LinearLayout.LayoutParams(-2,-1))
         addView(dateSeparator,LinearLayout.LayoutParams(-2,-1).apply {
             marginStart=esDp(act,6); marginEnd=esDp(act,6)
         })
-        addView(currencyText,LinearLayout.LayoutParams(-2,-1))
+        addView(dueDateText,LinearLayout.LayoutParams(-2,-1))
     }
     val amountInputArea=LinearLayout(act).apply {
         orientation=LinearLayout.VERTICAL
