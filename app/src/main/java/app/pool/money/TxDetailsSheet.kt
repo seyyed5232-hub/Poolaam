@@ -690,6 +690,41 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
         ))
     }
 
+    if (t.status == "saved" && !isValidTransfer &&
+        TransactionCategoryRepo.splitPartsForTransaction(act, t.id).isEmpty()) {
+        val suggestion = TransactionCategoryRepo.suggestCategory(act, t)
+        if (suggestion != null && suggestion.categoryName != ReportCalc.categoryNameOf(t)) {
+            val suggestionRow = LinearLayout(act).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutDirection = View.LAYOUT_DIRECTION_RTL
+                background = roundBg(Color.parseColor("#1A1A1A"), 0, 12)
+                setPadding(dp(act,12), dp(act,10), dp(act,12), dp(act,10))
+                isClickable = true
+                isFocusable = true
+                setOnClickListener {
+                    if (TransactionCategoryRepo.assign(act, t.id, suggestion.categoryId, suggestion.subcategoryId)) {
+                        val updated = Repo.txById(act, t.id) ?: t
+                        dlg.dismissSmoothSheet {
+                            act.showTxDetailsSheet(updated, accName)
+                            act.refresh(false)
+                        }
+                    }
+                }
+            }
+            val description = txt(
+                "پیشنهاد دسته‌بندی: " + suggestion.categoryName +
+                    (suggestion.subcategoryName?.let { " / $it" } ?: ""),
+                PoolTypography.BODY, NC.WHITE, 500
+            )
+            suggestionRow.addView(description, LinearLayout.LayoutParams(0, -2, 1f))
+            suggestionRow.addView(CategoryIconView(act, "sparkles"), LinearLayout.LayoutParams(dp(act,22), dp(act,22)))
+            root.addView(suggestionRow, LinearLayout.LayoutParams(-1, -2).apply {
+                bottomMargin = dp(act,8)
+            })
+        }
+    }
+
     val actionsRow = LinearLayout(this)
     actionsRow.orientation = LinearLayout.HORIZONTAL
     actionsRow.gravity = Gravity.CENTER_VERTICAL
