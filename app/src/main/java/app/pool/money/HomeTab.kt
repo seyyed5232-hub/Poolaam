@@ -985,17 +985,21 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     ).apply { topMargin = dp(act, 10); bottomMargin = dp(act, 4) })
     fun animateHomeSearchField(expanded: Boolean, targetHeight: Int) {
         val params = homeSearchInput.layoutParams
+        val wasVisible = homeSearchInput.visibility == View.VISIBLE
         searchFieldAnimator?.cancel()
-        if (expanded) {
-            homeSearchInput.visibility = View.VISIBLE
-            if (homeSearchInput.visibility != View.VISIBLE) params.height = 0
+        if (expanded && !wasVisible) {
+            params.height = 0
+            homeSearchInput.layoutParams = params
             homeSearchInput.alpha = 0f
             homeSearchInput.translationY = -dp(act, 8).toFloat()
+            homeSearchInput.visibility = View.VISIBLE
         }
-        val startHeight = params.height.takeIf { it >= 0 } ?: 0
+        val startHeight = params.height.coerceAtLeast(0)
         val endHeight = if (expanded) targetHeight else 0
         val startAlpha = homeSearchInput.alpha
         val endAlpha = if (expanded) 1f else 0f
+        val startTranslation = homeSearchInput.translationY
+        val endTranslation = if (expanded) 0f else -dp(act, 8).toFloat()
         searchFieldAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = if (expanded) 440L else 300L
             interpolator = PathInterpolator(0.16f, 1f, 0.3f, 1f)
@@ -1004,15 +1008,15 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
                 params.height = (startHeight + (endHeight - startHeight) * fraction).toInt()
                 homeSearchInput.layoutParams = params
                 homeSearchInput.alpha = startAlpha + (endAlpha - startAlpha) * fraction
-                homeSearchInput.translationY = -dp(act, 8).toFloat() * (1f - fraction)
+                homeSearchInput.translationY = startTranslation + (endTranslation - startTranslation) * fraction
             }
             addListener(object : AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: Animator) {
-                    if (searchFieldAnimator === this@apply) {
+                    if (searchFieldAnimator === animation) {
                         params.height = if (expanded) targetHeight else 0
                         homeSearchInput.layoutParams = params
-                        homeSearchInput.alpha = 1f
-                        homeSearchInput.translationY = 0f
+                        homeSearchInput.alpha = if (expanded) 1f else 0f
+                        homeSearchInput.translationY = endTranslation
                         if (!expanded) homeSearchInput.visibility = View.GONE
                         searchFieldAnimator = null
                     }
