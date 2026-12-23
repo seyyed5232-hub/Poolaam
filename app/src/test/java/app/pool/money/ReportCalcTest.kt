@@ -464,6 +464,18 @@ class ReportCalcTest {
     }
 
     @Test
+    fun report_split_detail_parser_keeps_optional_subcategory_separate_from_part_note() {
+        assertEquals(
+            listOf("خرید", "", "مواد غذایی / میوه"),
+            ReportCalc.reportAllocationTitleParts("خرید /  / مواد غذایی / میوه")
+        )
+        assertEquals(
+            listOf("خرید", "میوه", ""),
+            ReportCalc.reportAllocationTitleParts("خرید / میوه / ")
+        )
+    }
+
+    @Test
     fun split_amount_helpers_preserve_exact_total_and_reject_invalid_ratios() {
         val equal = TransactionCategoryRepo.splitEvenly(100L, 3)!!
         assertEquals(listOf(34L, 33L, 33L), equal)
