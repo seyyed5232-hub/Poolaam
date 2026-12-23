@@ -98,6 +98,7 @@ internal class CategoryIconView(context: Context, private val iconKey: String) :
             "boxes" -> { rect(3f,4f,11f,12f); rect(13f,4f,21f,12f); rect(8f,14f,16f,22f) }
             "shapes" -> { circle(8f,8f,4f); rect(13f,4f,21f,12f); path(5f,20f,10f,13f,15f,20f,5f,20f) }
             "plus" -> { line(12f,4f,12f,20f); line(4f,12f,20f,12f) }
+            "sparkles" -> { path(8f,3f,9f,8f,14f,9f,9f,10f,8f,15f,7f,10f,2f,9f,7f,8f,8f,3f); path(18f,13f,19f,16f,22f,17f,19f,18f,18f,21f,17f,18f,14f,17f,17f,16f,18f,13f) }
             else -> { circle(5f,12f,1f); circle(12f,12f,1f); circle(19f,12f,1f) }
         }
         canvas.restore()
