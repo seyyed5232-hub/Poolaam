@@ -162,15 +162,30 @@ internal object ManualTransactionSheet {
                     }
                 }
                 3 -> {
-                    val now = System.currentTimeMillis()
-                    val date = Jalali.formatIso(now).substringBefore(" ")
-                    val time = Jalali.formatTime(now)
+                    var selectedDateTs = System.currentTimeMillis()
+                    val date = Jalali.formatIso(selectedDateTs).substringBefore(" ")
+                    val time = Jalali.formatTime(selectedDateTs)
                     val edits = listOf(
                         field(act, "مبلغ به تومان", numeric = true),
                         field(act, "توضیحات (اختیاری)"),
-                        field(act, "تاریخ شمسی", date),
+                        field(act, "انتخاب تاریخ", date),
                         field(act, "ساعت ۲۴ ساعته", time)
                     )
+                    val dateField = edits[2].apply {
+                        // Dates are selected from the shared in-app Jalali calendar, never typed.
+                        inputType = InputType.TYPE_NULL
+                        isFocusable = false
+                        isFocusableInTouchMode = false
+                        showSoftInputOnFocus = false
+                        isClickable = true
+                        contentDescription = "انتخاب تاریخ تراکنش"
+                        setOnClickListener {
+                            act.showJalaliDatePicker(selectedDateTs) { selected ->
+                                selectedDateTs = selected
+                                setText(Jalali.formatIso(selected).substringBefore(" "))
+                            }
+                        }
+                    }
                     edits.forEachIndexed { index, edit ->
                         body.addView(edit, LinearLayout.LayoutParams(-1, dp(act,52)).apply {
                             if (index > 0) topMargin = dp(act,8)
