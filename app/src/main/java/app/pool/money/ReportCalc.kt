@@ -327,7 +327,7 @@ object ReportCalc {
             ReportPeriod.DAY -> if (flow == ReportFlow.INCOME) "درآمد امروز" else "خرج امروز"
             ReportPeriod.WEEK -> if (flow == ReportFlow.INCOME) "درآمد این هفته" else "خرج این هفته"
             ReportPeriod.MONTH -> if (flow == ReportFlow.INCOME) "درآمد این ماه" else "خرج این ماه"
-            ReportPeriod.YEAR -> if (flow == ReportFlow.INCOME) "درآمد ۱۲ ماه اخیر" else "خرج ۱۲ ماه اخیر"
+            ReportPeriod.YEAR -> if (flow == ReportFlow.INCOME) "درآمد امسال" else "خرج امسال"
         }
         val periodWord = when (period) {
             ReportPeriod.DAY -> if (safeOffset == 0) "امروز" else "آن روز"
