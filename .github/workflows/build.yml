@@ -95,6 +95,20 @@ jobs:
           }
           EOF
 
+      - name: Prepare launcher artwork
+        run: |
+          mkdir -p app/src/main/res/drawable-nodpi
+          python3 - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          root = Path("app/src/main/res/drawable-nodpi")
+          art = Image.open(root / "ic_launcher_art.jpg").convert("RGB")
+          art.thumbnail((288, 288), Image.Resampling.LANCZOS)
+          canvas = Image.new("RGB", (432, 432), "#101010")
+          canvas.paste(art, ((432-art.width)//2, (432-art.height)//2))
+          canvas.save(root / "poolaam_launcher_safe.png")
+          PY
+
       - name: Run unit tests
         run: gradle testDebugUnitTest --no-daemon
 
