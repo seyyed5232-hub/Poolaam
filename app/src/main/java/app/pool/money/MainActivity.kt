@@ -1,7 +1,7 @@
 package app.pool.money
 
 import android.Manifest
-import android.app.Activity
+import androidx.fragment.app.FragmentActivity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -16,7 +16,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Toast
 
-class MainActivity : Activity() {
+class MainActivity : FragmentActivity() {
 
     internal var tab = 0
     internal var installmentsMode = "قسط"

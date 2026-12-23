@@ -22,7 +22,7 @@ internal object AppLock {
         BiometricManager.from(context).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG)
 
     fun authenticate(
-        activity: android.app.Activity,
+        activity: androidx.fragment.app.FragmentActivity,
         onSuccess: () -> Unit,
         onError: (String) -> Unit
     ) {
