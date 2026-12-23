@@ -15,6 +15,8 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import java.math.BigDecimal
+import java.math.RoundingMode
 
 internal object SplitTransactionSheet {
     private const val BG = "#121212"
@@ -36,6 +38,7 @@ internal object SplitTransactionSheet {
             return
         }
         TransactionCategoryRepo.ensure(act)
+        var percentMode = false
         val dlg = Dialog(act)
         dlg.requestWindowFeature(Window.FEATURE_NO_TITLE)
         val oldParts = TransactionCategoryRepo.splitPartsForTransaction(act, tx.id)
@@ -61,6 +64,25 @@ internal object SplitTransactionSheet {
                 }
             }.joinToString("").replace(",", "").replace("٬", "").replace(" ", "")
             return normalized.toLongOrNull()?.takeIf { it > 0L }
+        }
+        fun parsePercentBps(raw: String): Int? {
+            val normalized = raw.map { ch ->
+                when (ch) {
+                    in '۰'..'۹' -> ('0'.code + ch.code - '۰'.code).toChar()
+                    in '٠'..'٩' -> ('0'.code + ch.code - '٠'.code).toChar()
+                    else -> ch
+                }
+            }.joinToString("").replace(",", ".").replace("٫", ".").trim()
+            val value = normalized.toBigDecimalOrNull() ?: return null
+            return try {
+                value.multiply(BigDecimal(100)).setScale(0, RoundingMode.HALF_UP).intValueExact()
+                    .takeIf { it in 1..10000 }
+            } catch (_: ArithmeticException) { null }
+        }
+        fun formatPercent(bps: Int): String {
+            val whole = bps / 100
+            val fraction = bps % 100
+            return if (fraction == 0) faNumS(whole) else faNumS(whole) + "." + faNumS(fraction).padStart(2, '۰')
         }
         fun currentSum(): Long {
             var sum = 0L
