@@ -26,7 +26,7 @@ import android.widget.ScrollView
 import kotlin.math.roundToInt
 
 private var selectedAccId: Long? = null
-private var smsCatState = "خوراکی"
+private var smsCatState: String? = null
 private var smsAnimateNext = false
 private val pendingOrder = ArrayList<Long>()
 private var pendingIndex = 0
@@ -1056,6 +1056,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             setPadding(dp(act, 14), dp(act, 7), dp(act, 14), dp(act, 7))
             setOnClickListener {
                 if (pendingOrder.size > 1) {
+                    smsCatState = null
                     pendingIndex = (pendingIndex + 1) % pendingOrder.size
                 }
                 smsAnimateNext = true
@@ -1067,7 +1068,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply { leftMargin = dp(act, 5) })
 
-        val regBtn = txt("ثبت", PoolTypography.CAPTION, Color.BLACK, 500).apply {
+        val regBtn = txt(if (!isTransfer && smsCatState == null) "ثبت، بدون اعمال دسته‌بندی" else "ثبت", PoolTypography.CAPTION, Color.BLACK, 500).apply {
             isSingleLine = true
             gravity = Gravity.CENTER
             background = roundBg(NC.WHITE, 0, 12)
@@ -1076,6 +1077,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
                 val categoryNote = if (!isTransfer && curPending.note.isBlank()) smsCatState else null
                 val saved = Repo.setSaved(act, curPending.id, categoryNote)
                 if (saved) {
+                    smsCatState = null
                     Notifier.cancel(act, curPending.id)
                     Repo.transferPeerForTransaction(act, curPending.id)?.let {
                         Notifier.cancel(act, it.id)
