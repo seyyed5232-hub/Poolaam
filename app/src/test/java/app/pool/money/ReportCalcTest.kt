@@ -383,4 +383,46 @@ class ReportCalcTest {
         assertEquals(0L, r.categoryTotals[clothing])
         assertEquals(70_000L, r.prevCategoryTotals[clothing])
     }
+    @Test
+    fun split_allocations_are_counted_once_and_grouped_by_their_own_categories() {
+        val now = shamsi(1405, 9, 26) + 3600_000L
+        val day = shamsi(1405, 9, 20)
+        val split = tx(101, day, 100_000L, "خرید · خرید · ")
+        val ordinary = tx(102, day + 60_000L, 20_000L, "خرید · خوراکی · ")
+        val report = ReportCalc.buildReport(
+            ReportPeriod.MONTH,
+            0,
+            null,
+            listOf(split, ordinary),
+            now,
+            splitParts = mapOf(
+                101L to listOf(
+                    ReportSplitPart(60_000L, "خوراکی", "میوه"),
+                    ReportSplitPart(40_000L, "خانه", "نظافت")
+                )
+            )
+        )
+        assertEquals(120_000L, report.total)
+        assertEquals(80_000L, report.categories.first { it.name == "خوراکی" }.total)
+        assertEquals(40_000L, report.categories.first { it.name == "خانه" }.total)
+        assertReportReconciles(report)
+        val listed = report.rows.flatMap { row -> row.transactions.flatten() }
+        assertEquals(3, listed.size)
+        assertEquals(2, listed.count { it.id == 101L })
+        assertEquals(60_000L, listed.filter { it.id == 101L }.sumOf { it.amount })
+    }
+
+    @Test
+    fun invalid_split_allocation_falls_back_to_original_transaction_without_partial_reporting() {
+        val now = shamsi(1405, 9, 26) + 3600_000L
+        val original = tx(201, shamsi(1405, 9, 20), 100_000L, "خرید · خوراکی · ")
+        val report = ReportCalc.buildReport(
+            ReportPeriod.MONTH, 0, null, listOf(original), now,
+            splitParts = mapOf(201L to listOf(ReportSplitPart(60_000L, "خانه", null)))
+        )
+        assertEquals(100_000L, report.total)
+        assertEquals("خوراکی", report.categories.single().name)
+        assertReportReconciles(report)
+    }
+
 }
