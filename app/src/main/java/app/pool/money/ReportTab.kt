@@ -713,6 +713,39 @@ internal class ReportScreen(private val act: MainActivity) {
             holderByIdx[origIdx] = holder
         }
 
+        // Selecting a category immediately reveals its complete period breakdown.
+        // Tapping a specific time row switches back to that row's focused details.
+        val selectedCat = ReportState.selectedCategory
+        if (selectedCat in d.categories.indices && ReportState.selectedRow < 0) {
+            val detailRows = d.rows.mapIndexedNotNull { index, reportRow ->
+                val txs = reportRow.transactions.getOrNull(selectedCat).orEmpty()
+                if (txs.isEmpty()) null else index to reportRow
+            }
+            if (detailRows.isNotEmpty()) {
+                rowsCol.addView(TextView(act).apply {
+                    text = "ریز هزینه‌های ${d.categories[selectedCat].name}"
+                    setTextColor(ReportTokens.text)
+                    textSize = ReportTokens.txTitleSize
+                    typeface = act.fontText(500)
+                    layoutDirection = View.LAYOUT_DIRECTION_RTL
+                    setPadding(dp(act,68), dp(act,18), 0, dp(act,4))
+                })
+                for ((index, reportRow) in detailRows) {
+                    val dayTotal = reportRow.transactions.getOrNull(selectedCat).orEmpty()
+                        .fold(0L) { total, tx -> saturatingAdd(total, tx.amount) }
+                    rowsCol.addView(TextView(act).apply {
+                        text = reportRow.label + "  ·  " + Money.fmt(dayTotal) + " تومان"
+                        setTextColor(ReportTokens.muted)
+                        textSize = ReportTokens.txAmountSize
+                        typeface = act.fontText(400)
+                        layoutDirection = View.LAYOUT_DIRECTION_RTL
+                        setPadding(dp(act,68), dp(act,12), 0, 0)
+                    })
+                    rowsCol.addView(buildExpandedTx(index))
+                }
+            }
+        }
+
         if (!motionOff) {
             rowsCol.post {
                 for ((origIdx, holder) in holderByIdx) {
