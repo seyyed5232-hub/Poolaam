@@ -244,7 +244,7 @@ internal class ReportScreen(private val act: MainActivity) {
         val filterBtn = FrameLayout(act).apply {
             background = roundBg(ReportTokens.card, 0, ReportTokens.filterBtnRadius)
         }
-        filterBtn.addView(FilterIconView(act), FrameLayout.LayoutParams(dp(act, 20), dp(act, 20), Gravity.CENTER))
+        filterBtn.addView(FilterIconView(act), FrameLayout.LayoutParams(dp(act, 22), dp(act, 22), Gravity.CENTER))
         filterDot = View(act).apply { background = roundBg(ReportTokens.red, 0, 1) }
         filterBtn.addView(filterDot, FrameLayout.LayoutParams(dp(act, 6), dp(act, 6), Gravity.TOP or Gravity.LEFT).apply {
             leftMargin = dp(act, 8); topMargin = dp(act, 8)
@@ -254,12 +254,12 @@ internal class ReportScreen(private val act: MainActivity) {
             addView(IconView(act).apply {
                 kind = "search"
                 color = Color.WHITE
-            }, FrameLayout.LayoutParams(dp(act, 20), dp(act, 20), Gravity.CENTER))
+            }, FrameLayout.LayoutParams(dp(act, 22), dp(act, 22), Gravity.CENTER))
         }
-        header.addView(filterBtn, LinearLayout.LayoutParams(dp(act, 40), dp(act, 40)).apply {
+        header.addView(filterBtn, LinearLayout.LayoutParams(dp(act, 44), dp(act, 44)).apply {
             marginEnd = dp(act, 8)
         })
-        header.addView(searchBtn, LinearLayout.LayoutParams(dp(act, 40), dp(act, 40)))
+        header.addView(searchBtn, LinearLayout.LayoutParams(dp(act, 44), dp(act, 44)))
         c.addView(header, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         var reportSearchExpanded = false
         val reportSearchInput = android.widget.EditText(act).apply {
