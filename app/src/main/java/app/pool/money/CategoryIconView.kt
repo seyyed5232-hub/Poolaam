@@ -76,7 +76,7 @@ internal class CategoryIconView(context: Context, private val iconKey: String) :
             "briefcase-business" -> { rect(3f,8f,21f,20f); path(9f,8f,9f,4f,15f,4f,15f,8f); line(3f,13f,21f,13f); rect(10f,12f,14f,15f) }
             "wallet" -> { rect(3f,6f,21f,20f); path(3f,8f,6f,4f,19f,4f); rect(14f,11f,22f,16f); circle(17f,13.5f,0.6f) }
             "banknote" -> { rect(2f,5f,22f,19f); circle(12f,12f,4f); circle(5f,8f,0.7f); circle(19f,16f,0.7f) }
-            "coins" -> { oval(4f,5f,18f,11f); path(4f,8f,4f,15f,11f,18f,18f,15f,18f,8f); oval(8f,13f,21f,19f); line(8f,16f,8f,20f,15f,22f,21f,20f) }
+            "coins" -> { oval(4f,5f,18f,11f); path(4f,8f,4f,15f,11f,18f,18f,15f,18f,8f); oval(8f,13f,21f,19f); path(8f,16f,8f,20f,15f,22f,21f,20f) }
             "credit-card" -> { rect(2f,5f,22f,19f); line(2f,10f,22f,10f); line(6f,15f,11f,15f) }
             "hand-coins" -> { path(3f,16f,8f,12f,13f,12f,17f,15f,21f,15f,18f,19f,9f,19f,4f,21f); circle(14f,7f,3f); line(14f,4f,14f,10f) }
             "chart-no-axes-combined" -> { line(4f,20f,4f,4f); line(4f,20f,21f,20f); path(7f,15f,11f,11f,14f,14f,20f,7f) }
