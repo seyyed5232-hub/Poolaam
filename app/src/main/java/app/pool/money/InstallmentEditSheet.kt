@@ -696,7 +696,7 @@ internal fun MainActivity.showInstallmentEditSheet(
                         layoutDirection=View.LAYOUT_DIRECTION_RTL
                     }
                     row.layoutParams=LinearLayout.LayoutParams(-1,esDp(act,60))
-                    row.addView(esText(act,category.name,PoolTypography.TITLE,
+                    row.addView(esText(act,category.name,PoolTypography.TITLE - 2f,
                         if(selected) ReportTokens.text else Color.parseColor("#9A9A9A")).apply {
                         typeface=act.fontText(400)
                         layoutDirection=View.LAYOUT_DIRECTION_RTL
