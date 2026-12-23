@@ -994,7 +994,7 @@ internal class ReportScreen(private val act: MainActivity) {
             )
             row.addView(TextView(act).apply {
                 text = opt.second
-                textSize = PoolTypography.TITLE
+                textSize = PoolTypography.TITLE - 2f
                 typeface = act.fontText(400)
                 setTextColor(if (selected) ReportTokens.text else Color.parseColor("#9A9A9A"))
                 layoutDirection = View.LAYOUT_DIRECTION_RTL
