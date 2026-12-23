@@ -101,7 +101,7 @@ private class HeroDottedBgView(c: Context) : View(c) {
         val active = energy > 0.01f
         val xShift = (((phase * sp * 0.42f) % sp) + sp) % sp
         val yShift = (((phase * sp * 0.15f) % sp) + sp) % sp
-        val baseAlpha = 54f
+        val baseAlpha = 68f
 
         var y = sp / 2f + yShift - sp
         while (y < h + sp) {
