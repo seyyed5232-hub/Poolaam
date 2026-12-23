@@ -782,7 +782,8 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         val rows = ArrayList<Pair<Long, Tx?>>()
         for (day in days) {
             val nextDay = shiftLocalDays(day, 1)
-            val dayTxs = saved.filter { it.ts in day until nextDay }.sortedByDescending { it.ts }
+            val dayTxs = saved.filter { it.ts in day until nextDay }
+                .sortedWith(compareByDescending<Tx> { it.ts }.thenByDescending { it.id })
             if (dayTxs.isEmpty()) rows.add(day to null)
             else for (t in dayTxs) rows.add(day to t)
         }
@@ -889,29 +890,30 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
 
                 row.addView(textCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
-                // Bind every visible part of this timeline item to the same transaction.
-                // This prevents a child view or touch target from falling through to
-                // an adjacent row after the timeline is rebuilt.
-                val rowTxId = tx.id
-                val openThisTransaction = {
-                    val clickedTx = Repo.txById(act, rowTxId)
-                    if (clickedTx != null) {
-                        val clickedAccountName =
-                            rawAccounts.firstOrNull { it.id == clickedTx.accountId }?.name ?: "حساب"
-                        act.showTxDialog(clickedTx, clickedAccountName)
+                // Keep one click target for the whole row. Making every nested
+                // TextView/container clickable creates competing touch targets and
+                // can route taps inconsistently when today's rows are rebuilt.
+                fun clearNestedClickTargets(view: View) {
+                    if (view !== row) {
+                        view.isClickable = false
+                        view.isFocusable = false
+                        view.setOnClickListener(null)
                     }
-                }
-                fun bindTransactionClickTarget(view: View) {
-                    view.isClickable = true
-                    view.isFocusable = true
-                    view.setOnClickListener { openThisTransaction() }
                     if (view is android.view.ViewGroup) {
                         for (childIndex in 0 until view.childCount) {
-                            bindTransactionClickTarget(view.getChildAt(childIndex))
+                            clearNestedClickTargets(view.getChildAt(childIndex))
                         }
                     }
                 }
-                bindTransactionClickTarget(row)
+                clearNestedClickTargets(row)
+                row.isClickable = true
+                row.isFocusable = true
+                row.setOnClickListener {
+                    act.showTxDialog(
+                        tx,
+                        rawAccounts.firstOrNull { it.id == tx.accountId }?.name ?: "حساب"
+                    )
+                }
             }
             timelineCol.addView(row)
         }
