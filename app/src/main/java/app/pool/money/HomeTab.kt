@@ -927,7 +927,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
                 searchTile.layoutParams = searchTile.layoutParams.apply { this.width = width }
                 val progress = (width - startWidth).toFloat() /
                     (targetWidth - startWidth).coerceAtLeast(1)
-                bg?.cornerRadius = dp(act, 22 - (8 * progress)).toFloat()
+                bg?.cornerRadius = dp(act, (22f - 8f * progress).roundToInt()).toFloat()
                 searchIc.translationX = ((width - startWidth) / 2f)
                 searchTile.requestLayout()
             }
