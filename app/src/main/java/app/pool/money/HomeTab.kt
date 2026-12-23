@@ -915,7 +915,6 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     searchTile.setOnClickListener {
         if (searchOpening) return@setOnClickListener
         searchOpening = true
-        searchTile.bringToFront()
         val startWidth = searchTile.width.coerceAtLeast(dp(act, 44))
         val targetWidth = (header.width - dp(act, 52)).coerceAtLeast(startWidth)
         val bg = searchTile.background as? GradientDrawable
