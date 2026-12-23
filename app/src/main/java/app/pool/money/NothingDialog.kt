@@ -12,7 +12,7 @@ import android.view.WindowManager
 import android.widget.EditText
 import android.widget.LinearLayout
 
-data class DialogField(val hint: String, val initial: String = "", val numeric: Boolean = false)
+data class DialogField(val hint: String, val initial: String = "", val numeric: Boolean = false, val password: Boolean = false)
 
 private fun dialogBg(c: Context): GradientDrawable {
     val g = GradientDrawable()
@@ -52,7 +52,8 @@ private fun makeField(
     hint: String,
     initial: String = "",
     numeric: Boolean = false,
-    multiline: Boolean = false
+    multiline: Boolean = false,
+    password: Boolean = false
 ): EditText {
     val et = EditText(ctx)
     et.background = fieldBg(ctx)
@@ -66,6 +67,7 @@ private fun makeField(
     et.gravity = if (multiline) (Gravity.TOP or Gravity.RIGHT) else (Gravity.CENTER_VERTICAL or Gravity.RIGHT)
     et.inputType = when {
         numeric -> InputType.TYPE_CLASS_NUMBER
+        password -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         multiline -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
         else -> InputType.TYPE_CLASS_TEXT
     }
@@ -177,10 +179,11 @@ fun Context.showNothingConfirm(
     positive: String = "تایید",
     negative: String? = "لغو",
     onNegative: (() -> Unit)? = null,
+    swipeDismiss: Boolean = true,
     onPositive: () -> Unit
 ) {
     val ctx = this
-    val (dlg, fields, buttons) = ctx.buildNothingDialog(title)
+    val (dlg, fields, buttons) = ctx.buildNothingDialog(title, swipeDismiss)
     if (!message.isNullOrBlank()) {
         fields.addView(ctx.txt(message, 13f, NC.MUTED, 400).apply {
             gravity = Gravity.RIGHT
@@ -188,6 +191,7 @@ fun Context.showNothingConfirm(
         })
     }
     addDialogButtons(ctx, buttons, dlg, positive, negative, onNegative) { onPositive() }
+    if (onNegative != null) dlg.setOnCancelListener { onNegative.invoke() }
     dlg.showSmoothSheet()
 }
 
@@ -199,12 +203,19 @@ fun Context.showNothingInput(
     numeric: Boolean = false,
     positiveLabel: String = "ذخیره",
     negativeLabel: String? = "لغو",
+    message: String? = null,
+    password: Boolean = false,
     onSave: (String) -> Unit
 ) {
     val ctx = this
-    // Multiline input can scroll internally; keep its sheet free of the swipe-to-dismiss gesture.
     val (dlg, fields, buttons) = ctx.buildNothingDialog(title, swipeDismiss = !multiline)
-    val et = makeField(ctx, hint, initial, numeric, multiline)
+    if (!message.isNullOrBlank()) {
+        fields.addView(ctx.txt(message, 13f, NC.MUTED, 400).apply {
+            gravity = Gravity.RIGHT
+            setLineSpacing(dpf(ctx, 4f), 1f)
+        })
+    }
+    val et = makeField(ctx, hint, initial, numeric, multiline, password)
     fields.addView(et, LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT,
         if (multiline) dp(ctx, 130) else LinearLayout.LayoutParams.WRAP_CONTENT
@@ -221,13 +232,20 @@ fun Context.showNothingMultiInput(
     fieldList: List<DialogField>,
     positiveLabel: String = "ثبت",
     negativeLabel: String? = "لغو",
+    message: String? = null,
     onSave: (List<String>) -> Unit
 ) {
     val ctx = this
     val (dlg, fields, buttons) = ctx.buildNothingDialog(title)
+    if (!message.isNullOrBlank()) {
+        fields.addView(ctx.txt(message, 13f, NC.MUTED, 400).apply {
+            gravity = Gravity.RIGHT
+            setLineSpacing(dpf(ctx, 4f), 1f)
+        })
+    }
     val edits = ArrayList<EditText>()
     for ((idx, f) in fieldList.withIndex()) {
-        val et = makeField(ctx, f.hint, f.initial, f.numeric, false)
+        val et = makeField(ctx, f.hint, f.initial, f.numeric, false, f.password)
         fields.addView(et, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT

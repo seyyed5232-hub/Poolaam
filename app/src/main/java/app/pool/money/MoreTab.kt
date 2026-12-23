@@ -284,8 +284,8 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
             TransactionCategoryManagementSheet.show(act, if (index == 0) "out" else "in")
         }
     }
-    row("پشتیبان‌گیری و بازیابی", "database", "ذخیره یا بازیابی حساب‌ها، تراکنش‌ها، دسته‌ها و اقساط") {
-        showNothingList("پشتیبان‌گیری و بازیابی", listOf("ساخت نسخه پشتیبان", "بازیابی از نسخه پشتیبان")) { choice ->
+    row("پشتیبان‌گیری و بازیابی", "database", "نسخه پشتیبان رمزگذاری‌شده از تمام اطلاعات مالی") {
+        showNothingList("پشتیبان‌گیری و بازیابی", listOf("ساخت نسخه پشتیبان رمزگذاری‌شده", "بازیابی نسخه پشتیبان")) { choice ->
             if (choice == 0) chooseBackupDestination() else chooseBackupSource()
         }
     }
