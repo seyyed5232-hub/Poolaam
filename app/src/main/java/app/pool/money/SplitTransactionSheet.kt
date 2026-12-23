@@ -216,6 +216,8 @@ internal object SplitTransactionSheet {
 
                 val categoryText = draft.categoryName.ifBlank { "انتخاب دسته و زیردسته" } +
                     (draft.subcategoryName?.let { " / $it" } ?: "")
+                lateinit var categoryLabel: TextView
+                lateinit var categoryIcon: CategoryIconView
                 val category = LinearLayout(act).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
@@ -231,13 +233,17 @@ internal object SplitTransactionSheet {
                             draft.categoryIconKey = parent.iconKey
                             draft.subcategoryId = child?.id
                             draft.subcategoryName = child?.name
-                            render()
+                            categoryLabel.text = parent.name + (child?.let { " / ${it.name}" } ?: "")
+                            category.removeView(categoryIcon)
+                            categoryIcon = CategoryIconView(act, parent.iconKey)
+                            category.addView(categoryIcon, LinearLayout.LayoutParams(dp(act,22), dp(act,22)))
                         }
                     }
                 }
-                category.addView(label(categoryText, 13f, Color.WHITE, 500),
-                    LinearLayout.LayoutParams(0, -2, 1f))
-                category.addView(CategoryIconView(act, draft.categoryIconKey), LinearLayout.LayoutParams(dp(act,22), dp(act,22)))
+                categoryLabel = label(categoryText, 13f, Color.WHITE, 500)
+                category.addView(categoryLabel, LinearLayout.LayoutParams(0, -2, 1f))
+                categoryIcon = CategoryIconView(act, draft.categoryIconKey)
+                category.addView(categoryIcon, LinearLayout.LayoutParams(dp(act,22), dp(act,22)))
                 card.addView(category, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(act,8) })
                 body.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(act,8) })
             }
