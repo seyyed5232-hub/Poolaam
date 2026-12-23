@@ -233,7 +233,7 @@ internal object SplitTransactionSheet {
                 })
 
                 val categoryText = draft.categoryName.ifBlank { "انتخاب دسته و زیردسته" } +
-                    (draft.subcategoryName?.let { "  ←  $it" } ?: "")
+                    (draft.subcategoryName?.let { "  ›  $it" } ?: "")
                 lateinit var categoryLabel: TextView
                 lateinit var categoryIcon: CategoryIconView
                 lateinit var categoryRow: LinearLayout
@@ -252,7 +252,7 @@ internal object SplitTransactionSheet {
                             draft.categoryIconKey = parent.iconKey
                             draft.subcategoryId = child?.id
                             draft.subcategoryName = child?.name
-                            categoryLabel.text = parent.name + (child?.let { "  ←  ${it.name}" } ?: "")
+                            categoryLabel.text = parent.name + (child?.let { "  ›  ${it.name}" } ?: "")
                             categoryRow.removeView(categoryIcon)
                             categoryIcon = CategoryIconView(act, parent.iconKey)
                             categoryRow.addView(categoryIcon, LinearLayout.LayoutParams(dp(act,22), dp(act,22)))
