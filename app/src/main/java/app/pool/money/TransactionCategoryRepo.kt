@@ -225,12 +225,11 @@ object TransactionCategoryRepo {
 
     @Synchronized
     fun selectionForTransaction(c: Context, txId: Long): TransactionCategorySelection? {
-        ensure(c)
         return db(c).rawQuery(
             "SELECT p.id,p.name,p.icon_key,m.subcategory_id,s.name " +
                 "FROM tx_meta m JOIN tx_categories p ON p.id=m.category_id " +
                 "LEFT JOIN tx_categories s ON s.id=m.subcategory_id AND s.parent_id=p.id " +
-                "WHERE m.tx_id=? AND p.archived=0",
+                "WHERE m.tx_id=?",
             arrayOf(txId.toString())
         ).use { cur ->
             if (!cur.moveToFirst()) null else TransactionCategorySelection(
@@ -243,9 +242,8 @@ object TransactionCategoryRepo {
 
     @Synchronized
     fun categoryIconKey(c: Context, categoryId: Long): String? {
-        ensure(c)
         return db(c).rawQuery(
-            "SELECT icon_key FROM tx_categories WHERE id=? AND archived=0",
+            "SELECT icon_key FROM tx_categories WHERE id=?",
             arrayOf(categoryId.toString())
         ).use { if (it.moveToFirst()) it.getString(0) else null }
     }
