@@ -101,7 +101,7 @@ internal object SplitTransactionSheet {
                 layoutDirection = View.LAYOUT_DIRECTION_RTL
                 background = GradientDrawable().apply {
                     setColor(Color.parseColor(BG))
-                    cornerRadii = floatArrayOf(dpf(act,24f),dp(act,24f).toFloat(),dp(act,24f).toFloat(),dp(act,24f).toFloat(),0f,0f,0f,0f)
+                    cornerRadii = floatArrayOf(dpf(act,24f),dpf(act,24f),dpf(act,24f),dpf(act,24f),0f,0f,0f,0f)
                 }
                 setPadding(dp(act,20), dp(act,12), dp(act,20), dp(act,24))
             }
