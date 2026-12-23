@@ -228,6 +228,26 @@ internal object TransactionCategorySheet {
             }
         }
 
+        dlg.setOnKeyListener { _, keyCode, event ->
+            if (keyCode == android.view.KeyEvent.KEYCODE_BACK &&
+                event.action == android.view.KeyEvent.ACTION_UP) {
+                when {
+                    createMode -> {
+                        createMode = false
+                        createParent = null
+                        draftName = ""
+                        render()
+                    }
+                    selectedParent != null -> {
+                        selectedParent = null
+                        render()
+                    }
+                    else -> dlg.dismiss()
+                }
+                true
+            } else false
+        }
+
         render()
         dlg.show()
     }
