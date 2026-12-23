@@ -762,7 +762,11 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
 
     if (t.status == "saved" && !isValidTransfer && !hasSplit) {
         val suggestion = TransactionCategoryRepo.suggestCategory(act, t)
-        if (suggestion != null && suggestion.categoryName != ReportCalc.categoryNameOf(t)) {
+        val currentSelection = TransactionCategoryRepo.selectionForTransaction(act, t.id)
+        if (suggestion != null && (
+                currentSelection?.categoryId != suggestion.categoryId ||
+                    currentSelection.subcategoryId != suggestion.subcategoryId
+            )) {
             val suggestionRow = LinearLayout(act).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
