@@ -329,6 +329,58 @@ class SqliteMigrationIntegrationTest {
     }
 
     @Test
+    fun transaction_category_schema_migration_preserves_legacy_rows_and_cleans_only_orphan_splits() {
+        DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->
+            db.createStatement().use { s ->
+                s.execute("CREATE TABLE tx (id INTEGER PRIMARY KEY, note TEXT NOT NULL, type TEXT NOT NULL)")
+                s.execute("CREATE TABLE tx_meta (tx_id INTEGER PRIMARY KEY, memo TEXT NOT NULL DEFAULT '')")
+                s.execute("INSERT INTO tx VALUES (1,'خرید · خوراکی · نان','out')")
+                s.execute("INSERT INTO tx_meta VALUES (1,'یادداشت قبلی')")
+            }
+
+            transactionCategorySchemaStatements().forEach { sql ->
+                db.createStatement().use { it.execute(sql) }
+            }
+            db.createStatement().use { s ->
+                s.execute("ALTER TABLE tx_meta ADD COLUMN category_id INTEGER")
+                s.execute("ALTER TABLE tx_meta ADD COLUMN subcategory_id INTEGER")
+                s.execute("INSERT INTO tx_categories(id,name,kind) VALUES (10,'خوراکی','expense')")
+                s.execute("INSERT INTO tx_split_parts(tx_id,amount,category_id,note) VALUES (1,60,10,'بخش معتبر')")
+                s.execute("INSERT INTO tx_split_parts(tx_id,amount,category_id,note) VALUES (999,40,10,'بخش یتیم')")
+                s.execute(transactionCategoryOrphanCleanupSql())
+            }
+
+            db.createStatement().executeQuery("SELECT note,type FROM tx WHERE id=1").use {
+                assertTrue(it.next())
+                assertEquals("خرید · خوراکی · نان", it.getString(1))
+                assertEquals("out", it.getString(2))
+            }
+            db.createStatement().executeQuery("SELECT memo FROM tx_meta WHERE tx_id=1").use {
+                assertTrue(it.next())
+                assertEquals("یادداشت قبلی", it.getString(1))
+            }
+            db.createStatement().executeQuery("SELECT tx_id,amount FROM tx_split_parts").use {
+                assertTrue(it.next())
+                assertEquals(1, it.getLong(1))
+                assertEquals(60L, it.getLong(2))
+                assertFalse(it.next())
+            }
+
+            var rejectedNonPositiveSplit = false
+            try {
+                db.createStatement().executeUpdate(
+                    "INSERT INTO tx_split_parts(tx_id,amount,category_id) VALUES (1,0,10)"
+                )
+            } catch (_: java.sql.SQLException) {
+                rejectedNonPositiveSplit = true
+            }
+            assertTrue("Split schema must reject zero-value parts", rejectedNonPositiveSplit)
+            assertEquals("خوراکی", legacyCategoryNameFromNote("خرید · خوراکی · نان"))
+            assertEquals(null, legacyCategoryNameFromNote("خرید بدون دسته"))
+        }
+    }
+
+    @Test
     fun deleting_transaction_and_metadata_is_atomic_when_transaction_delete_fails() {
         DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->
             db.createStatement().use { s ->
