@@ -77,8 +77,8 @@ internal fun MainActivity.showInstallmentPaymentSheet(
         setPadding(ipsDp(this@showInstallmentPaymentSheet,8f),0,0,ipsDp(this@showInstallmentPaymentSheet,7f))
     })
     root.addView(moneyRow)
-    var nextDue=installment.firstDueTs
-    try { repeat(installment.paidCount.coerceIn(0,36)) { nextDue=advanceInstallmentDue(nextDue,30,installment.anchorDay) } } catch (_: Throwable) {}
+    // firstDueTs already stores the next unpaid installment's due date.
+    val nextDue = installment.firstDueTs
     root.addView(label(installment.provider+" · سررسید "+Jalali.formatShort(nextDue),14f,muted).apply {
         setPadding(0,0,0,ipsDp(this@showInstallmentPaymentSheet,18f))
     })
