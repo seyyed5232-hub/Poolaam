@@ -1,14 +1,18 @@
 package app.pool.money
 
 import android.Manifest
+import android.app.Dialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
+import android.view.Window
+import android.view.WindowManager
 import android.widget.LinearLayout
 
 private const val MORE_ORDER_PREFS = "poolaam_me_tab"
@@ -59,6 +63,70 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
 
     fun saveOrder(ids: List<Long>) {
         prefs.edit().putString(MORE_ORDER_KEY, ids.joinToString(",")).apply()
+    }
+
+    // Account actions use the same bottom-sheet visual language as Report's account filter.
+    fun showAccountManagementSheet(accountName: String, onSelect: (Int) -> Unit) {
+        val dlg = Dialog(act)
+        dlg.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        val root = SwipeDismissSheetLayout(act).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            background = roundBgTop(ReportTokens.sheetBg, 26)
+            setPadding(dp(act, 20), dp(act, 12), dp(act, 20), dp(act, 30))
+        }
+        root.addView(FrameLayout(act).apply {
+            addView(View(act).apply { background = roundBg(Color.parseColor("#444444"), 0, 2) },
+                FrameLayout.LayoutParams(dp(act, 32), dp(act, 3), Gravity.CENTER))
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(act, 14)))
+
+        root.addView(txt("مدیریت حساب · $accountName", PoolTypography.BODY, ReportTokens.muted, 400).apply {
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(0, dp(act, 10), 0, dp(act, 4))
+        })
+
+        val actions = listOf("تغییر نام حساب", "حذف حساب", "مرتب‌سازی", "انصراف")
+        for ((idx, label) in actions.withIndex()) {
+            val row = LinearLayout(act).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutDirection = View.LAYOUT_DIRECTION_RTL
+                setPadding(0, 0, 0, 0)
+            }
+            row.layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(act, 60)
+            )
+            row.addView(txt(label, PoolTypography.TITLE - 2f,
+                if (idx == 3) ReportTokens.muted else ReportTokens.text, 400).apply {
+                layoutDirection = View.LAYOUT_DIRECTION_RTL
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+
+            row.addView(View(act).apply {
+                background = roundBg(Color.TRANSPARENT, Color.parseColor("#555555"), 1)
+            }, LinearLayout.LayoutParams(dp(act, 8), dp(act, 8)).apply {
+                marginStart = dp(act, 12)
+            })
+            row.setOnClickListener {
+                row.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                dlg.dismissSmoothSheet { onSelect(idx) }
+            }
+            root.addView(row)
+            if (idx < actions.lastIndex) {
+                root.addView(View(act).apply { setBackgroundColor(Color.parseColor("#1E1E1E")) },
+                    LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(act, 1)))
+            }
+        }
+        root.onDismissRequest = { dlg.dismissSmoothSheet() }
+        dlg.setContentView(root)
+        dlg.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
+            setGravity(Gravity.BOTTOM)
+            addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            attributes = attributes.apply { dimAmount = 0.65f }
+        }
+        dlg.setCanceledOnTouchOutside(true)
+        dlg.showSmoothSheet()
     }
 
     fun reorderAccount(accountId: Long) {
@@ -127,8 +195,7 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
                 isClickable = true
                 isFocusable = true
                 setOnClickListener {
-                    val actions = listOf("تغییر نام حساب", "حذف حساب", "مرتب‌سازی", "انصراف")
-                    showNothingList("مدیریت حساب · ${account.name}", actions) { action ->
+                    showAccountManagementSheet(account.name) { action ->
                         when (action) {
                             0 -> showNothingInput("تغییر نام حساب", initial = account.name, hint = "نام جدید") { raw ->
                                 val name = raw.trim()
