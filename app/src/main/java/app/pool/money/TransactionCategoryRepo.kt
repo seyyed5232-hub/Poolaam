@@ -31,6 +31,15 @@ data class TransactionSplitPart(
     val sortOrder: Int
 )
 
+data class CategorySuggestion(
+    val categoryId: Long,
+    val categoryName: String,
+    val subcategoryId: Long?,
+    val subcategoryName: String?,
+    val confidence: Float,
+    val reason: String
+)
+
 data class ReportSplitPart(
     val amount: Long,
     val categoryName: String,
@@ -354,6 +363,67 @@ object TransactionCategoryRepo {
             d.setTransactionSuccessful()
             return true
         } finally { d.endTransaction() }
+    }
+
+    private fun normalizeSuggestionText(value: String): String =
+        value.lowercase().replace("ي", "ی").replace("ك", "ک")
+            .replace(Regex("[^\\p{L}\\p{N}]"), "")
+
+    @Synchronized
+    fun suggestCategory(c: Context, tx: Tx): CategorySuggestion? {
+        ensure(c)
+        val d = db(c)
+        val title = ReportCalc.titleOf(tx)
+        val normalizedTitle = normalizeSuggestionText(title)
+        if (normalizedTitle.isNotBlank()) {
+            d.rawQuery(
+                "SELECT t.note,m.category_id,m.subcategory_id FROM tx t " +
+                    "JOIN tx_meta m ON m.tx_id=t.id WHERE t.id<>? AND t.status='saved' " +
+                    "AND t.type=? AND m.category_id IS NOT NULL ORDER BY t.ts DESC LIMIT 120",
+                arrayOf(tx.id.toString(), tx.type)
+            ).use { cur ->
+                while (cur.moveToNext()) {
+                    val previousTitle = normalizeSuggestionText(ReportCalc.titleOf(
+                        tx.copy(note = cur.getString(0).orEmpty())
+                    ))
+                    if (previousTitle == normalizedTitle) {
+                        val categoryId = cur.getLong(1)
+                        val subId = if (cur.isNull(2)) null else cur.getLong(2)
+                        val names = d.rawQuery(
+                            "SELECT p.name,s.name FROM tx_categories p LEFT JOIN tx_categories s ON s.id=? WHERE p.id=?",
+                            arrayOf(subId?.toString(), categoryId.toString())
+                        ).use { row ->
+                            if (row.moveToFirst()) row.getString(0) to if (row.isNull(1)) null else row.getString(1)
+                            else null
+                        }
+                        if (names != null) return CategorySuggestion(
+                            categoryId, names.first, subId, names.second, 0.96f,
+                            "بر اساس دسته‌بندی تراکنش مشابه"
+                        )
+                    }
+                }
+            }
+        }
+
+        val text = normalizeSuggestionText(tx.raw + " " + tx.note)
+        val hints = if (tx.type == "in") listOf(
+            "حقوق" to "حقوق", "واریز حقوق" to "حقوق", "هدیه" to "هدیه",
+            "جایزه" to "هدیه", "بازگشت وجه" to "سایر درآمدها"
+        ) else listOf(
+            "رستوران" to "خوراکی", "کافه" to "خوراکی", "سوپرمارکت" to "خوراکی",
+            "اسنپفود" to "خوراکی", "تاکسی" to "حمل‌ونقل", "اسنپ" to "حمل‌ونقل",
+            "تپسی" to "حمل‌ونقل", "بنزین" to "حمل‌ونقل", "داروخانه" to "سلامت",
+            "درمانگاه" to "سلامت", "بیمارستان" to "سلامت", "قبض" to "قبض",
+            "اینترنت" to "قبض", "دیجی کالا" to "خرید", "پوشاک" to "پوشاک"
+        )
+        val matched = hints.firstOrNull { (keyword, _) -> text.contains(normalizeSuggestionText(keyword)) }
+            ?: return null
+        val kind = if (tx.type == "in") "income" else "expense"
+        val categoryId = d.rawQuery(
+            "SELECT id,name FROM tx_categories WHERE name=? COLLATE NOCASE AND parent_id IS NULL AND kind=? AND archived=0 LIMIT 1",
+            arrayOf(matched.second, kind)
+        ).use { if (it.moveToFirst()) it.getLong(0) else null } ?: return null
+        return CategorySuggestion(categoryId, matched.second, null, null, 0.72f, "بر اساس متن تراکنش")
     }
 
     @Synchronized
