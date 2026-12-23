@@ -24,7 +24,7 @@ internal object DatabaseBackup {
     private const val PENDING_NAME = "poolaam_restore.pending"
     private const val PREPARED_NAME = "poolaam_restore.prepared"
     private const val FORMAT_VERSION = 2
-    private const val CURRENT_DB_VERSION = 4
+    private const val CURRENT_DB_VERSION = 5
     private const val PREFS = "poolaam_backup_restore"
     @Volatile private var startupCleanupDone = false
 
