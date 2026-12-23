@@ -296,6 +296,7 @@ object ExtraDb {
             }
             d.execSQL("CREATE TABLE IF NOT EXISTS assets (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, amount INTEGER NOT NULL)")
             d.execSQL("CREATE TABLE IF NOT EXISTS tx_meta (tx_id INTEGER PRIMARY KEY, category TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '', memo TEXT NOT NULL DEFAULT '')")
+            d.execSQL("CREATE TABLE IF NOT EXISTS tx_title_rules (account_id INTEGER NOT NULL, type TEXT NOT NULL, raw_signature TEXT NOT NULL, title TEXT NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY(account_id,type,raw_signature))")
             val txMetaColumns = HashSet<String>()
             d.rawQuery("PRAGMA table_info(tx_meta)", null).use { cur ->
                 while (cur.moveToNext()) txMetaColumns.add(cur.getString(1))
