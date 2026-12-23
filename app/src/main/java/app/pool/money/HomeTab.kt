@@ -579,6 +579,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         it.name.startsWith("تست A") || it.name.startsWith("تست B")
     }
     val allTxs = Repo.txs(this, 400)
+    val categorySelectionsForHome = TransactionCategoryRepo.selectionsForTransactions(this, allTxs.map { it.id })
     val validTransferGroupsForHome = Repo.validTransferGroupIdsForTransactions(this, allTxs)
     val validRailIds = railAccounts.map { it.id }.toSet()
     if (selectedAccId != null && railAccounts.none { it.id == selectedAccId }) selectedAccId = null
@@ -656,8 +657,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
 
     fun catOf(t: Tx): String {
         val parts = t.note.split("·").map { it.trim() }
-        val savedSelection = TransactionCategoryRepo.selectionForTransaction(this, t.id)
-        val cat = savedSelection?.displayName ?: parts.getOrNull(1).orEmpty()
+        val cat = categorySelectionsForHome[t.id]?.displayName ?: parts.getOrNull(1).orEmpty()
         if (cat.isNotBlank()) {
             val itemsRaw = parts.getOrNull(2).orEmpty()
             val itemsFmt = if (itemsRaw.isNotBlank()) {
