@@ -4,6 +4,9 @@ import android.content.ContentValues
 import android.content.Context
 
 internal fun txMetaNeedsMemoColumn(columns: Set<String>): Boolean = "memo" !in columns
+internal fun txMetaNeedsTitleColumn(columns: Set<String>): Boolean = "title" !in columns
+internal fun txMetaTitleMigrationSql(columns: Set<String>): String? =
+    if (txMetaNeedsTitleColumn(columns)) "ALTER TABLE tx_meta ADD COLUMN title TEXT NOT NULL DEFAULT ''" else null
 
 /**
  * intervalDays=30 is the app's monthly installment cadence.
@@ -297,6 +300,8 @@ object ExtraDb {
             d.rawQuery("PRAGMA table_info(tx_meta)", null).use { cur ->
                 while (cur.moveToNext()) txMetaColumns.add(cur.getString(1))
             }
+            txMetaTitleMigrationSql(txMetaColumns)?.let(d::execSQL)
+            if ("title" !in txMetaColumns) txMetaColumns.add("title")
             txMetaMemoMigrationSql(txMetaColumns)?.let(d::execSQL)
             // Older versions deleted transactions without always clearing their
             // metadata. Remove only rows that no longer have a parent transaction.
