@@ -69,11 +69,11 @@ class MainActivity : Activity() {
         buildNavBar()
         setContentView(root)
         appUnlocked = !AppLock.isEnabled(this)
-        if (!appUnlocked) showLockCover()
 
         if (!AppLock.isEnabled(this)) handleIntent(intent)
         refresh(false)
-        if (!AppLock.isEnabled(this)) requestNotificationPermissionIfNeeded()
+        if (AppLock.isEnabled(this)) showLockCover()
+        else requestNotificationPermissionIfNeeded()
     }
 
     @Deprecated("Deprecated in Java")
