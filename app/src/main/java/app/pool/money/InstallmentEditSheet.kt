@@ -141,7 +141,7 @@ internal fun MainActivity.showInstallmentEditSheet(
         showSoftInputOnFocus=true
         setPadding(0,esDp(act,3),0,esDp(act,8))
     }
-    val currencyLabel=esText(act,"تومان",if(isNew) 13f else 17f,muted).apply {
+    val currencyLabel=esText(act,"تومان",13f,muted).apply {
         gravity=Gravity.CENTER
         setPadding(0,0,esDp(act,10),0)
     }
@@ -170,7 +170,7 @@ internal fun MainActivity.showInstallmentEditSheet(
             // The HTML reference places the smaller currency label slightly below center;
             // lift it from the strict baseline position so it doesn't sit too low on Android.
             val referenceBaseline=(amount.top+amount.baseline-currencyLabel.top-currencyLabel.baseline).toFloat()
-            currencyLabel.translationY=referenceBaseline-(if(isNew) esDp(act,7).toFloat() else 0f)
+            currencyLabel.translationY=referenceBaseline-esDp(act,7).toFloat()
         }
     }
     val amountLabel=esText(act,"مبلغ هر قسط",12f,muted).apply {
