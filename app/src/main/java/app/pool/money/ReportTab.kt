@@ -70,6 +70,7 @@ internal object ReportState {
     var period: ReportPeriod = ReportPeriod.MONTH
     var offset: Int = 0
     var accountId: Long? = null
+    var flow: ReportFlow = ReportFlow.EXPENSE
     var selectedCategory: Int = -1
     var selectedRow: Int = -1
     var sortByAmount: Boolean = false
@@ -234,7 +235,7 @@ private class RowViewHolder(
 internal class ReportScreen(private val act: MainActivity) {
 
     private val motionOff = isMotionOff(act)
-    private var data: ReportData = ReportRepo.loadReport(act, ReportState.period, ReportState.offset, ReportState.accountId)
+    private var data: ReportData = ReportRepo.loadReport(act, ReportState.period, ReportState.offset, ReportState.accountId, ReportState.flow)
     private val accounts = Repo.accounts(act)
 
     private var accNameTv: TextView? = null
@@ -489,7 +490,7 @@ internal class ReportScreen(private val act: MainActivity) {
 
     private fun renderContent(animate: Boolean) {
         ReportState.offset = ReportState.offset.coerceIn(0, ReportCalc.maxOffset(ReportState.period))
-        data = ReportRepo.loadReport(act, ReportState.period, ReportState.offset, ReportState.accountId)
+        data = ReportRepo.loadReport(act, ReportState.period, ReportState.offset, ReportState.accountId, ReportState.flow)
         if (ReportState.offset != data.offset) ReportState.offset = data.offset
         sanitizeSelection()
 
@@ -514,6 +515,46 @@ internal class ReportScreen(private val act: MainActivity) {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
         }
+
+        val flowSwitch = LinearLayout(act).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            gravity = Gravity.CENTER
+            setPadding(0, dp(act, 8), 0, dp(act, 2))
+        }
+        fun addFlowOption(flow: ReportFlow, label: String) {
+            val selected = ReportState.flow == flow
+            val option = TextView(act).apply {
+                text = label
+                gravity = Gravity.CENTER
+                textSize = ReportTokens.chipSize
+                typeface = act.fontText(if (selected) 600 else 400)
+                setTextColor(if (selected) ReportTokens.text else ReportTokens.muted)
+                background = roundBg(
+                    if (selected) Color.parseColor("#292929") else ReportTokens.chip,
+                    if (selected) ReportTokens.red else 0,
+                    10
+                )
+                setPadding(dp(act, 18), dp(act, 8), dp(act, 18), dp(act, 8))
+                setOnClickListener {
+                    if (ReportState.flow != flow) {
+                        ReportState.flow = flow
+                        ReportState.selectedCategory = -1
+                        ReportState.selectedRow = -1
+                        renderContent(true)
+                    }
+                }
+            }
+            flowSwitch.addView(option, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = dp(act, 4)
+                marginEnd = dp(act, 4)
+            })
+        }
+        addFlowOption(ReportFlow.EXPENSE, "مخارج")
+        addFlowOption(ReportFlow.INCOME, "درآمدها")
+        content.addView(flowSwitch, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(act, 8) })
 
         val heroLbl = TextView(act).apply {
             setTextColor(ReportTokens.muted)
@@ -670,15 +711,18 @@ internal class ReportScreen(private val act: MainActivity) {
         else -> data.total
     }
 
+    private fun emptyFlowText(): String =
+        if (data.flow == ReportFlow.INCOME) "هنوز درآمدی ثبت نشده" else "هنوز هزینه‌ای ثبت نشده"
+
     private fun heroSubText(): String {
-        if (data.total == 0L) return "هنوز خرجی ثبت نشده"
+        if (data.total == 0L) return emptyFlowText()
         if (ReportState.selectedCategory >= 0 || ReportState.selectedRow >= 0) {
             val v = heroValue()
             val pct = if (data.total > 0) safePercentDelta(v, data.total) else 0
             return "${faDigit(pct.toLong())}٪ از ${data.heroPeriodWord}"
         }
         if (ReportState.compareOn) {
-            if (data.prevTotal <= 0) return "دوره قبل خرجی نداشت"
+            if (data.prevTotal <= 0) return if (data.flow == ReportFlow.INCOME) "دوره قبل درآمدی نداشت" else "دوره قبل خرجی نداشت"
             val sign = data.deltaSign
             if (sign == 0) return "مثل دوره قبل"
             val word = if (sign > 0) "کمتر" else "بیشتر"
@@ -690,7 +734,7 @@ internal class ReportScreen(private val act: MainActivity) {
     }
 
     private fun stripHintText(): String {
-        if (data.total == 0L) return "هنوز خرجی ثبت نشده"
+        if (data.total == 0L) return emptyFlowText()
         if (ReportState.selectedCategory >= 0) {
             val c = data.categories.getOrNull(ReportState.selectedCategory) ?: return ""
             val pct = if (data.total > 0) safePercentDelta(c.total, data.total) else 0
@@ -837,7 +881,7 @@ internal class ReportScreen(private val act: MainActivity) {
             }.filter { reportSearchMatches(it.second) }
             if (selectedTransactions.isNotEmpty()) {
                 rowsCol.addView(TextView(act).apply {
-                    text = "ریز هزینه‌های ${d.categories[selectedCat].name}"
+                    text = if (d.flow == ReportFlow.INCOME) "ریز درآمدهای ${d.categories[selectedCat].name}" else "ریز هزینه‌های ${d.categories[selectedCat].name}"
                     setTextColor(ReportTokens.text)
                     textSize = ReportTokens.txTitleSize
                     typeface = act.fontText(500)
