@@ -413,9 +413,13 @@ object NavMessages {
 
         val monthRange = shamsiMonthRange(todayStart)
         val prevMonthRange = shamsiPrevMonthRange(todayStart)
-        val weekStart = shiftLocalDays(todayStart, -6)
-        val weekEnd = shiftLocalDays(todayStart, 1)
-        val prevWeekStart = shiftLocalDays(weekStart, -7)
+        // Keep smart report insights aligned with the report tab's
+        // Saturday-to-Friday calendar weeks.
+        val currentWeek = ReportCalc.periodRange(ReportPeriod.WEEK, 0, todayStart)
+        val previousWeek = ReportCalc.periodRange(ReportPeriod.WEEK, 1, todayStart)
+        val weekStart = currentWeek.first
+        val weekEnd = currentWeek.second
+        val prevWeekStart = previousWeek.first
         val from = minOf(prevMonthRange.first, prevWeekStart)
         val to = maxOf(monthRange.second, weekEnd)
         val txs = Repo.txsBetween(ctx, from, to).filter {
@@ -430,12 +434,17 @@ object NavMessages {
                 } else tx.note)
             }
         }
+        // Smart category insights must use the same split allocations as the
+        // report tab, while preserving the original transaction total.
+        TransactionCategoryRepo.ensure(ctx)
+        val reportSplitParts = TransactionCategoryRepo.splitParts(ctx, outTxs.map { it.id })
+        val analyticalOutTxs = ReportCalc.expandReportAllocations(outTxs, reportSplitParts)
         val inTxs = txs.filter { txCountsAsIncome(it, validReportTransferGroups) }
-        val monthOutTxs = outTxs.filter { it.ts in monthRange.first until monthRange.second }
+        val monthOutTxs = analyticalOutTxs.filter { it.ts in monthRange.first until monthRange.second }
         val monthInTxs = inTxs.filter { it.ts in monthRange.first until monthRange.second }
-        val prevMonthOutTxs = outTxs.filter { it.ts in prevMonthRange.first until prevMonthRange.second }
-        val weekOutTxs = outTxs.filter { it.ts in weekStart until weekEnd }
-        val prevWeekOutTxs = outTxs.filter { it.ts in prevWeekStart until weekStart }
+        val prevMonthOutTxs = analyticalOutTxs.filter { it.ts in prevMonthRange.first until prevMonthRange.second }
+        val weekOutTxs = analyticalOutTxs.filter { it.ts in weekStart until weekEnd }
+        val prevWeekOutTxs = analyticalOutTxs.filter { it.ts in prevWeekStart until weekStart }
 
         val monthOut = monthOutTxs.fold(0L) { total, tx -> saturatingAdd(total, tx.amount) }
         val prevMonthOut = prevMonthOutTxs.fold(0L) { total, tx -> saturatingAdd(total, tx.amount) }
