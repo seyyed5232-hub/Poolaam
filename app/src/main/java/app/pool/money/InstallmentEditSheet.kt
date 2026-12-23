@@ -655,13 +655,84 @@ internal fun MainActivity.showInstallmentEditSheet(
             isClickable=true
             setOnClickListener {
                 val cats=availableCategories
-                if(cats.isNotEmpty()) act.showNothingList("انتخاب سرویس",cats.map { it.name }) { which ->
-                    val chosen=cats.getOrNull(which) ?: return@showNothingList
-                    categoryId=chosen.id
-                    provider=chosen.name
-                    providerValue.text=chosen.name
-                    editSubline.getChildAt(0).let { if(it is TextView) it.text=chosen.name }
+                if(cats.isEmpty()) return@setOnClickListener
+
+                // Match the Report tab account picker: right-aligned label, left selection square,
+                // 60dp rows, thin separators, and the same bottom-sheet frame.
+                val picker=Dialog(act)
+                picker.requestWindowFeature(Window.FEATURE_NO_TITLE)
+                val pickerRoot=SwipeDismissSheetLayout(act).apply {
+                    orientation=LinearLayout.VERTICAL
+                    layoutDirection=View.LAYOUT_DIRECTION_RTL
+                    background=GradientDrawable().apply {
+                        setColor(ReportTokens.sheetBg)
+                        cornerRadii=floatArrayOf(
+                            esDp(act,26).toFloat(),esDp(act,26).toFloat(),
+                            esDp(act,26).toFloat(),esDp(act,26).toFloat(),
+                            0f,0f,0f,0f
+                        )
+                    }
+                    setPadding(esDp(act,20),esDp(act,12),esDp(act,20),esDp(act,30))
+                    onDismissRequest={ picker.dismissSmoothSheet() }
                 }
+                pickerRoot.addView(FrameLayout(act).apply {
+                    addView(View(act).apply {
+                        background=esBg(Color.parseColor("#444444"),esDp(act,2))
+                    },FrameLayout.LayoutParams(esDp(act,32),esDp(act,3),Gravity.CENTER))
+                },LinearLayout.LayoutParams(-1,esDp(act,14)))
+                pickerRoot.addView(esText(act,"سرویس",PoolTypography.BODY,ReportTokens.muted).apply {
+                    typeface=act.fontText(400)
+                    layoutDirection=View.LAYOUT_DIRECTION_RTL
+                    setPadding(0,esDp(act,10),0,esDp(act,4))
+                })
+
+                cats.forEachIndexed { index, category ->
+                    val selected=categoryId==category.id
+                    val row=LinearLayout(act).apply {
+                        orientation=LinearLayout.HORIZONTAL
+                        gravity=Gravity.CENTER_VERTICAL
+                        layoutDirection=View.LAYOUT_DIRECTION_RTL
+                    }
+                    row.layoutParams=LinearLayout.LayoutParams(-1,esDp(act,60))
+                    row.addView(esText(act,category.name,PoolTypography.TITLE,
+                        if(selected) ReportTokens.text else Color.parseColor("#9A9A9A")).apply {
+                        typeface=act.fontText(400)
+                        layoutDirection=View.LAYOUT_DIRECTION_RTL
+                    },LinearLayout.LayoutParams(0,-2,1f))
+
+                    val indicator=View(act).apply {
+                        background=GradientDrawable().apply {
+                            setColor(if(selected) ReportTokens.red else Color.TRANSPARENT)
+                            setStroke(esDp(act,1),if(selected) ReportTokens.red else Color.parseColor("#555555"))
+                        }
+                    }
+                    row.addView(indicator,LinearLayout.LayoutParams(esDp(act,8),esDp(act,8)).apply {
+                        marginStart=esDp(act,12)
+                    })
+                    row.setOnClickListener {
+                        categoryId=category.id
+                        provider=category.name
+                        providerValue.text=category.name
+                        editSubline.getChildAt(0).let { if(it is TextView) it.text=category.name }
+                        row.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        picker.dismissSmoothSheet()
+                    }
+                    pickerRoot.addView(row)
+                    if(index<cats.lastIndex) {
+                        pickerRoot.addView(View(act).apply { setBackgroundColor(Color.parseColor("#1E1E1E")) },
+                            LinearLayout.LayoutParams(-1,esDp(act,1)))
+                    }
+                }
+                picker.setContentView(pickerRoot)
+                picker.window?.apply {
+                    setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+                    setLayout(WindowManager.LayoutParams.MATCH_PARENT,WindowManager.LayoutParams.WRAP_CONTENT)
+                    setGravity(Gravity.BOTTOM)
+                    addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                    attributes=attributes.apply { dimAmount=0.65f }
+                }
+                picker.setCanceledOnTouchOutside(true)
+                picker.showSmoothSheet()
             }
         }
         fields.addView(providerField); divider()
