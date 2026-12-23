@@ -9,6 +9,36 @@ import org.junit.Test
 class SqliteMigrationIntegrationTest {
 
     @Test
+    fun opening_balance_migration_preserves_existing_accounts_and_adds_nullable_baseline_columns() {
+        DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->
+            db.createStatement().use { statement ->
+                statement.execute("CREATE TABLE accounts (id INTEGER PRIMARY KEY, name TEXT NOT NULL, sender TEXT NOT NULL, hint TEXT NOT NULL DEFAULT '')")
+                statement.execute("INSERT INTO accounts(id,name,sender,hint) VALUES (7,'حساب قبلی','BANK','1234')")
+            }
+            val columns = HashSet<String>()
+            db.createStatement().executeQuery("PRAGMA table_info(accounts)").use { cursor ->
+                while (cursor.next()) columns.add(cursor.getString("name"))
+            }
+            accountOpeningBalanceMigrationStatements(4, columns).forEach { sql ->
+                db.createStatement().use { it.execute(sql) }
+            }
+            val row = db.createStatement().executeQuery(
+                "SELECT id,name,sender,hint,opening_balance,opening_balance_ts FROM accounts WHERE id=7"
+            )
+            row.use {
+                assertTrue(it.next())
+                assertEquals(7, it.getInt(1))
+                assertEquals("حساب قبلی", it.getString(2))
+                assertEquals("BANK", it.getString(3))
+                assertEquals("1234", it.getString(4))
+                assertEquals(null, it.getObject(5))
+                assertEquals(null, it.getObject(6))
+            }
+            assertTrue(accountOpeningBalanceMigrationStatements(5, setOf("opening_balance", "opening_balance_ts")).isEmpty())
+        }
+    }
+
+    @Test
     fun legacy_sms_key_migration_preserves_rows_and_clears_only_duplicate_keys() {
         DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->
             db.createStatement().use { statement ->
