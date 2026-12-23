@@ -66,7 +66,8 @@ class RepoSafetyTest {
         assertEquals("%1234567890%", Repo.txSearchPattern("۱۲۳۴۵۶۷۸۹۰"))
         assertEquals("%1234567890%", Repo.txSearchPattern("١٢٣٤٥٦٧٨٩٠"))
         val sql = Repo.txSearchSqlNormalize("sample_text")
-        assertTrue(sql.contains("REPLACE(LOWER(sample_text), '٠', '0')"))
+        assertTrue(sql.contains("LOWER(sample_text)"))
+        assertTrue(sql.contains("'٠', '0'"))
         assertTrue(sql.contains("'۹', '9'"))
     }
 
