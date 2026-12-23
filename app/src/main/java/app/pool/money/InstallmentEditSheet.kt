@@ -141,9 +141,24 @@ internal fun MainActivity.showInstallmentEditSheet(
         showSoftInputOnFocus=true
         setPadding(0,esDp(act,3),0,esDp(act,8))
     }
-    val currencyLabel=esText(act,"تومان",13f,muted).apply {
-        gravity=Gravity.CENTER
-        setPadding(0,0,esDp(act,10),0)
+    fun faDateWithoutYear(ts:Long):String {
+        val d=Jalali.fromMillis(ts)
+        return "${d.jd} ${Jalali.monthName(d.jm)}".map { ch ->
+            if(ch in '0'..'9') ('۰'.code + (ch-'0')).toChar() else ch
+        }.joinToString("")
+    }
+    val currencyText=esText(act,"تومان",13f,muted).apply { gravity=Gravity.CENTER }
+    val dateSeparator=esText(act,"·",13f,muted).apply { gravity=Gravity.CENTER }
+    val dueDateText=esText(act,faDateWithoutYear(dueTs),13f,muted).apply { gravity=Gravity.CENTER }
+    val currencyMetaRow=LinearLayout(act).apply {
+        orientation=LinearLayout.HORIZONTAL
+        layoutDirection=View.LAYOUT_DIRECTION_LTR
+        gravity=Gravity.CENTER_VERTICAL
+        addView(dueDateText,LinearLayout.LayoutParams(-2,-1))
+        addView(dateSeparator,LinearLayout.LayoutParams(-2,-1).apply {
+            marginStart=esDp(act,6); marginEnd=esDp(act,6)
+        })
+        addView(currencyText,LinearLayout.LayoutParams(-2,-1))
     }
     val amountInputArea=LinearLayout(act).apply {
         orientation=LinearLayout.VERTICAL
@@ -157,19 +172,20 @@ internal fun MainActivity.showInstallmentEditSheet(
         }
     }
     // Keep the currency adjacent to the amount, matching the inline HTML composition.
-    currencyLabel.setPadding(0,0,esDp(act,7),0)
+    currencyMetaRow.setPadding(0,0,esDp(act,7),0)
     amount.minWidth=esDp(act,88)
     amountInputArea.minimumWidth=esDp(act,88)
     amountInputArea.addView(amount,LinearLayout.LayoutParams(-2,0,1f))
-    amountRow.addView(currencyLabel,LinearLayout.LayoutParams(-2,esDp(act,if(isNew) 64 else 78)))
+    amountRow.addView(currencyMetaRow,LinearLayout.LayoutParams(-2,esDp(act,if(isNew) 64 else 78)))
     amountRow.addView(amountInputArea,LinearLayout.LayoutParams(-2,esDp(act,if(isNew) 64 else 78)))
     // Match actual text baselines rather than relying on bottom gravity or visual offsets.
     amountRow.addOnLayoutChangeListener { _,_,_,_,_,_,_,_,_ ->
-        if (amount.baseline >= 0 && currencyLabel.baseline >= 0) {
-            // The HTML reference places the smaller currency label slightly below center;
-            // lift it from the strict baseline position so it doesn't sit too low on Android.
-            val referenceBaseline=(amount.top+amount.baseline-currencyLabel.top-currencyLabel.baseline).toFloat()
-            currencyLabel.translationY=referenceBaseline-esDp(act,7).toFloat()
+        if (amount.baseline >= 0) {
+            // Align تومان, separator and due date to the exact same amount baseline.
+            val referenceBaseline=(amount.top+amount.baseline).toFloat()-esDp(act,7)
+            listOf(currencyText,dateSeparator,dueDateText).forEach { label ->
+                if(label.baseline>=0) label.translationY=referenceBaseline-label.top-label.baseline
+            }
         }
     }
     val amountLabel=esText(act,"مبلغ هر قسط",12f,muted).apply {
@@ -541,7 +557,9 @@ internal fun MainActivity.showInstallmentEditSheet(
         amount.setHintTextColor(Color.rgb(90,90,90))
         amount.typeface=android.graphics.Typeface.create(act.fontMono(),android.graphics.Typeface.BOLD)
         amount.paint.isFakeBoldText=true
-        currencyLabel.textSize=13f
+        currencyText.textSize=13f
+        dateSeparator.textSize=13f
+        dueDateText.textSize=13f
         amountRow.setPadding(0,0,0,0)
         amountRow.translationY=0f
         val amountBlock=LinearLayout(act).apply {
@@ -609,6 +627,7 @@ internal fun MainActivity.showInstallmentEditSheet(
                 dueTs=selected
                 due.text=Jalali.formatIso(selected).substringBefore(" ")
                 dueMeta.text="سررسید "+Jalali.formatShort(selected)
+                dueDateText.text=faDateWithoutYear(selected)
                 updateProgress()
             }
         }
