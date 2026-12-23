@@ -949,7 +949,9 @@ internal class ReportScreen(private val act: MainActivity) {
         }
 
         for ((ci, tx) in allTx) {
-            val rawTitle = ReportCalc.titleOf(tx)
+            // Split projections encode their extra detail in the first note segment.
+            // titleOf() intentionally returns only the transaction's base title.
+            val rawTitle = tx.note.substringBefore("·").trim()
             // Split report projections carry their subcategory and part note in the
             // title segment; ordinary transactions read the saved hierarchy metadata.
             val titleParts = rawTitle.split(" / ").map { it.trim() }.filter { it.isNotBlank() }
