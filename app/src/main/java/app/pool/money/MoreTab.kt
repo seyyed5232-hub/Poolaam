@@ -236,6 +236,7 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
         switch.isFocusable = true
         switch.setOnClickListener {
             val requested = !checked
+            animateTo(requested)
             onToggle(requested)
         }
         line.setOnClickListener { switch.performClick() }
