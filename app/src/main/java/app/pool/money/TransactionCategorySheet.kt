@@ -141,11 +141,11 @@ internal object TransactionCategorySheet {
                     iconGrid.removeAllViews()
                     CategoryIconCatalog.rank(query, createParent?.name.orEmpty()).chunked(6).forEachIndexed { rowIndex, group ->
                         val row = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_LTR }
-                        group.forEachIndexed { columnIndex, key ->
+                        group.forEach { key ->
                             val cell = FrameLayout(act).apply {
                                 background = bg(Color.parseColor(if (selectedIcon == key) "#343434" else CARD), 9f)
                                 isClickable = true; isFocusable = true
-                                alpha = 0.82f
+                                alpha = if (rowIndex < 3) 0.82f else 1f
                                 setOnClickListener { selectedIcon = key; render() }
                                 addView(CategoryIconView(act, key), FrameLayout.LayoutParams(dp(act,22), dp(act,22), Gravity.CENTER))
                             }
