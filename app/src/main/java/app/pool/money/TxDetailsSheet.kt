@@ -765,7 +765,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
         val currentSelection = TransactionCategoryRepo.selectionForTransaction(act, t.id)
         if (suggestion != null && (
                 currentSelection?.categoryId != suggestion.categoryId ||
-                    currentSelection.subcategoryId != suggestion.subcategoryId
+                    currentSelection?.subcategoryId != suggestion.subcategoryId
             )) {
             val suggestionRow = LinearLayout(act).apply {
                 orientation = LinearLayout.HORIZONTAL
