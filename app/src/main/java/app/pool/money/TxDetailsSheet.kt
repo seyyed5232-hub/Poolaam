@@ -701,14 +701,14 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
         background = roundBg(Color.parseColor("#1A1A1A"), 0, 12)
         setPadding(0, dp(act, 11), 0, dp(act, 11))
         setOnClickListener {
-            act.showNothingInput(
-                "ویرایش اطلاعات تراکنش",
-                initial = currentNote,
-                hint = "عنوان · دسته · زیرمجموعه‌ها"
-            ) { newNote ->
-                if (!Repo.updateNote(act, t.id, newNote)) return@showNothingInput
+            TransactionCategorySheet.choose(act, if (t.type == "in") "income" else "expense") { category, subcategory ->
+                if (!TransactionCategoryRepo.assign(act, t.id, category.id, subcategory?.id)) {
+                    act.toast("ذخیره دسته‌بندی انجام نشد")
+                    return@choose
+                }
+                val updated = Repo.txById(act, t.id) ?: t
                 dlg.dismissSmoothSheet {
-                    act.showTxDetailsSheet(t.copy(note = newNote), accName)
+                    act.showTxDetailsSheet(updated, accName)
                     act.refresh(false)
                 }
             }
