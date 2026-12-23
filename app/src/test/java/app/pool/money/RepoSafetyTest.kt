@@ -31,6 +31,15 @@ class RepoSafetyTest {
     }
 
     @Test
+    fun saturating_subtraction_handles_long_boundaries() {
+        assertEquals(Long.MAX_VALUE, saturatingSubtract(Long.MAX_VALUE, -1L))
+        assertEquals(Long.MIN_VALUE, saturatingSubtract(Long.MIN_VALUE, 1L))
+        assertEquals(0L, saturatingSubtract(Long.MIN_VALUE, Long.MIN_VALUE))
+        assertEquals(Long.MAX_VALUE, saturatingSubtract(Long.MAX_VALUE, 0L))
+        assertEquals(-10L, saturatingSubtract(5L, 15L))
+    }
+
+    @Test
     fun amount_helpers_saturate_large_products_and_minimum_magnitude() {
         assertEquals(Long.MAX_VALUE, saturatingMultiplyNonNegative(Long.MAX_VALUE, 2L))
         assertEquals(0L, saturatingMultiplyNonNegative(0L, Long.MAX_VALUE))
