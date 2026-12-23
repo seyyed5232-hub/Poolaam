@@ -20,7 +20,7 @@ internal fun transactionDefaultTitle(
         .replace('\u200c', ' ')
     val explicitMerchant = Regex("(?:خرید|پرداخت)\\s+از\\s*([^\\r\\n]+)", RegexOption.IGNORE_CASE)
         .find(raw)?.groupValues?.get(1)?.trim()
-        ?.takeIf { it.length in 2..40 && !Regex("^(مبلغ|مانده|کارت|شماره|تاریخ|زمان|رمز)\\b").containsMatchIn(it) }
+        ?.takeIf { it.length in 2..40 && !Regex("^(مبلغ|مانده|کارت|شماره|تاریخ|زمان|رمز)(?:\\s|:|$)").containsMatchIn(it) }
     if (!explicitMerchant.isNullOrBlank()) return explicitMerchant
 
     val title = when {
