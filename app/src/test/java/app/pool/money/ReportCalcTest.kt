@@ -425,4 +425,16 @@ class ReportCalcTest {
         assertReportReconciles(report)
     }
 
+    @Test
+    fun split_amount_helpers_preserve_exact_total_and_reject_invalid_ratios() {
+        val equal = TransactionCategoryRepo.splitEvenly(100L, 3)!!
+        assertEquals(listOf(34L, 33L, 33L), equal)
+        assertEquals(100L, equal.sum())
+
+        val percentage = TransactionCategoryRepo.splitByBasisPoints(101L, listOf(3333, 3333, 3334))!!
+        assertEquals(101L, percentage.sum())
+        assertEquals(null, TransactionCategoryRepo.splitByBasisPoints(100L, listOf(5000, 4000)))
+        assertEquals(null, TransactionCategoryRepo.splitEvenly(1L, 2))
+    }
+
 }
