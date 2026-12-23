@@ -197,9 +197,11 @@ internal object TransactionCategorySheet {
                 TransactionCategoryRepo.categories(act, kind).forEach { category ->
                     actionRow(category.name, category.iconKey) {
                         try {
-                            val children = TransactionCategoryRepo.subcategories(act, category.id)
-                            if (children.isEmpty()) finish(category, null)
-                            else { selectedParent = category; render() }
+                            // Always open the subcategory screen, even when this parent
+                            // has no children yet. Otherwise the user cannot reach the
+                            // "Add subcategory" action to create the first one.
+                            selectedParent = category
+                            render()
                         } catch (t: Throwable) {
                             android.util.Log.e("CATEGORY_PICKER", "Loading subcategories failed", t)
                             act.toast("خطا در بازکردن دسته: ${t.javaClass.simpleName}")
