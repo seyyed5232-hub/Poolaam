@@ -369,6 +369,11 @@ internal fun MainActivity.buildInstallmentHistory(c: LinearLayout) {
     c.addView(filterRow, LinearLayout.LayoutParams(-1, -2).apply {
         bottomMargin = historyDp(this@buildInstallmentHistory, 2f)
     })
+    val sortIndicator = View(this).apply {
+        background = historyBackground(Color.parseColor("#E5202A"), 100f)
+        visibility = View.GONE
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
     val sortButton = TextView(this).apply {
         text = "↓"
         textSize = PoolTypography.LARGE_TITLE
@@ -379,6 +384,7 @@ internal fun MainActivity.buildInstallmentHistory(c: LinearLayout) {
         isClickable = true
         isFocusable = true
         setOnClickListener {
+            sortIndicator.visibility = View.VISIBLE
             newestFirst = !newestFirst
             text = if (newestFirst) "↓" else "↑"
             contentDescription = if (newestFirst) "جدیدترین ابتدا؛ تغییر به قدیمی‌ترین ابتدا" else "قدیمی‌ترین ابتدا؛ تغییر به جدیدترین ابتدا"
@@ -391,7 +397,16 @@ internal fun MainActivity.buildInstallmentHistory(c: LinearLayout) {
         layoutDirection = View.LAYOUT_DIRECTION_RTL
         setPadding(historyDp(this@buildInstallmentHistory, 1f), historyDp(this@buildInstallmentHistory, 18f), 0, historyDp(this@buildInstallmentHistory, 2f))
         addView(label("رویدادها", PoolTypography.BODY, Color.rgb(238, 238, 238), 500), LinearLayout.LayoutParams(0, -2, 1f))
-        addView(sortButton, LinearLayout.LayoutParams(historyDp(this@buildInstallmentHistory, 36f), historyDp(this@buildInstallmentHistory, 32f)))
+        val sortContainer = FrameLayout(this@buildInstallmentHistory).apply {
+            clipChildren = false
+            clipToPadding = false
+            addView(sortButton, FrameLayout.LayoutParams(-1, -1))
+            addView(sortIndicator, FrameLayout.LayoutParams(
+                historyDp(this@buildInstallmentHistory, 7f), historyDp(this@buildInstallmentHistory, 7f),
+                Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            ).apply { topMargin = -historyDp(this@buildInstallmentHistory, 4f) })
+        }
+        addView(sortContainer, LinearLayout.LayoutParams(historyDp(this@buildInstallmentHistory, 36f), historyDp(this@buildInstallmentHistory, 32f)))
     }
     c.addView(sectionHead)
     // The filter row is interactive; only the timeline contents are replaced on selection.
