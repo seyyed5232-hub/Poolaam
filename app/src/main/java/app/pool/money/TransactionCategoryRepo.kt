@@ -314,14 +314,16 @@ object TransactionCategoryRepo {
     fun assign(c: Context, txId: Long, categoryId: Long, subcategoryId: Long? = null): Boolean {
         ensure(c)
         val d = db(c)
+        val txType = d.rawQuery("SELECT type FROM tx WHERE id=?", arrayOf(txId.toString()))
+            .use { if (it.moveToFirst()) it.getString(0) else null } ?: return false
+        val expectedKind = if (txType == "in") "income" else "expense"
+        if (txType !in listOf("in", "out")) return false
         val valid = d.rawQuery(
-            "SELECT 1 FROM tx_categories p WHERE p.id=? AND p.parent_id IS NULL AND p.archived=0 " +
+            "SELECT 1 FROM tx_categories p WHERE p.id=? AND p.parent_id IS NULL AND p.archived=0 AND p.kind=? " +
                 "AND (? IS NULL OR EXISTS(SELECT 1 FROM tx_categories s WHERE s.id=? AND s.parent_id=p.id AND s.archived=0))",
-            arrayOf(categoryId.toString(), subcategoryId?.toString(), subcategoryId?.toString())
+            arrayOf(categoryId.toString(), expectedKind, subcategoryId?.toString(), subcategoryId?.toString())
         ).use { it.moveToFirst() }
         if (!valid) return false
-        val exists = d.rawQuery("SELECT 1 FROM tx WHERE id=?", arrayOf(txId.toString())).use { it.moveToFirst() }
-        if (!exists) return false
         val categoryName = d.rawQuery("SELECT name FROM tx_categories WHERE id=?", arrayOf(categoryId.toString()))
             .use { if (it.moveToFirst()) it.getString(0) else return false }
         val subcategoryName = subcategoryId?.let { id ->
@@ -387,10 +389,11 @@ object TransactionCategoryRepo {
         for (part in parts) {
             if (Long.MAX_VALUE - sum < part.amount) return false
             sum += part.amount
+            val expectedKind = if (tx.second == "in") "income" else "expense"
             val valid = d.rawQuery(
-                "SELECT 1 FROM tx_categories p WHERE p.id=? AND p.parent_id IS NULL AND p.archived=0 " +
+                "SELECT 1 FROM tx_categories p WHERE p.id=? AND p.parent_id IS NULL AND p.archived=0 AND p.kind=? " +
                     "AND (? IS NULL OR EXISTS(SELECT 1 FROM tx_categories s WHERE s.id=? AND s.parent_id=p.id AND s.archived=0))",
-                arrayOf(part.categoryId.toString(), part.subcategoryId?.toString(), part.subcategoryId?.toString())
+                arrayOf(part.categoryId.toString(), expectedKind, part.subcategoryId?.toString(), part.subcategoryId?.toString())
             ).use { it.moveToFirst() }
             if (!valid) return false
         }
