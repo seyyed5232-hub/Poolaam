@@ -354,7 +354,14 @@ internal object SplitTransactionSheet {
                         act.toast("مجموع بخش‌ها باید دقیقاً برابر مبلغ تراکنش باشد")
                         return@setOnClickListener
                     }
-                    if (!TransactionCategoryRepo.setSplit(act, tx.id, validParts)) {
+                    val saved = try {
+                        TransactionCategoryRepo.setSplit(act, tx.id, validParts)
+                    } catch (t: Throwable) {
+                        android.util.Log.e("SPLIT_SAVE", "Persisting split failed", t)
+                        act.toast("خطا در ذخیره تقسیم‌بندی: ${t.javaClass.simpleName}")
+                        return@setOnClickListener
+                    }
+                    if (!saved) {
                         act.toast("تقسیم‌بندی ذخیره نشد؛ اطلاعات را بررسی کن")
                         return@setOnClickListener
                     }
