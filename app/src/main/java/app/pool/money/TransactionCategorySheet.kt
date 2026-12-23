@@ -135,11 +135,13 @@ internal object TransactionCategorySheet {
                 // The category/subcategory name field is also the icon search query.
                 val iconGrid = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_LTR }
                 body.addView(iconGrid, LinearLayout.LayoutParams(-1, -2))
+                val iconSearchHandler = android.os.Handler(android.os.Looper.getMainLooper())
+                var iconSearchRunnable: Runnable? = null
                 fun renderIconGrid(query: String) {
                     iconGrid.removeAllViews()
-                    CategoryIconCatalog.rank(query, createParent?.name.orEmpty()).chunked(6).forEach { group ->
+                    CategoryIconCatalog.rank(query, createParent?.name.orEmpty()).chunked(6).forEachIndexed { rowIndex, group ->
                         val row = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_LTR }
-                        group.forEach { key ->
+                        group.forEachIndexed { columnIndex, key ->
                             val cell = FrameLayout(act).apply {
                                 background = bg(Color.parseColor(if (selectedIcon == key) "#343434" else CARD), 9f)
                                 isClickable = true; isFocusable = true
@@ -148,7 +150,7 @@ internal object TransactionCategorySheet {
                                 addView(CategoryIconView(act, key), FrameLayout.LayoutParams(dp(act,22), dp(act,22), Gravity.CENTER))
                             }
                             row.addView(cell, LinearLayout.LayoutParams(0, dp(act,44), 1f).apply { leftMargin = dp(act,3); rightMargin = dp(act,3); bottomMargin = dp(act,6) })
-                            cell.animate().alpha(1f).setDuration(110L).start()
+                            if (rowIndex < 3) cell.animate().alpha(1f).setDuration(110L).start()
                         }
                         repeat(6 - group.size) { row.addView(View(act), LinearLayout.LayoutParams(0, dp(act,44), 1f)) }
                         iconGrid.addView(row)
@@ -158,7 +160,10 @@ internal object TransactionCategorySheet {
                     override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
                     override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
                         draftName = s?.toString().orEmpty()
-                        renderIconGrid(draftName)
+                        iconSearchRunnable?.let(iconSearchHandler::removeCallbacks)
+                        val pending = Runnable { renderIconGrid(draftName) }
+                        iconSearchRunnable = pending
+                        iconSearchHandler.postDelayed(pending, 90L)
                     }
                     override fun afterTextChanged(s: Editable?) {}
                 })
