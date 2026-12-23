@@ -384,12 +384,13 @@ object ExtraDb {
         }, "id=?", arrayOf(installmentId.toString())) == 1
     }
 
-    fun insts(c: Context): List<Inst> {
+    fun insts(c: Context, includeCompleted: Boolean = false): List<Inst> {
         ensure(c)
         val out = ArrayList<Inst>()
+        val visibility = if (includeCompleted) "" else " WHERE active = 1 AND paid_count < total_count"
         db(c).rawQuery(
             "SELECT id,provider,title,total_amount,paid_count,total_count,installment_amount,first_due_ts,interval_days,active,payment_account,remind_before,remind_due,remind_after,anchor_day,category_id " +
-                "FROM installments WHERE active = 1 AND paid_count < total_count ORDER BY id ASC", null
+                "FROM installments" + visibility + " ORDER BY id ASC", null
         ).use {
             while (it.moveToNext()) {
                 out.add(
