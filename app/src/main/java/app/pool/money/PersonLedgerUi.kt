@@ -759,6 +759,11 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
         orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_RTL
         gravity=Gravity.CENTER_VERTICAL; minimumHeight=ledgerDp(ctx,48f)
         addView(caption,LinearLayout.LayoutParams(0,-2,1f))
+        // Values occupy the left column and stay left-aligned even after editing.
+        if (value is TextView) {
+            value.gravity = Gravity.LEFT or Gravity.CENTER_VERTICAL
+            value.textDirection = View.TEXT_DIRECTION_RTL
+        }
         addView(value,LinearLayout.LayoutParams(0,-2,1.3f))
     }
     fun fieldDivider() { fields.addView(View(ctx).apply { setBackgroundColor(0xFF222222.toInt()) },LinearLayout.LayoutParams(-1,ledgerDp(ctx,1f))) }
