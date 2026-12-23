@@ -395,6 +395,17 @@ object Repo {
     }
 
     @Synchronized
+    fun suggestedTransactionTitle(c: Context, tx: Tx): String? {
+        val signature = smsTitleSignature(tx.raw)
+        if (signature.isEmpty()) return null
+        ExtraDb.ensure(c)
+        return w(c).rawQuery(
+            "SELECT title FROM tx_title_rules WHERE account_id=? AND type=? AND raw_signature=?",
+            arrayOf(tx.accountId.toString(), tx.type, signature)
+        ).use { if (it.moveToFirst()) it.getString(0)?.trim()?.takeIf(String::isNotEmpty) else null }
+    }
+
+    @Synchronized
     fun setTransactionTitle(c: Context, id: Long, title: String): Boolean {
         val clean = title.trim()
         if (id <= 0L || clean.length > 80) return false
@@ -402,10 +413,23 @@ object Repo {
         val d = w(c)
         d.beginTransaction()
         try {
-            val exists = d.rawQuery("SELECT 1 FROM tx WHERE id=?", arrayOf(id.toString())).use { it.moveToFirst() }
-            if (!exists) return false
+            var source: Tx? = null
+            d.rawQuery("SELECT $TCOLS FROM tx WHERE id=?", arrayOf(id.toString())).use {
+                if (it.moveToFirst()) source = toTx(it)
+            }
+            val tx = source ?: return false
             val changed = d.update("tx_meta", ContentValues().apply { put("title", clean) }, "tx_id=?", arrayOf(id.toString()))
             if (changed == 0) d.insertOrThrow("tx_meta", null, ContentValues().apply { put("tx_id", id); put("title", clean) })
+            val signature = smsTitleSignature(tx.raw)
+            if (clean.isNotEmpty() && signature.isNotEmpty()) {
+                d.insertWithOnConflict("tx_title_rules", null, ContentValues().apply {
+                    put("account_id", tx.accountId)
+                    put("type", tx.type)
+                    put("raw_signature", signature)
+                    put("title", clean)
+                    put("updated_at", System.currentTimeMillis())
+                }, SQLiteDatabase.CONFLICT_REPLACE)
+            }
             d.setTransactionSuccessful()
             return true
         } finally { d.endTransaction() }
