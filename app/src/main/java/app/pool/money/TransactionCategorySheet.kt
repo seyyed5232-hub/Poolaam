@@ -44,7 +44,14 @@ internal object TransactionCategorySheet {
         fun label(value: String, size: Float, color: Int = Color.WHITE, weight: Int = 400) =
             act.txt(value, size, color, weight)
         fun finish(parent: TransactionCategory, child: TransactionCategory?) {
-            dlg.dismissSmoothSheet { onPicked(parent, child) }
+            dlg.dismissSmoothSheet {
+                try {
+                    onPicked(parent, child)
+                } catch (t: Throwable) {
+                    android.util.Log.e("CATEGORY_PICKER", "Applying selected category failed", t)
+                    act.toast("خطا در ثبت دسته‌بندی: ${t.javaClass.simpleName}")
+                }
+            }
         }
 
         fun render() {
@@ -186,9 +193,14 @@ internal object TransactionCategorySheet {
             } else {
                 TransactionCategoryRepo.categories(act, kind).forEach { category ->
                     actionRow(category.name, category.iconKey) {
-                        val children = TransactionCategoryRepo.subcategories(act, category.id)
-                        if (children.isEmpty()) finish(category, null)
-                        else { selectedParent = category; render() }
+                        try {
+                            val children = TransactionCategoryRepo.subcategories(act, category.id)
+                            if (children.isEmpty()) finish(category, null)
+                            else { selectedParent = category; render() }
+                        } catch (t: Throwable) {
+                            android.util.Log.e("CATEGORY_PICKER", "Loading subcategories failed", t)
+                            act.toast("خطا در بازکردن دسته: ${t.javaClass.simpleName}")
+                        }
                     }
                 }
                 actionRow("افزودن دسته‌بندی", "plus") {
