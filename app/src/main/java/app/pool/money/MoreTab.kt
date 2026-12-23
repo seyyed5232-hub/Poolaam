@@ -16,7 +16,7 @@ private const val MORE_ORDER_KEY = "account_order"
 
 internal fun MainActivity.buildMore(c: LinearLayout) {
     val act = this
-    val prefs = getSharedPreferences(MORE_ORDER_PREFS, MODE_PRIVATE)
+    val prefs = getSharedPreferences(MORE_ORDER_PREFS, android.content.Context.MODE_PRIVATE)
     val accounts = Repo.accounts(this)
     val storedOrder = prefs.getString(MORE_ORDER_KEY, "").orEmpty()
         .split(",").mapNotNull { it.toLongOrNull() }
