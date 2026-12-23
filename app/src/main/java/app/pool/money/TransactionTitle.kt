@@ -7,8 +7,7 @@ package app.pool.money
  */
 internal fun transactionDefaultTitle(
     tx: Tx,
-    isValidTransfer: Boolean = false,
-    accountName: String = ""
+    isValidTransfer: Boolean = false
 ): String {
     val legacyTitle = tx.note.substringBefore("·").trim()
     if (legacyTitle.isNotEmpty()) return legacyTitle
