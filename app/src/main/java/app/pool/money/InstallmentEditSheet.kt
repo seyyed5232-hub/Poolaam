@@ -623,13 +623,10 @@ internal fun MainActivity.showInstallmentEditSheet(
         }
         body.addView(editSubline)
         body.addView(amountRow,LinearLayout.LayoutParams(-1,-2).apply { topMargin=esDp(act,12) })
-        val dueMeta=esText(act,"سررسید "+Jalali.formatShort(dueTs),12f,muted).apply { setPadding(0,esDp(act,2),0,esDp(act,12)) }
-        body.addView(dueMeta)
         due.setOnClickListener {
             act.showJalaliDatePicker(dueTs) { selected ->
                 dueTs=selected
                 due.text=faDateWithYear(selected)
-                dueMeta.text="سررسید "+faDateWithYear(selected)
                 dueDateText.text=faDateWithoutYear(selected)
                 updateProgress()
             }
