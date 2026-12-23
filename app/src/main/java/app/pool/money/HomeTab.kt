@@ -931,7 +931,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     ).apply { topMargin = dp(act, 10); bottomMargin = dp(act, 4) })
     searchTile.setOnClickListener {
         homeSearchExpanded = !homeSearchExpanded
-        homeSearchInput.visibility = if (homeSearchExpanded) View.VISIBLE else View.GONE
+        animateTabSearchField(homeSearchInput, homeSearchExpanded, dp(act, 48))
         if (homeSearchExpanded) {
             homeSearchInput.requestFocus()
             val imm = act.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
