@@ -239,10 +239,6 @@ object TransactionCategoryRepo {
         if (!valid) return false
         val exists = d.rawQuery("SELECT 1 FROM tx WHERE id=?", arrayOf(txId.toString())).use { it.moveToFirst() }
         if (!exists) return false
-        val cv = ContentValues().apply {
-            put("tx_id", txId); put("category_id", categoryId)
-            if (subcategoryId == null) putNull("subcategory_id") else put("subcategory_id", subcategoryId)
-        }
         d.beginTransaction()
         try {
             d.delete("tx_split_parts", "tx_id=?", arrayOf(txId.toString()))
@@ -271,10 +267,7 @@ object TransactionCategoryRepo {
             sum += part.amount
             val valid = d.rawQuery(
                 "SELECT 1 FROM tx_categories p WHERE p.id=? AND p.parent_id IS NULL AND p.archived=0 " +
-                    "AND EXISTS(SELECT 1 FROM tx_categories s WHERE s.id=? AND s.parent_id=p.id AND s.archived=0) " .replace(
-                        "AND EXISTS(SELECT 1 FROM tx_categories s WHERE s.id=? AND s.parent_id=p.id AND s.archived=0)",
-                        "AND (? IS NULL OR EXISTS(SELECT 1 FROM tx_categories s WHERE s.id=? AND s.parent_id=p.id AND s.archived=0))"
-                    ),
+                    "AND (? IS NULL OR EXISTS(SELECT 1 FROM tx_categories s WHERE s.id=? AND s.parent_id=p.id AND s.archived=0))",
                 arrayOf(part.categoryId.toString(), part.subcategoryId?.toString(), part.subcategoryId?.toString())
             ).use { it.moveToFirst() }
             if (!valid) return false
