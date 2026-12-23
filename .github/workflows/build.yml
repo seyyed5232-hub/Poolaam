@@ -43,6 +43,26 @@ jobs:
           rm -rf app/build .gradle || true
           ls -la
 
+      - name: Configure persistent Poolaam signing
+        env:
+          POOLAA_KEYSTORE_BASE64: ${{ secrets.POOLAA_KEYSTORE_BASE64 }}
+          POOLAA_KEYSTORE_PASSWORD: ${{ secrets.POOLAA_KEYSTORE_PASSWORD }}
+          POOLAA_KEY_ALIAS: ${{ secrets.POOLAA_KEY_ALIAS }}
+          POOLAA_KEY_PASSWORD: ${{ secrets.POOLAA_KEY_PASSWORD }}
+          POOLAA_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          echo "POOLAA_VERSION_CODE=$POOLAA_VERSION_CODE" >> "$GITHUB_ENV"
+          if [ -n "$POOLAA_KEYSTORE_BASE64" ] && [ -n "$POOLAA_KEYSTORE_PASSWORD" ] && [ -n "$POOLAA_KEY_ALIAS" ] && [ -n "$POOLAA_KEY_PASSWORD" ]; then
+            printf '%s' "$POOLAA_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/poolaam-release.jks"
+            echo "POOLAA_KEYSTORE_PATH=$RUNNER_TEMP/poolaam-release.jks" >> "$GITHUB_ENV"
+            echo "POOLAA_KEYSTORE_PASSWORD=$POOLAA_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "POOLAA_KEY_ALIAS=$POOLAA_KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "POOLAA_KEY_PASSWORD=$POOLAA_KEY_PASSWORD" >> "$GITHUB_ENV"
+            echo "Persistent Poolaam signing is configured."
+          else
+            echo "::warning::Persistent signing secrets are not configured yet; this build will use temporary debug signing."
+          fi
+
       - name: Download fonts
         run: |
           mkdir -p app/src/main/res/font
