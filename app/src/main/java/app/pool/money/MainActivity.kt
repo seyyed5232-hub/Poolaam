@@ -32,6 +32,9 @@ class MainActivity : Activity() {
     private var backupOperationRunning = false
     private var excelFromTs: Long? = null
     private var excelToTsExclusive: Long? = null
+    private var appUnlocked = false
+    private var authPromptActive = false
+    private var lockCover: View? = null
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -64,6 +67,8 @@ class MainActivity : Activity() {
 
         buildNavBar()
         setContentView(root)
+        appUnlocked = !AppLock.isEnabled(this)
+        if (!appUnlocked) showLockCover()
 
         handleIntent(intent)
         refresh(false)
@@ -246,8 +251,140 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        if (AppLock.isEnabled(this) && !appUnlocked) {
+            showLockCover()
+            if (!authPromptActive) authenticateToUnlock()
+            return
+        }
         handleIntent(intent)
         if (tab == 0 || tab >= 3) refresh(false) else updateNav(false)
+    }
+
+    override fun onStop() {
+        if (AppLock.isEnabled(this)) {
+            appUnlocked = false
+            showLockCover()
+        }
+        super.onStop()
+    }
+
+    private fun showLockCover() {
+        if (lockCover != null || !::contentHost.isInitialized) return
+        val cover = FrameLayout(this).apply {
+            setBackgroundColor(Color.BLACK)
+            isClickable = true
+            isFocusable = true
+        }
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(this@MainActivity, 28), dp(this@MainActivity, 24),
+                dp(this@MainActivity, 28), dp(this@MainActivity, 24))
+        }
+        panel.addView(IconView(this).apply {
+            kind = "fingerprint"
+            color = Color.WHITE
+        }, LinearLayout.LayoutParams(dp(this, 64), dp(this, 64)).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            bottomMargin = dp(this@MainActivity, 22)
+        })
+        panel.addView(txt("Poolaam قفل است", 18f, NC.WHITE, 600).apply {
+            gravity = Gravity.CENTER
+        })
+        panel.addView(txt("برای مشاهده اطلاعات مالی، هویت خود را تأیید کن", 12f, NC.MUTED, 400).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(this@MainActivity, 10), 0, dp(this@MainActivity, 22))
+        })
+        panel.addView(txt("باز کردن قفل", 14f, Color.BLACK, 600).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(this@MainActivity, 28), dp(this@MainActivity, 12),
+                dp(this@MainActivity, 28), dp(this@MainActivity, 12))
+            background = roundBg(Color.WHITE, 0, 24)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { authenticateToUnlock() }
+        })
+        cover.addView(panel, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
+        contentHost.addView(cover, FrameLayout.LayoutParams(-1, -1))
+        lockCover = cover
+        bottomNav?.visibility = View.INVISIBLE
+    }
+
+    private fun hideLockCover() {
+        lockCover?.let { contentHost.removeView(it) }
+        lockCover = null
+        bottomNav?.visibility = View.VISIBLE
+    }
+
+    private fun authenticateToUnlock() {
+        if (authPromptActive || appUnlocked || !AppLock.isEnabled(this)) return
+        authPromptActive = true
+        AppLock.authenticate(
+            this,
+            onSuccess = {
+                authPromptActive = false
+                appUnlocked = true
+                hideLockCover()
+                handleIntent(intent)
+                if (tab == 0 || tab >= 3) refresh(false) else updateNav(false)
+            },
+            onError = { message ->
+                authPromptActive = false
+                if (message != "لغو شد") toast(message)
+            }
+        )
+    }
+
+    internal fun configureAppLock() {
+        val enable = !AppLock.isEnabled(this)
+        if (enable) {
+            when (AppLock.biometricStatus(this)) {
+                androidx.biometric.BiometricManager.BIOMETRIC_SUCCESS -> Unit
+                androidx.biometric.BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> {
+                    showNothingConfirm(
+                        "ثبت اثر انگشت",
+                        message = "برای فعال‌کردن قفل Poolaam، ابتدا در تنظیمات گوشی اثر انگشت ثبت کن.",
+                        positive = "رفتن به تنظیمات"
+                    ) {
+                        try {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                                startActivity(Intent(Settings.ACTION_BIOMETRIC_ENROLL).putExtra(
+                                    Settings.EXTRA_BIOMETRIC_AUTHENTICATORS_ALLOWED,
+                                    androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
+                                ))
+                            } else {
+                                startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
+                            }
+                        } catch (_: Exception) {
+                            startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
+                        }
+                    }
+                    return
+                }
+                androidx.biometric.BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE -> {
+                    toast("این گوشی حسگر اثر انگشت سازگار ندارد")
+                    return
+                }
+                else -> {
+                    toast("حسگر اثر انگشت فعلاً در دسترس نیست")
+                    return
+                }
+            }
+        }
+        AppLock.authenticate(
+            this,
+            onSuccess = {
+                AppLock.setEnabled(this, enable)
+                appUnlocked = true
+                if (!enable) hideLockCover()
+                toast(if (enable) "قفل برنامه فعال شد" else "قفل برنامه غیرفعال شد")
+                refresh(false)
+            },
+            onError = { message ->
+                if (message != "لغو شد") toast(message)
+            }
+        )
     }
 
     private fun handleIntent(i: Intent?) {

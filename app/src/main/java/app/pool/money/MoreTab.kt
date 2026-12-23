@@ -294,8 +294,13 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
     }
 
     sectionTitle("امنیت")
-    row("قفل برنامه با اثر انگشت", "fingerprint", "در حال آماده‌سازی") {
-        toast("قفل برنامه هنوز پیاده‌سازی نشده است")
+    row(
+        "قفل برنامه با اثر انگشت",
+        "fingerprint",
+        if (AppLock.isEnabled(act)) "فعال؛ هنگام بازگشت به برنامه احراز هویت لازم است"
+        else "برای محافظت از اطلاعات مالی برنامه را قفل کن"
+    ) {
+        act.configureAppLock()
     }
 
     sectionTitle("یادآورها")
