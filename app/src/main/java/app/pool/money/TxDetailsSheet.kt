@@ -315,7 +315,8 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
         hideTitleKeyboard()
     }
 
-    val amtRow = LinearLayout(this)    amtRow.orientation = LinearLayout.HORIZONTAL
+    val amtRow = LinearLayout(this)
+    amtRow.orientation = LinearLayout.HORIZONTAL
     amtRow.gravity = Gravity.CENTER_VERTICAL
     amtRow.layoutDirection = View.LAYOUT_DIRECTION_RTL
     amtRow.setPadding(0, dp(act, 12), 0, dp(act, 4))
