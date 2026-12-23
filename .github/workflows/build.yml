@@ -98,6 +98,7 @@ jobs:
       - name: Prepare launcher artwork
         run: |
           mkdir -p app/src/main/res/drawable-nodpi
+          python3 -m pip install --user Pillow
           python3 - <<'PY'
           from PIL import Image
           from pathlib import Path
