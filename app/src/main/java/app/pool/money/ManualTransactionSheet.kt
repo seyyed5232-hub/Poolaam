@@ -155,7 +155,7 @@ internal object ManualTransactionSheet {
                         TransactionCategorySheet.choose(act, if (type == "in") "income" else "expense") { parent, child ->
                             categoryId = parent.id
                             subcategoryId = child?.id
-                            category = parent.name + (child?.let { " / ${it.name}" } ?: "")
+                            category = parent.name + (child?.let { "  ←  ${it.name}" } ?: "")
                             stage = 3
                             render()
                         }
