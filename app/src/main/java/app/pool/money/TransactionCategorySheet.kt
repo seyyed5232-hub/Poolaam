@@ -80,7 +80,7 @@ internal object TransactionCategorySheet {
                 layoutDirection = View.LAYOUT_DIRECTION_RTL
             }
             scroll.addView(body)
-            root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+            root.addView(scroll, LinearLayout.LayoutParams(-1, dp(act,420)))
 
             fun line() = View(act).apply { setBackgroundColor(Color.parseColor(DIVIDER)) }
             fun actionRow(text: String, iconKey: String, onClick: () -> Unit) {
