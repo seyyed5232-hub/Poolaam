@@ -98,18 +98,21 @@ jobs:
       - name: Prepare launcher artwork
         run: |
           mkdir -p app/src/main/res/drawable-nodpi
+          base64 --decode app/src/main/res/drawable-nodpi/ic_launcher_art.jpg > "$RUNNER_TEMP/launcher-art.jpg"
+          "$RUNNER_TEMP/icon-venv/bin/python" -c 'from PIL import Image' 2>/dev/null || true
           python3 -m venv "$RUNNER_TEMP/icon-venv"
           "$RUNNER_TEMP/icon-venv/bin/pip" install Pillow
           "$RUNNER_TEMP/icon-venv/bin/python" - <<'PY'
           from PIL import Image
           from pathlib import Path
           root = Path("app/src/main/res/drawable-nodpi")
-          art = Image.open(root / "ic_launcher_art.jpg").convert("RGB")
+          art = Image.open(Path(__import__("os").environ["RUNNER_TEMP"]) / "launcher-art.jpg").convert("RGB")
           art.thumbnail((288, 288), Image.Resampling.LANCZOS)
           canvas = Image.new("RGB", (432, 432), "#101010")
           canvas.paste(art, ((432-art.width)//2, (432-art.height)//2))
           canvas.save(root / "poolaam_launcher_safe.png")
           PY
+          rm app/src/main/res/drawable-nodpi/ic_launcher_art.jpg
 
       - name: Run unit tests
         run: gradle testDebugUnitTest --no-daemon
