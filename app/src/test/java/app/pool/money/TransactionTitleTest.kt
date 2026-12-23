@@ -32,6 +32,19 @@ class TransactionTitleTest {
     }
 
     @Test
+    fun sms_title_signature_normalizes_variable_digits_but_preserves_message_shape() {
+        assertEquals(
+            smsTitleSignature("ویپاد 123456 مبلغ 500000"),
+            smsTitleSignature("ویپاد 987654 مبلغ 250000")
+        )
+        assertEquals(
+            false,
+            smsTitleSignature("ویپاد 123456 مبلغ 500000") == smsTitleSignature("ویپاد مبلغ 500000")
+        )
+        assertEquals("", smsTitleSignature("manual"))
+    }
+
+    @Test
     fun manual_transactions_do_not_use_bank_sms_fallbacks() {
         assertEquals("هزینه دستی", transactionDefaultTitle(tx("out", "manual")))
         assertEquals("درآمد دستی", transactionDefaultTitle(tx("in", "manual")))
