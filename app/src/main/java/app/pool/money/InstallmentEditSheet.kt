@@ -130,7 +130,7 @@ internal fun MainActivity.showInstallmentEditSheet(
     header.addView(headerText,LinearLayout.LayoutParams(-1,-2))
     body.addView(header)
 
-    val amountRow=LinearLayout(act).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_LTR; gravity=Gravity.RIGHT or Gravity.CENTER_VERTICAL; setPadding(0,esDp(act,18),0,0) }
+    val amountRow=LinearLayout(act).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; gravity=Gravity.RIGHT or Gravity.CENTER_VERTICAL; setPadding(0,esDp(act,18),0,0) }
     val amount=EditText(this).apply {
         setText(inst?.instAmount?.toString() ?: "")
         setTextColor(white)
@@ -180,9 +180,11 @@ internal fun MainActivity.showInstallmentEditSheet(
     amount.minWidth=esDp(act,88)
     amountInputArea.minimumWidth=esDp(act,88)
     amountInputArea.addView(amount,LinearLayout.LayoutParams(-2,0,1f))
-    // LTR parent with right alignment: amount is the rightmost item, followed by تومان · date.
-    amountRow.addView(currencyMetaRow,LinearLayout.LayoutParams(-2,esDp(act,if(isNew) 64 else 78)))
+    // RTL parent: amount is the first (rightmost) child; metadata follows immediately to its left.
+    // The metadata row remains LTR so its visual order is date · separator · تومان,
+    // leaving تومان directly beside the amount exactly like the new-installment composition.
     amountRow.addView(amountInputArea,LinearLayout.LayoutParams(-2,esDp(act,if(isNew) 64 else 78)))
+    amountRow.addView(currencyMetaRow,LinearLayout.LayoutParams(-2,esDp(act,if(isNew) 64 else 78)))
     // Match actual text baselines rather than relying on bottom gravity or visual offsets.
     amountRow.addOnLayoutChangeListener { _,_,_,_,_,_,_,_,_ ->
         if (amount.baseline >= 0) {
