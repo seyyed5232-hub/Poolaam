@@ -89,6 +89,7 @@ class Db private constructor(c: Context) : SQLiteOpenHelper(c.applicationContext
     companion object {
         @Volatile private var inst: Db? = null
         fun get(c: Context): Db = inst ?: synchronized(this) {
+            if (inst == null) DatabaseBackup.applyPendingRestore(c.applicationContext)
             inst ?: Db(c).also { inst = it }
         }
     }

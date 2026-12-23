@@ -74,6 +74,54 @@ class MainActivity : Activity() {
         handleIntent(intent)
     }
 
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        try {
+            when (requestCode) {
+                8101 -> {
+                    DatabaseBackup.writeBackup(this, uri)
+                    toast("نسخه پشتیبان با موفقیت ذخیره شد")
+                }
+                8102 -> {
+                    DatabaseBackup.stageRestore(this, uri)
+                    showNothingConfirm(
+                        "بازیابی نسخه پشتیبان",
+                        message = "فایل بررسی شد. برای جایگزینی اطلاعات فعلی با اطلاعات این نسخه، برنامه بسته می‌شود. پس از بازکردن دوباره، اطلاعات بازیابی‌شده نمایش داده می‌شوند.",
+                        positive = "بستن و بازیابی"
+                    ) {
+                        finishAffinity()
+                        android.os.Process.killProcess(android.os.Process.myPid())
+                    }
+                }
+            }
+        } catch (error: Exception) {
+            toast(
+                if (requestCode == 8102) "فایل پشتیبان معتبر نیست یا کامل خوانده نشد"
+                else "ساخت نسخه پشتیبان انجام نشد"
+            )
+        }
+    }
+
+    internal fun chooseBackupDestination() {
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/octet-stream"
+            putExtra(Intent.EXTRA_TITLE, "Poolaam_Backup.poolaam")
+        }
+        startActivityForResult(intent, 8101)
+    }
+
+    internal fun chooseBackupSource() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+        }
+        startActivityForResult(intent, 8102)
+    }
+
     override fun onResume() {
         super.onResume()
         handleIntent(intent)
