@@ -545,7 +545,8 @@ object NavMessages {
             Jalali.fromMillis(it.ts).let { date -> Triple(date.jy, date.jm, date.jd) }
         }.toSet().size
         if (daysWithData >= 3) {
-            val dailyAvg = last7.fold(0L) { total, tx -> saturatingAdd(total, tx.amount) } / 7L
+            val elapsedWeekDays = (daysBetweenLocal(weekStart, todayStart) + 1).coerceIn(1, 7)
+            val dailyAvg = last7.fold(0L) { total, tx -> saturatingAdd(total, tx.amount) } / elapsedWeekDays
             if (dailyAvg > 0) {
                 val amt = compactToman(dailyAvg)
                 val v = pickVariant("report_daily_avg", dayOfYear, listOf("میانگین روزانه $amt", "روزی $amt میانگین"))
