@@ -597,7 +597,7 @@ internal fun MainActivity.showInstallmentEditSheet(
                 marginStart=esDp(act,6)
                 marginEnd=esDp(act,6)
             })
-            val progress=esText(act,"قسط "+(paid+1).coerceAtMost(total).toString()+" از "+total.toString(),12f,muted)
+            val progress=esText(act,"قسط "+(paid+1).coerceAtMost(total).toString()+" از "+total.toString(),13f,muted)
             editProgressLabel=progress
             addView(progress)
         }
