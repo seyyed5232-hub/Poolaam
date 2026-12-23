@@ -387,7 +387,7 @@ internal fun MainActivity.showInstallmentEditSheet(
             gravity=Gravity.CENTER
             layoutDirection=View.LAYOUT_DIRECTION_RTL
             background=GradientDrawable().apply {
-                setColor(chip)
+                setColor(Color.rgb(39,39,39))
                 cornerRadius=esDp(act,14).toFloat()
             }
             setPadding(0,0,0,0)
