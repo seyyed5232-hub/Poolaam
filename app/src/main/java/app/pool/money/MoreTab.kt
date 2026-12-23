@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -15,6 +16,15 @@ import android.view.Window
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+
+private fun accountSheetRoundBgTop(color: Int, radiusDp: Int): GradientDrawable {
+    val radius = radiusDp * android.content.res.Resources.getSystem().displayMetrics.density
+    return GradientDrawable().apply {
+        shape = GradientDrawable.RECTANGLE
+        setColor(color)
+        cornerRadii = floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f)
+    }
+}
 
 private const val MORE_ORDER_PREFS = "poolaam_me_tab"
 private const val MORE_ORDER_KEY = "account_order"
@@ -73,7 +83,7 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
         val root = SwipeDismissSheetLayout(act).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            background = roundBgTop(ReportTokens.sheetBg, 26)
+            background = accountSheetRoundBgTop(ReportTokens.sheetBg, 26)
             setPadding(dp(act, 20), dp(act, 12), dp(act, 20), dp(act, 30))
         }
         root.addView(FrameLayout(act).apply {
