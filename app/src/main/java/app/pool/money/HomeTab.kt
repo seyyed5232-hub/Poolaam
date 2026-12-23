@@ -967,6 +967,45 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
 
     pageCol.addView(header)
     var homeSearchExpanded = false
+    var searchFieldAnimator: ValueAnimator? = null
+    fun animateHomeSearchField(expanded: Boolean, targetHeight: Int) {
+        val params = homeSearchInput.layoutParams
+        searchFieldAnimator?.cancel()
+        if (expanded) {
+            homeSearchInput.visibility = View.VISIBLE
+            if (params.height <= 0) params.height = 0
+            homeSearchInput.alpha = 0f
+            homeSearchInput.translationY = -dp(act, 8).toFloat()
+        }
+        val startHeight = params.height.takeIf { it >= 0 } ?: 0
+        val endHeight = if (expanded) targetHeight else 0
+        val startAlpha = homeSearchInput.alpha
+        val endAlpha = if (expanded) 1f else 0f
+        searchFieldAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = if (expanded) 440L else 300L
+            interpolator = PathInterpolator(0.16f, 1f, 0.3f, 1f)
+            addUpdateListener { animator ->
+                val fraction = animator.animatedValue as Float
+                params.height = (startHeight + (endHeight - startHeight) * fraction).toInt()
+                homeSearchInput.layoutParams = params
+                homeSearchInput.alpha = startAlpha + (endAlpha - startAlpha) * fraction
+                homeSearchInput.translationY = -dp(act, 8).toFloat() * (1f - fraction)
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    if (searchFieldAnimator === this@apply) {
+                        params.height = if (expanded) targetHeight else targetHeight
+                        homeSearchInput.layoutParams = params
+                        homeSearchInput.alpha = 1f
+                        homeSearchInput.translationY = 0f
+                        if (!expanded) homeSearchInput.visibility = View.GONE
+                        searchFieldAnimator = null
+                    }
+                }
+            })
+            start()
+        }
+    }
     val homeSearchInput = android.widget.EditText(act).apply {
         hint = "جست‌وجوی تراکنش‌ها"
         setHintTextColor(NC.MUTED)
@@ -984,7 +1023,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     ).apply { topMargin = dp(act, 10); bottomMargin = dp(act, 4) })
     searchTile.setOnClickListener {
         homeSearchExpanded = !homeSearchExpanded
-        animateTabSearchField(homeSearchInput, homeSearchExpanded, dp(act, 48))
+        animateHomeSearchField(homeSearchExpanded, dp(act, 48))
         if (homeSearchExpanded) {
             homeSearchInput.requestFocus()
             val imm = act.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
