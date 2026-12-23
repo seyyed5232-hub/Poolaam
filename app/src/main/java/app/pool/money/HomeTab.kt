@@ -968,12 +968,27 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     pageCol.addView(header)
     var homeSearchExpanded = false
     var searchFieldAnimator: ValueAnimator? = null
+    val homeSearchInput = android.widget.EditText(act).apply {
+        hint = "جست‌وجوی تراکنش‌ها"
+        setHintTextColor(NC.MUTED)
+        setTextColor(NC.WHITE)
+        textSize = 14f
+        typeface = act.fontText(400)
+        setSingleLine(true)
+        background = roundBg(NC.CARD2, NC.STROKE, 14)
+        setPadding(dp(act, 14), dp(act, 10), dp(act, 14), dp(act, 10))
+        setText(homeSearchQuery)
+        visibility = View.GONE
+    }
+    pageCol.addView(homeSearchInput, LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT, dp(act, 48)
+    ).apply { topMargin = dp(act, 10); bottomMargin = dp(act, 4) })
     fun animateHomeSearchField(expanded: Boolean, targetHeight: Int) {
         val params = homeSearchInput.layoutParams
         searchFieldAnimator?.cancel()
         if (expanded) {
             homeSearchInput.visibility = View.VISIBLE
-            if (params.height <= 0) params.height = 0
+            if (homeSearchInput.visibility != View.VISIBLE) params.height = 0
             homeSearchInput.alpha = 0f
             homeSearchInput.translationY = -dp(act, 8).toFloat()
         }
@@ -994,7 +1009,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             addListener(object : AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: Animator) {
                     if (searchFieldAnimator === this@apply) {
-                        params.height = if (expanded) targetHeight else targetHeight
+                        params.height = if (expanded) targetHeight else 0
                         homeSearchInput.layoutParams = params
                         homeSearchInput.alpha = 1f
                         homeSearchInput.translationY = 0f
@@ -1006,21 +1021,6 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             start()
         }
     }
-    val homeSearchInput = android.widget.EditText(act).apply {
-        hint = "جست‌وجوی تراکنش‌ها"
-        setHintTextColor(NC.MUTED)
-        setTextColor(NC.WHITE)
-        textSize = 14f
-        typeface = act.fontText(400)
-        setSingleLine(true)
-        background = roundBg(NC.CARD2, NC.STROKE, 14)
-        setPadding(dp(act, 14), dp(act, 10), dp(act, 14), dp(act, 10))
-        setText(homeSearchQuery)
-        visibility = View.GONE
-    }
-    pageCol.addView(homeSearchInput, LinearLayout.LayoutParams(
-        LinearLayout.LayoutParams.MATCH_PARENT, dp(act, 48)
-    ).apply { topMargin = dp(act, 10); bottomMargin = dp(act, 4) })
     searchTile.setOnClickListener {
         homeSearchExpanded = !homeSearchExpanded
         animateHomeSearchField(homeSearchExpanded, dp(act, 48))
