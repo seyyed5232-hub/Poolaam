@@ -3,6 +3,15 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val stableStorePath = System.getenv("POOLAA_KEYSTORE_PATH")
+val stableStorePassword = System.getenv("POOLAA_KEYSTORE_PASSWORD")
+val stableKeyAlias = System.getenv("POOLAA_KEY_ALIAS")
+val stableKeyPassword = System.getenv("POOLAA_KEY_PASSWORD")
+val hasStableSigning = !stableStorePath.isNullOrBlank() &&
+    !stableStorePassword.isNullOrBlank() &&
+    !stableKeyAlias.isNullOrBlank() &&
+    !stableKeyPassword.isNullOrBlank()
+
 android {
     namespace = "app.pool.money"
     compileSdk = 34
@@ -11,13 +20,28 @@ android {
         applicationId = "app.pool.money"
         minSdk = 24
         targetSdk = 34
-        versionCode = 3
-        versionName = "0.3"
+        versionCode = System.getenv("POOLAA_VERSION_CODE")?.toIntOrNull() ?: 4
+        versionName = "0.4"
+    }
+
+    if (hasStableSigning) {
+        signingConfigs {
+            create("poolaamStable") {
+                storeFile = file(stableStorePath!!)
+                storePassword = stableStorePassword
+                keyAlias = stableKeyAlias
+                keyPassword = stableKeyPassword
+            }
+        }
     }
 
     buildTypes {
+        debug {
+            if (hasStableSigning) signingConfig = signingConfigs.getByName("poolaamStable")
+        }
         release {
             isMinifyEnabled = false
+            if (hasStableSigning) signingConfig = signingConfigs.getByName("poolaamStable")
         }
     }
     compileOptions {
