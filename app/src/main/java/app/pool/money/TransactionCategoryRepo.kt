@@ -241,8 +241,9 @@ object TransactionCategoryRepo {
     private fun addCategoryRow(c: Context, name: String, iconKey: String, kind: String, parentId: Long?): Long {
         ensure(c)
         val clean = name.trim()
+        val safeIconKey = iconKey.ifBlank { "shapes" }
         if (clean.isBlank() || clean.length > 36 || clean.contains("·") ||
-            kind !in listOf("expense", "income") || !isValidCategoryIconKey(iconKey)) return -1L
+            kind !in listOf("expense", "income") || !isValidCategoryIconKey(safeIconKey)) return -1L
         val duplicate = if (parentId == null) {
             db(c).rawQuery("SELECT 1 FROM tx_categories WHERE name=? COLLATE NOCASE AND parent_id IS NULL AND kind=? AND archived=0",
                 arrayOf(clean, kind)).use { it.moveToFirst() }
@@ -252,7 +253,7 @@ object TransactionCategoryRepo {
         }
         if (duplicate) return -1L
         val cv = ContentValues().apply {
-            put("name", clean); put("icon_key", iconKey.ifBlank { "shapes" })
+            put("name", clean); put("icon_key", safeIconKey)
             put("kind", kind); if (parentId == null) putNull("parent_id") else put("parent_id", parentId)
             put("created_at", System.currentTimeMillis())
         }
