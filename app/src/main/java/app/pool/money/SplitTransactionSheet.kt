@@ -113,14 +113,20 @@ internal object SplitTransactionSheet {
                 addView(View(act).apply { background = bg(Color.parseColor("#444444"), 2f) },
                     FrameLayout.LayoutParams(dp(act,32), dp(act,3), Gravity.CENTER))
             }, LinearLayout.LayoutParams(-1, dp(act,14)))
-            root.addView(label("تقسیم تراکنش", 17f, Color.WHITE, 600).apply {
-                gravity = Gravity.CENTER; setPadding(0, dp(act,7), 0, dp(act,8))
-            })
+            val splitTitle = LinearLayout(act).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                layoutDirection = View.LAYOUT_DIRECTION_RTL
+            }
+            splitTitle.addView(label("تقسیم تراکنش", 17f, Color.WHITE, 600))
+            splitTitle.addView(SplitTransactionIconView(act), LinearLayout.LayoutParams(dp(act,20), dp(act,20)).apply { marginStart = dp(act,8) })
+            root.addView(splitTitle, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(act,7); bottomMargin = dp(act,8) })
             root.addView(label("مبلغ کل  ${Money.fmt(tx.amount)} تومان", 13f, Color.parseColor(MUTED), 500).apply {
                 gravity = Gravity.CENTER; setPadding(0, 0, 0, dp(act,12))
             })
 
             val scroll = ScrollView(act)
+            root.gestureExclusionView = scroll
             val body = LinearLayout(act).apply {
                 orientation = LinearLayout.VERTICAL
                 layoutDirection = View.LAYOUT_DIRECTION_RTL
@@ -216,7 +222,7 @@ internal object SplitTransactionSheet {
                 })
 
                 val categoryText = draft.categoryName.ifBlank { "انتخاب دسته و زیردسته" } +
-                    (draft.subcategoryName?.let { " / $it" } ?: "")
+                    (draft.subcategoryName?.let { "  ←  $it" } ?: "")
                 lateinit var categoryLabel: TextView
                 lateinit var categoryIcon: CategoryIconView
                 lateinit var categoryRow: LinearLayout
@@ -235,7 +241,7 @@ internal object SplitTransactionSheet {
                             draft.categoryIconKey = parent.iconKey
                             draft.subcategoryId = child?.id
                             draft.subcategoryName = child?.name
-                            categoryLabel.text = parent.name + (child?.let { " / ${it.name}" } ?: "")
+                            categoryLabel.text = parent.name + (child?.let { "  ←  ${it.name}" } ?: "")
                             categoryRow.removeView(categoryIcon)
                             categoryIcon = CategoryIconView(act, parent.iconKey)
                             categoryRow.addView(categoryIcon, LinearLayout.LayoutParams(dp(act,22), dp(act,22)))
