@@ -31,8 +31,8 @@ class SqliteMigrationIntegrationTest {
                 assertEquals("حساب قبلی", it.getString(2))
                 assertEquals("BANK", it.getString(3))
                 assertEquals("1234", it.getString(4))
-                assertEquals(null, it.getObject(5))
-                assertEquals(null, it.getObject(6))
+                assertTrue(it.getObject(5) == null)
+                assertTrue(it.getObject(6) == null)
             }
             assertTrue(accountOpeningBalanceMigrationStatements(5, setOf("opening_balance", "opening_balance_ts")).isEmpty())
         }
