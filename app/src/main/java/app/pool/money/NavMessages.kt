@@ -409,7 +409,6 @@ object NavMessages {
         val selectedAccountId = if (savedAccountId >= 0L) savedAccountId else null
         val todayStart = Jalali.todayStart()
         val dayOfYear = dayOfYearShamsi(todayStart)
-        val jd = Jalali.fromMillis(todayStart)
 
         val defs = ArrayList<MsgDef>()
 
@@ -754,7 +753,6 @@ object NavMessages {
         val accs = Repo.accounts(ctx)
         val todayStart = Jalali.todayStart()
         val dayOfYear = dayOfYearShamsi(todayStart)
-        val jd = Jalali.fromMillis(todayStart)
 
         val defs = ArrayList<MsgDef>()
 
