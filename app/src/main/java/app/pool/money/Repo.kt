@@ -527,11 +527,12 @@ object Repo {
 
     @Synchronized
     fun deleteAllTx(c: Context) {
-        ExtraDb.ensure(c)
+        TransactionCategoryRepo.ensure(c)
         val d = w(c)
         d.beginTransaction()
         try {
             d.execSQL("DELETE FROM tx_meta")
+            d.execSQL("DELETE FROM tx_split_parts")
             d.execSQL("DELETE FROM tx")
             d.setTransactionSuccessful()
         } finally {
@@ -541,7 +542,7 @@ object Repo {
 
     @Synchronized
     fun deleteTx(c: Context, id: Long): Boolean {
-        ExtraDb.ensure(c)
+        TransactionCategoryRepo.ensure(c)
         val d = w(c)
         d.beginTransaction()
         return try {
@@ -562,6 +563,10 @@ object Repo {
             val (where, arg) = txDeleteTarget(id, groupId, groupMembers)
             d.execSQL(
                 "DELETE FROM tx_meta WHERE tx_id IN (SELECT id FROM tx WHERE $where)",
+                arrayOf(arg)
+            )
+            d.execSQL(
+                "DELETE FROM tx_split_parts WHERE tx_id IN (SELECT id FROM tx WHERE $where)",
                 arrayOf(arg)
             )
             val deleted = d.delete("tx", where, arrayOf(arg)) > 0
