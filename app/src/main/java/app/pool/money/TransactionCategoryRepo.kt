@@ -43,7 +43,8 @@ data class CategorySuggestion(
 data class ReportSplitPart(
     val amount: Long,
     val categoryName: String,
-    val subcategoryName: String?
+    val subcategoryName: String?,
+    val note: String = ""
 )
 
 object TransactionCategoryRepo {
@@ -486,14 +487,14 @@ object TransactionCategoryRepo {
         for (batch in ids.chunked(800)) {
             val marks = batch.joinToString(",") { "?" }
             db(c).rawQuery(
-                "SELECT p.tx_id,p.amount,c.name,s.name FROM tx_split_parts p " +
+                "SELECT p.tx_id,p.amount,c.name,s.name,p.note FROM tx_split_parts p " +
                     "JOIN tx_categories c ON c.id=p.category_id " +
                     "LEFT JOIN tx_categories s ON s.id=p.subcategory_id " +
                     "WHERE p.tx_id IN ($marks) ORDER BY p.tx_id,p.sort_order,p.id",
                 batch.map { it.toString() }.toTypedArray()
             ).use { cur ->
                 while (cur.moveToNext()) out.getOrPut(cur.getLong(0)) { ArrayList() }.add(
-                    ReportSplitPart(cur.getLong(1), cur.getString(2), if (cur.isNull(3)) null else cur.getString(3))
+                    ReportSplitPart(cur.getLong(1), cur.getString(2), if (cur.isNull(3)) null else cur.getString(3), cur.getString(4).orEmpty())
                 )
             }
         }
