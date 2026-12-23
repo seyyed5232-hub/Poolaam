@@ -38,8 +38,11 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
     etSearch.setText(searchQuery)
     etSearch.setTextColor(NC.WHITE)
     etSearch.setHintTextColor(NC.MUTED)
-    etSearch.setBackground(roundBg(NC.CARD, 0, 14))
-    etSearch.setPadding(dp(this, 12), dp(this, 10), dp(this, 12), dp(this, 10))
+    etSearch.textSize = 14f
+    etSearch.typeface = fontText(400)
+    etSearch.minHeight = dp(this, 48)
+    etSearch.background = roundBg(NC.CARD2, NC.STROKE, 14)
+    etSearch.setPadding(dp(this, 14), dp(this, 10), dp(this, 14), dp(this, 10))
     etSearch.addTextChangedListener(object : TextWatcher {
         override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
         override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
