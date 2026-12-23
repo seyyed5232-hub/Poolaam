@@ -34,7 +34,7 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
     c.addView(head)
 
     val etSearch = EditText(this)
-    etSearch.hint = "جستجو: تراکنش، قسط (اسنپ پی)، شخص (مریم)، دارایی..."
+    etSearch.hint = "دنبال چیزی می‌گردی؟"
     etSearch.setText(searchQuery)
     etSearch.setTextColor(NC.WHITE)
     etSearch.setHintTextColor(NC.MUTED)
