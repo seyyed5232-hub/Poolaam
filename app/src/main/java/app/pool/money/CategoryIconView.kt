@@ -104,3 +104,33 @@ internal class CategoryIconView(context: Context, private val iconKey: String) :
         canvas.restore()
     }
 }
+
+
+/** Shared monochrome marker for transactions that have explicit split allocations. */
+internal class SplitTransactionIconView(context: Context) : View(context) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.WHITE
+        style = Paint.Style.STROKE
+        strokeWidth = 1.8f
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val side = minOf(width, height).toFloat()
+        if (side <= 0f) return
+        val scale = side / 24f
+        canvas.save()
+        canvas.translate((width - side) / 2f, (height - side) / 2f)
+        canvas.scale(scale, scale)
+        canvas.drawLine(3f, 12f, 9f, 12f, paint)
+        canvas.drawLine(9f, 12f, 17f, 5f, paint)
+        canvas.drawLine(9f, 12f, 17f, 19f, paint)
+        canvas.drawLine(13f, 5f, 17f, 5f, paint)
+        canvas.drawLine(17f, 5f, 17f, 9f, paint)
+        canvas.drawLine(13f, 19f, 17f, 19f, paint)
+        canvas.drawLine(17f, 15f, 17f, 19f, paint)
+        canvas.restore()
+    }
+}
