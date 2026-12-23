@@ -44,6 +44,7 @@ internal object DatabaseBackup {
     private const val IV_BYTES = 12
     private const val TAG_BITS = 128
     private const val PREFS = "poolaam_backup_restore"
+    @Volatile private var startupCleanupDone = false
 
     private val requiredColumns = linkedMapOf(
         "accounts" to setOf("id", "name", "sender", "hint"),
@@ -126,27 +127,53 @@ internal object DatabaseBackup {
         }
     }
 
-    fun stageRestore(context: Context, uri: Uri, password: CharArray) {
-        requirePassword(password)
+    fun stageRestore(context: Context, uri: Uri, password: CharArray): Boolean {
         val app = context.applicationContext
+        val sourceFile = File(app.cacheDir, "poolaam_restore_source.tmp")
         val archive = File(app.cacheDir, "poolaam_restore_archive.tmp")
         val extracted = File(app.cacheDir, "poolaam_restore_db.tmp")
-        val pending = File(app.cacheDir, PREPARED_NAME)
-        val pendingMeta = File(app.cacheDir, "$PREPARED_NAME.meta")
-        val pendingTmp = File(app.cacheDir, "$PREPARED_NAME.tmp")
+        val prepared = File(app.cacheDir, PREPARED_NAME)
+        val preparedMeta = File(app.cacheDir, "$PREPARED_NAME.meta")
+        val preparedTmp = File(app.cacheDir, "$PREPARED_NAME.tmp")
         val metaTmp = File(app.cacheDir, "$PREPARED_NAME.meta.tmp")
         try {
             val input = app.contentResolver.openInputStream(uri)
                 ?: throw IOException("Cannot open selected backup")
-            input.use { decryptToArchive(it, archive, password) }
+            input.use { stream ->
+                FileOutputStream(sourceFile).use { target ->
+                    stream.copyTo(target)
+                    target.fd.sync()
+                }
+            }
 
-            val manifest = extractAndValidate(archive, extracted)
+            val legacyUnencrypted = !hasHeader(sourceFile, MAGIC.toByteArray(Charsets.US_ASCII))
+            val manifest = if (legacyUnencrypted) {
+                if (!hasHeader(sourceFile, "SQLite format 3\u0000".toByteArray(Charsets.US_ASCII))) {
+                    throw IOException("Unsupported backup format")
+                }
+                sourceFile.copyTo(extracted, overwrite = true)
+                validateDatabase(extracted)
+                val version = readDatabaseVersion(extracted)
+                if (version !in 1..CURRENT_DB_VERSION) throw IOException("Unsupported legacy database version")
+                Properties().apply {
+                    setProperty("formatVersion", FORMAT_VERSION.toString())
+                    setProperty("databaseVersion", version.toString())
+                    setProperty("createdAt", "legacy-unencrypted")
+                    setProperty("databaseSha256", sha256(extracted))
+                    setProperty("tables", requiredColumns.keys.joinToString(","))
+                }
+            } else {
+                requirePassword(password)
+                FileInputStream(sourceFile).use { decryptToArchive(it, archive, password) }
+                extractAndValidate(archive, extracted)
+            }
+
             val dbVersion = manifest.getProperty("databaseVersion")?.toIntOrNull()
                 ?: throw IOException("Backup database version is missing")
             if (dbVersion > CURRENT_DB_VERSION) throw IOException("Backup was created by a newer app version")
 
             FileInputStream(extracted).use { source ->
-                FileOutputStream(pendingTmp).use { target ->
+                FileOutputStream(preparedTmp).use { target ->
                     source.copyTo(target)
                     target.fd.sync()
                 }
@@ -154,28 +181,44 @@ internal object DatabaseBackup {
             val metadata = Properties().apply {
                 setProperty("formatVersion", FORMAT_VERSION.toString())
                 setProperty("databaseVersion", dbVersion.toString())
-                setProperty("databaseSha256", sha256(pendingTmp))
+                setProperty("databaseSha256", sha256(preparedTmp))
             }
             FileOutputStream(metaTmp).use { output ->
                 metadata.store(output, "Validated pending restore")
                 output.fd.sync()
             }
-            if (!validateDatabase(pendingTmp)) throw IOException("Backup validation failed")
+            validateDatabase(preparedTmp)
 
-            pending.delete()
-            pendingMeta.delete()
-            if (!pendingTmp.renameTo(pending)) throw IOException("Cannot stage restore database")
-            if (!metaTmp.renameTo(pendingMeta)) {
-                pending.delete()
+            prepared.delete()
+            preparedMeta.delete()
+            if (!preparedTmp.renameTo(prepared)) throw IOException("Cannot stage restore database")
+            if (!metaTmp.renameTo(preparedMeta)) {
+                prepared.delete()
                 throw IOException("Cannot stage restore metadata")
             }
+            return legacyUnencrypted
         } finally {
+            sourceFile.delete()
             archive.delete()
             extracted.delete()
-            pendingTmp.delete()
+            preparedTmp.delete()
             metaTmp.delete()
             password.fill('\u0000')
         }
+    }
+
+    private fun hasHeader(file: File, header: ByteArray): Boolean {
+        if (!file.isFile || file.length() < header.size) return false
+        val actual = ByteArray(header.size)
+        FileInputStream(file).use { input ->
+            var offset = 0
+            while (offset < actual.size) {
+                val count = input.read(actual, offset, actual.size - offset)
+                if (count < 0) return false
+                offset += count
+            }
+        }
+        return actual.contentEquals(header)
     }
 
     fun commitPreparedRestore(context: Context) {
@@ -206,10 +249,12 @@ internal object DatabaseBackup {
     }
 
     fun clearAbandonedPreparedRestore(context: Context) {
+        if (startupCleanupDone) return
+        startupCleanupDone = true
         listOf(
             PREPARED_NAME, "$PREPARED_NAME.meta", "$PREPARED_NAME.tmp", "$PREPARED_NAME.meta.tmp",
             "poolaam_snapshot.tmp", "poolaam_archive.tmp", "poolaam_verify.tmp", "poolaam_verify.db",
-            "poolaam_restore_archive.tmp", "poolaam_restore_db.tmp"
+            "poolaam_restore_archive.tmp", "poolaam_restore_db.tmp", "poolaam_restore_source.tmp"
         ).forEach { File(context.cacheDir, it).delete() }
     }
 
@@ -232,9 +277,11 @@ internal object DatabaseBackup {
         val installing = File(target.parentFile, "$DATABASE_NAME.installing")
         val rollback = File(target.parentFile, "$DATABASE_NAME.rollback")
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        var hadOriginalDatabase = target.exists()
 
         try {
             recoverInterruptedReplacement(target, rollback)
+            hadOriginalDatabase = target.exists()
             if (!pending.isFile) {
                 installing.delete()
                 pendingMeta.delete()
@@ -263,12 +310,28 @@ internal object DatabaseBackup {
                 throw IOException("Staged restore database version mismatch")
             }
 
-            checkpointDatabase(target)
             val priorStatus = prefs.getString("restore_status", null)
+            if (priorStatus == "in_progress" && target.isFile && sha256(target) == expectedHash) {
+                try {
+                    validateDatabase(target)
+                    val previousIds = prefs.getString("restore_old_ids", "").orEmpty()
+                    pending.delete()
+                    pendingMeta.delete()
+                    prefs.edit().putString("restore_status", "success")
+                        .putString("restore_old_ids", previousIds).commit()
+                    return
+                } catch (_: Exception) {
+                    target.delete()
+                    deleteSidecars(target)
+                    hadOriginalDatabase = false
+                }
+            }
+
+            checkpointDatabase(target)
             val oldIds = if (priorStatus == "in_progress") {
                 prefs.getString("restore_old_ids", "").orEmpty()
                     .split(",").mapNotNull { it.toLongOrNull() }.filter { it > 0L }.toSet()
-            } else readInstallmentIds(target)
+            } else runCatching { readInstallmentIds(target) }.getOrDefault(emptySet())
             prefs.edit().putString("restore_status", "in_progress")
                 .putString("restore_old_ids", oldIds.joinToString(",")).commit()
             target.parentFile?.let {
@@ -305,6 +368,8 @@ internal object DatabaseBackup {
             if (rollback.exists()) {
                 target.delete()
                 rollback.renameTo(target)
+            } else if (!hadOriginalDatabase) {
+                target.delete()
             }
             installing.delete()
             deleteSidecars(target)

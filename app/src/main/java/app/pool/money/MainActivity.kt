@@ -129,9 +129,9 @@ class MainActivity : Activity() {
             8102 -> {
                 showNothingInput(
                     title = "رمز عبور نسخه پشتیبان",
-                    hint = "رمزی که هنگام ساخت بکاپ تعیین کردی",
+                    hint = "رمز بکاپ جدید؛ برای بکاپ قدیمی خالی بگذار",
                     positiveLabel = "بررسی فایل",
-                    message = "رمز عبور فقط برای بازکردن همین فایل استفاده می‌شود و قابل بازیابی نیست.",
+                    message = "نسخه‌های جدید رمزگذاری شده‌اند. اگر فایل را با نسخه قدیمی برنامه ساخته‌ای، این قسمت را خالی بگذار.",
                     password = true
                 ) { entered ->
                     if (backupOperationRunning) {
@@ -142,23 +142,26 @@ class MainActivity : Activity() {
                     backupOperationRunning = true
                     toast("در حال رمزگشایی و بررسی نسخه پشتیبان…")
                     Thread {
-                        val success = try {
+                        val legacyBackup = try {
                             DatabaseBackup.stageRestore(applicationContext, uri, password)
-                            true
                         } catch (_: Exception) {
                             DatabaseBackup.cancelPendingRestore(applicationContext)
-                            false
+                            null
                         } finally {
                             password.fill('\u0000')
                         }
                         runOnUiThread {
                             backupOperationRunning = false
-                            if (!success) {
+                            if (legacyBackup == null) {
                                 toast("رمز اشتباه است یا فایل پشتیبان خراب و ناسازگار است؛ اطلاعات فعلی تغییری نکرد")
                             } else {
                                 showNothingConfirm(
                                     title = "تأیید نهایی بازیابی",
-                                    message = "فایل رمزگشایی و بررسی شد. با تأیید، اطلاعات فعلی با اطلاعات این نسخه جایگزین می‌شوند. نسخه فعلی تا پایان بررسی جایگزینی حفظ می‌شود.",
+                                    message = if (legacyBackup) {
+                                        "این نسخه پشتیبان قدیمی و بدون رمزگذاری ساخته شده است؛ اما سلامت دیتابیس و جدول‌های ضروری آن بررسی شد. با تأیید، اطلاعات فعلی جایگزین می‌شوند."
+                                    } else {
+                                        "فایل رمزگشایی و بررسی شد. با تأیید، اطلاعات فعلی با اطلاعات این نسخه جایگزین می‌شوند. نسخه فعلی تا پایان بررسی جایگزینی حفظ می‌شود."
+                                    },
                                     positive = "بستن و بازیابی",
                                     negative = "انصراف",
                                     onNegative = { DatabaseBackup.cancelPendingRestore(this) },
