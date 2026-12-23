@@ -227,19 +227,6 @@ object ReportCalc {
         val prevTxs: List<Tx>
         val prevTotals: LongArray
 
-        if (safeOffset < maxOffset(period)) {
-            val prevRange = periodRange(period, safeOffset + 1, now)
-            prevStart = prevRange.first
-            prevEnd = prevRange.second
-            prevSlices = rowSlices(period, prevStart, prevEnd)
-            prevTxs = reportAllocations(filtered.filter { it.ts in prevStart until prevEnd })
-        } else {
-            prevStart = 0L
-            prevEnd = 0L
-            prevSlices = emptyList()
-            prevTxs = emptyList()
-        }
-
         // Expand split allocations only for analytical reporting. The parent
         // transaction remains the single persisted transaction and balance event.
         fun reportAllocations(source: List<Tx>): List<Tx> = source.flatMap { tx ->
@@ -261,6 +248,20 @@ object ReportCalc {
                 tx.copy(amount = part.amount, note = "${titleOf(tx)} · $detail · ")
             }
         }
+
+        if (safeOffset < maxOffset(period)) {
+            val prevRange = periodRange(period, safeOffset + 1, now)
+            prevStart = prevRange.first
+            prevEnd = prevRange.second
+            prevSlices = rowSlices(period, prevStart, prevEnd)
+            prevTxs = reportAllocations(filtered.filter { it.ts in prevStart until prevEnd })
+        } else {
+            prevStart = 0L
+            prevEnd = 0L
+            prevSlices = emptyList()
+            prevTxs = emptyList()
+        }
+
         val curTxs = reportAllocations(filtered.filter { it.ts in curStart until curEnd })
 
         val categoriesResult = buildCategories(curTxs, prevTxs)
