@@ -963,7 +963,13 @@ internal class ReportScreen(private val act: MainActivity) {
             val legacyNote = tx.note.split("·").getOrNull(2).orEmpty().trim()
             val categoryLabel = if (catFilter < 0 || d.categories[ci].isOther)
                 ReportCalc.categoryNameOf(tx) else null
-            val detailText = listOf(categoryLabel, subcategory, splitNote.ifBlank { legacyNote }, memoById[tx.id])
+            val categoryHierarchy = when {
+                !categoryLabel.isNullOrBlank() && !subcategory.isNullOrBlank() ->
+                    "$categoryLabel  ←  $subcategory"
+                !categoryLabel.isNullOrBlank() -> categoryLabel
+                else -> subcategory
+            }
+            val detailText = listOf(categoryHierarchy, splitNote.ifBlank { legacyNote }, memoById[tx.id])
                 .filter { !it.isNullOrBlank() }.distinct().joinToString(" · ")
 
             val txWrap = LinearLayout(act).apply {
