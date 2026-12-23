@@ -13,7 +13,13 @@ import android.widget.LinearLayout
 private fun norm(s: String): String =
     s.lowercase()
         .replace("ي", "ی").replace("ك", "ک")
-        .replace(" ", "").replace("\u200c", "")
+        .replace("٠", "0").replace("١", "1").replace("٢", "2").replace("٣", "3")
+        .replace("٤", "4").replace("٥", "5").replace("٦", "6").replace("٧", "7")
+        .replace("٨", "8").replace("٩", "9")
+        .replace("۰", "0").replace("۱", "1").replace("۲", "2").replace("۳", "3")
+        .replace("۴", "4").replace("۵", "5").replace("۶", "6").replace("۷", "7")
+        .replace("۸", "8").replace("۹", "9")
+        .replace(",", "").replace("٬", "").replace(" ", "").replace("\u200c", "")
 
 internal fun MainActivity.buildMore(c: LinearLayout) {
     val act = this
@@ -86,15 +92,22 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
             totalFound += txSearch.total
         }
 
+        val installmentCategories = ExtraDb.installmentCategories(this).associateBy { it.id }
         val insts = ExtraDb.insts(this).filter { ins ->
-            norm("${ins.provider} ${ins.title} ${ins.instAmount} ${Money.fmt(ins.instAmount)}").contains(q)
+            val category = ins.categoryId?.let { installmentCategories[it]?.name }.orEmpty()
+            norm("${ins.provider} ${ins.title} ${ins.paymentAccount} ${category} " +
+                "${ins.totalAmount} ${Money.fmt(ins.totalAmount)} ${ins.instAmount} " +
+                "${Money.fmt(ins.instAmount)} ${ins.paidCount} ${ins.totalCount}").contains(q)
         }
         if (insts.isNotEmpty()) {
             resBox.addView(txt("اقساط (${insts.size})", 11f, NC.MUTED, 400).apply {
                 setPadding(0, dp(act, 8), 0, dp(act, 4))
             })
             for (ins in insts) {
-                val row = txt("${ins.provider} · ${ins.title} · قسط ${Money.fmt(ins.instAmount)}", 12f, NC.WHITE, 500)
+                val category = ins.categoryId?.let { installmentCategories[it]?.name }
+                val detail = listOfNotNull(category, ins.paymentAccount.takeIf { it.isNotBlank() }).joinToString(" · ")
+                val row = txt("${ins.provider} · ${ins.title} · قسط ${Money.fmt(ins.instAmount)}" +
+                    (if (detail.isNotBlank()) " · $detail" else ""), 12f, NC.WHITE, 500)
                 row.setPadding(0, dp(act, 7), 0, dp(act, 7))
                 row.setOnClickListener {
                     act.showInstallmentEditSheet(ins)
@@ -105,7 +118,11 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
         }
 
         val entries = ExtraDb.personEntries(this).filter { e ->
-            norm("${e.personName} ${e.note} ${e.originalAmount} ${e.remainingAmount} ${Money.fmt(e.originalAmount)}").contains(q)
+            val settlements = ExtraDb.personSettlements(this, e.id)
+                .joinToString(" ") { "${it.amount} ${Money.fmt(it.amount)} ${it.note} ${it.settledAt}" }
+            norm("${e.personName} ${e.note} ${e.direction} ${e.originalAmount} " +
+                "${e.remainingAmount} ${Money.fmt(e.originalAmount)} ${Money.fmt(e.remainingAmount)} " +
+                "${e.createdAt} ${e.dueAt ?: ""} $settlements").contains(q)
         }
         if (entries.isNotEmpty()) {
             resBox.addView(txt("بدهی‌ها و طلب‌ها (${entries.size})", 11f, NC.MUTED, 400).apply {
