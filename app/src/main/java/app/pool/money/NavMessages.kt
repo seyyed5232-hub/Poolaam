@@ -492,7 +492,7 @@ object NavMessages {
         }
 
         if (prevWeekOut > 0 && weekOut > 0) {
-            val pct = safePercentDelta(weekOut - prevWeekOut, prevWeekOut)
+            val pct = safePercentDelta(saturatingSubtract(weekOut, prevWeekOut), prevWeekOut)
             val v = when {
                 kotlin.math.abs(pct) < 1 -> "مثل هفته قبل"
                 pct > 0 -> "${faNumS(pct)}٪ بیشتر از هفته قبل"
@@ -501,7 +501,7 @@ object NavMessages {
             defs.add(MsgDef("report_week_cmp", "compare", 6, false, v, "مقایسه هفته", "۷ روز", false))
         }
         if (prevMonthOut > 0 && monthOut > 0) {
-            val pct = safePercentDelta(monthOut - prevMonthOut, prevMonthOut)
+            val pct = safePercentDelta(saturatingSubtract(monthOut, prevMonthOut), prevMonthOut)
             val v = when {
                 kotlin.math.abs(pct) < 1 -> "مثل ماه قبل"
                 pct > 0 -> "${faNumS(pct)}٪ بیشتر از ماه قبل"
@@ -519,7 +519,7 @@ object NavMessages {
 
         if (monthInTxs.isNotEmpty()) {
             val inSum = monthInTxs.fold(0L) { total, tx -> saturatingAdd(total, tx.amount) }
-            val save = inSum - monthOut
+            val save = saturatingSubtract(inSum, monthOut)
             if (save > 0) {
                 val amt = compactToman(save)
                 val v = pickVariant("report_save_pos", dayOfYear, listOf("مانده درآمد ماه $amt", "درآمد ماه $amt بیشتره"))
