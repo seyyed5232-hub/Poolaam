@@ -893,57 +893,16 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     })
 
     val searchTile = FrameLayout(this).apply {
-        background = roundBg(NC.CARD, 0, 22)
+        background = tileBg()
         clipToOutline = true
-        elevation = dp(act, 8).toFloat()
+        setOnClickListener {
+            tab = 3
+            act.refresh(true)
+        }
     }
-    val searchHint = txt("دنبال چیزی می‌گردی؟", PoolTypography.BODY, NC.MUTED, 400).apply {
-        gravity = Gravity.CENTER_VERTICAL or Gravity.RIGHT
-        alpha = 0f
-        setPadding(0, 0, dp(act, 56), 0)
-        maxLines = 1
-        ellipsize = TextUtils.TruncateAt.END
-    }
-    searchTile.addView(searchHint, FrameLayout.LayoutParams(
-        FrameLayout.LayoutParams.MATCH_PARENT,
-        FrameLayout.LayoutParams.MATCH_PARENT
-    ))
     val searchIc = IconView(this).apply { kind = "search"; color = NC.WHITE }
     searchTile.addView(searchIc, FrameLayout.LayoutParams(dp(act, 22), dp(act, 22), Gravity.CENTER))
     header.addView(searchTile, LinearLayout.LayoutParams(dp(act, 44), dp(act, 44)))
-    var searchOpening = false
-    searchTile.setOnClickListener {
-        if (searchOpening) return@setOnClickListener
-        searchOpening = true
-        val startWidth = searchTile.width.coerceAtLeast(dp(act, 44))
-        val targetWidth = (header.width - dp(act, 52)).coerceAtLeast(startWidth)
-        val bg = searchTile.background as? GradientDrawable
-        val widthAnimator = ValueAnimator.ofInt(startWidth, targetWidth).apply {
-            duration = 720L
-            interpolator = PathInterpolator(0.20f, 0.86f, 0.24f, 1f)
-            addUpdateListener { animation ->
-                val width = animation.animatedValue as Int
-                searchTile.layoutParams = searchTile.layoutParams.apply { this.width = width }
-                val progress = (width - startWidth).toFloat() /
-                    (targetWidth - startWidth).coerceAtLeast(1)
-                bg?.cornerRadius = dp(act, (22f - 8f * progress).roundToInt()).toFloat()
-                searchIc.translationX = ((width - startWidth) / 2f)
-                searchTile.requestLayout()
-            }
-            addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) {
-                    tab = 3
-                    // The organic expansion is the transition; avoid stacking
-                    // the generic tab slide/fade on top of the search morph.
-                    act.refresh(false)
-                    act.updateNav(false)
-                }
-            })
-        }
-        searchHint.animate().alpha(1f).setStartDelay(150L).setDuration(300L)
-            .setInterpolator(DecelerateInterpolator()).start()
-        widthAnimator.start()
-    }
     pageCol.addView(header)
 
     val heroHost = FrameLayout(this)
