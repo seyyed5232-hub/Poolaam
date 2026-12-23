@@ -517,13 +517,6 @@ object NavMessages {
             defs.add(MsgDef("report_biggest_out", "amount_big", 7, false, v, "بزرگ‌ترین خرج", "این ماه", false))
         }
 
-        if (budget > 0 && monthOut < budget) {
-            val remain = budget - monthOut
-            val amt = compactToman(remain)
-            val v = pickVariant("report_budget_remain", dayOfYear, listOf("تا سقف $amt مونده", "$amt تا سقف مونده"))
-            defs.add(MsgDef("report_budget_remain", "budget", 8, false, v, "مانده تا سقف", "این ماه", false))
-        }
-
         if (monthInTxs.isNotEmpty()) {
             val inSum = monthInTxs.fold(0L) { total, tx -> saturatingAdd(total, tx.amount) }
             val save = inSum - monthOut
@@ -773,7 +766,7 @@ object NavMessages {
 
         if (hasSmsPerm) {
             val v = pickVariant("me_perm_ok", dayOfYear, listOf("مجوز پیامک فعال است", "دسترسی پیامک برقراره", "پیامک‌ها فعاله"))
-            defs.add(MsgDef("me_perm_ok", "perm_ok", 10, false, v, "مجوز فعال", "بودجه ۰٪", false))
+            defs.add(MsgDef("me_perm_ok", "perm_ok", 10, false, v, "مجوز فعال", "فعال", false))
         }
 
         if (accs.isEmpty()) {
