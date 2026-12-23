@@ -722,7 +722,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
                 layoutDirection = View.LAYOUT_DIRECTION_RTL
             }
             detail.addView(txt(
-                part.categoryName + (part.subcategoryName?.let { " / $it" } ?: ""),
+                part.categoryName + (part.subcategoryName?.let { "  ←  $it" } ?: ""),
                 PoolTypography.BODY, NC.WHITE, 500
             ))
             if (part.note.isNotBlank()) detail.addView(txt(part.note, PoolTypography.CAPTION, NC.MUTED, 400))
