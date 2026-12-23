@@ -895,18 +895,34 @@ internal class ReportScreen(private val act: MainActivity) {
             return col
         }
 
-        val shown = allTx.take(4)
-        for ((ci, tx) in shown) {
+        for ((ci, tx) in allTx) {
+            val rawTitle = ReportCalc.titleOf(tx)
+            // Split report projections carry their subcategory and part note in the
+            // title segment; ordinary transactions read the saved hierarchy metadata.
+            val titleParts = rawTitle.split(" / ").map { it.trim() }.filter { it.isNotBlank() }
+            val txTitle = titleParts.firstOrNull() ?: "تراکنش"
+            val savedSelection = if (titleParts.size <= 1)
+                TransactionCategoryRepo.selectionForTransaction(act, tx.id) else null
+            val subcategory = titleParts.getOrNull(1) ?: savedSelection?.subcategoryName
+            val splitNote = titleParts.drop(2).joinToString(" · ")
+            val legacyNote = tx.note.split("·").getOrNull(2).orEmpty().trim()
+            val detailText = listOf(subcategory, splitNote.ifBlank { legacyNote })
+                .filter { !it.isNullOrBlank() }.distinct().joinToString(" · ")
+
+            val txWrap = LinearLayout(act).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutDirection = View.LAYOUT_DIRECTION_RTL
+                setPadding(dp(act, 68), dp(act, 10), 0, 0)
+            }
             val txRow = LinearLayout(act).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 layoutDirection = View.LAYOUT_DIRECTION_RTL
-                setPadding(dp(act, 68), dp(act, 10), 0, 0)
             }
             txRow.addView(View(act).apply { background = roundBg(d.categories[ci].color, 0, 0) },
                 LinearLayout.LayoutParams(dp(act, 6), dp(act, 6)).apply { marginStart = dp(act, 8) })
             txRow.addView(TextView(act).apply {
-                text = ReportCalc.titleOf(tx)
+                text = txTitle
                 setTextColor(Color.parseColor("#B4B4B4"))
                 textSize = ReportTokens.txTitleSize
                 typeface = act.fontText(400)
@@ -923,7 +939,20 @@ internal class ReportScreen(private val act: MainActivity) {
                 typeface = act.fontSpaceMono()
                 layoutDirection = View.LAYOUT_DIRECTION_LTR
             })
-            txRow.setOnClickListener {
+            txWrap.addView(txRow)
+            if (detailText.isNotBlank()) {
+                txWrap.addView(TextView(act).apply {
+                    text = detailText
+                    setTextColor(ReportTokens.dim)
+                    textSize = ReportTokens.txAmountSize
+                    typeface = act.fontText(400)
+                    maxLines = 2
+                    ellipsize = TextUtils.TruncateAt.END
+                    layoutDirection = View.LAYOUT_DIRECTION_RTL
+                    setPadding(dp(act, 14), dp(act, 3), 0, 0)
+                })
+            }
+            txWrap.setOnClickListener {
                 // Report rows may use a fee-only projection for valid transfers.
                 // Never open a stale projection if the persisted transaction was deleted.
                 val original = Repo.txById(act, tx.id)
@@ -933,19 +962,7 @@ internal class ReportScreen(private val act: MainActivity) {
                 }
                 act.showTxDetailsSheet(original, original.accountId.toString())
             }
-            col.addView(txRow)
-        }
-
-        val rest = allTx.size - shown.size
-        if (rest > 0) {
-            col.addView(TextView(act).apply {
-                text = "${faDigit(rest.toLong())} مورد دیگر"
-                setTextColor(ReportTokens.dim)
-                textSize = ReportTokens.txAmountSize
-                typeface = act.fontText(400)
-                setPadding(dp(act, 68), dp(act, 8), 0, 0)
-                layoutDirection = View.LAYOUT_DIRECTION_RTL
-            })
+            col.addView(txWrap)
         }
         return col
     }
