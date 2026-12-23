@@ -453,7 +453,7 @@ internal fun MainActivity.showInstallmentEditSheet(
                 }
             }
             val monthColor=if(paidMonth) Color.BLACK else white
-            cell.addView(esText(act,Jalali.monthName(jd.jm),14f,monthColor,true).apply { gravity=Gravity.CENTER })
+            cell.addView(esText(act,Jalali.monthName(jd.jm),15f,monthColor,true).apply { gravity=Gravity.CENTER })
             val status=when {
                 paidMonth -> "✓ پرداخت‌شده"
                 overdue -> "! معوق"
@@ -463,7 +463,7 @@ internal fun MainActivity.showInstallmentEditSheet(
                 }
                 else -> "در انتظار"
             }
-            cell.addView(esText(act,status,11f,if(paidMonth) Color.BLACK else if(overdue || nextMonth) 0xFFFF8A91.toInt() else muted).apply { gravity=Gravity.CENTER })
+            cell.addView(esText(act,status,12f,if(paidMonth) Color.BLACK else if(overdue || nextMonth) 0xFFFF8A91.toInt() else muted).apply { gravity=Gravity.CENTER })
             val lp=android.widget.GridLayout.LayoutParams().apply {
                 width=0; height=esDp(act,64)
                 columnSpec=android.widget.GridLayout.spec(index%columns,1f)
