@@ -388,7 +388,7 @@ internal fun MainActivity.showInstallmentEditSheet(
                 setColor(chip)
                 cornerRadius=esDp(act,14).toFloat()
             }
-            setPadding(esDp(act,12),0,esDp(act,12),0)
+            setPadding(0,0,0,0)
             // Date button follows the reference: date only.
             if(isNew) addView(due,LinearLayout.LayoutParams(-1,esDp(act,42)))
             isClickable=true
@@ -402,7 +402,7 @@ internal fun MainActivity.showInstallmentEditSheet(
             layoutDirection=View.LAYOUT_DIRECTION_LTR
             addView(dateButton,LinearLayout.LayoutParams(-1,esDp(act,44)))
         }
-        addView(dateSlot,LinearLayout.LayoutParams(esDp(act,120),esDp(act,44)))
+        addView(dateSlot,LinearLayout.LayoutParams(esDp(act,110),esDp(act,44)))
     }
     fields.addView(dueRow)
     divider()
