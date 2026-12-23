@@ -272,9 +272,40 @@ object TransactionCategoryRepo {
             arrayOf(clean, id.toString(), id.toString(), id.toString())
         ).use { it.moveToFirst() }
         if (duplicate) return false
-        val values = ContentValues().apply { put("name", clean); put("icon_key", iconKey) }
-        return d.update("tx_categories", values, "id=? AND archived=0",
-            arrayOf(id.toString())) == 1
+        val parentId = d.rawQuery("SELECT parent_id FROM tx_categories WHERE id=? AND archived=0",
+            arrayOf(id.toString())).use { cur -> if (cur.moveToFirst() && !cur.isNull(0)) cur.getLong(0) else null }
+        val parentName = parentId?.let { parent ->
+            d.rawQuery("SELECT name FROM tx_categories WHERE id=?", arrayOf(parent.toString()))
+                .use { if (it.moveToFirst()) it.getString(0) else "" }
+        }
+        d.beginTransaction()
+        try {
+            val values = ContentValues().apply { put("name", clean); put("icon_key", iconKey) }
+            if (d.update("tx_categories", values, "id=? AND archived=0", arrayOf(id.toString())) != 1) return false
+            val affected = ArrayList<Triple<Long, String, String?>>()
+            val sql = if (parentId == null) {
+                "SELECT t.id,t.note,s.name FROM tx t JOIN tx_meta m ON m.tx_id=t.id " +
+                    "LEFT JOIN tx_categories s ON s.id=m.subcategory_id WHERE m.category_id=?"
+            } else {
+                "SELECT t.id,t.note,p.name FROM tx t JOIN tx_meta m ON m.tx_id=t.id " +
+                    "LEFT JOIN tx_categories p ON p.id=m.category_id WHERE m.subcategory_id=?"
+            }
+            d.rawQuery(sql, arrayOf(id.toString())).use { cur ->
+                while (cur.moveToNext()) affected.add(
+                    Triple(cur.getLong(0), cur.getString(1).orEmpty(), if (cur.isNull(2)) null else cur.getString(2))
+                )
+            }
+            affected.forEach { (txId, note, otherName) ->
+                val title = note.split("·").firstOrNull()?.trim().orEmpty().ifBlank { "تراکنش" }
+                val categoryName = if (parentId == null) clean else parentName.orEmpty()
+                val subcategoryName = if (parentId == null) otherName else clean
+                d.update("tx", ContentValues().apply {
+                    put("note", "$title · $categoryName · ${subcategoryName.orEmpty()}")
+                }, "id=?", arrayOf(txId.toString()))
+            }
+            d.setTransactionSuccessful()
+            return true
+        } finally { d.endTransaction() }
     }
 
     @Synchronized
@@ -306,8 +337,32 @@ object TransactionCategoryRepo {
             arrayOf(newParentId.toString(), subcategoryId.toString())
         ).use { it.moveToFirst() }
         if (duplicate) return false
-        return d.update("tx_categories", ContentValues().apply { put("parent_id", newParentId) },
-            "id=?", arrayOf(subcategoryId.toString())) == 1
+        val newParentName = d.rawQuery("SELECT name FROM tx_categories WHERE id=?",
+            arrayOf(newParentId.toString())).use { if (it.moveToFirst()) it.getString(0) else return false }
+        val subcategoryName = d.rawQuery("SELECT name FROM tx_categories WHERE id=?",
+            arrayOf(subcategoryId.toString())).use { if (it.moveToFirst()) it.getString(0) else return false }
+        d.beginTransaction()
+        try {
+            if (d.update("tx_categories", ContentValues().apply { put("parent_id", newParentId) },
+                    "id=?", arrayOf(subcategoryId.toString())) != 1) return false
+            d.update("tx_meta", ContentValues().apply { put("category_id", newParentId) },
+                "subcategory_id=?", arrayOf(subcategoryId.toString()))
+            d.update("tx_split_parts", ContentValues().apply { put("category_id", newParentId) },
+                "subcategory_id=?", arrayOf(subcategoryId.toString()))
+            val affected = ArrayList<Pair<Long, String>>()
+            d.rawQuery(
+                "SELECT t.id,t.note FROM tx t JOIN tx_meta m ON m.tx_id=t.id WHERE m.subcategory_id=?",
+                arrayOf(subcategoryId.toString())
+            ).use { cur -> while (cur.moveToNext()) affected.add(cur.getLong(0) to cur.getString(1).orEmpty()) }
+            affected.forEach { (txId, note) ->
+                val title = note.split("·").firstOrNull()?.trim().orEmpty().ifBlank { "تراکنش" }
+                d.update("tx", ContentValues().apply {
+                    put("note", "$title · $newParentName · $subcategoryName")
+                }, "id=?", arrayOf(txId.toString()))
+            }
+            d.setTransactionSuccessful()
+            return true
+        } finally { d.endTransaction() }
     }
 
     @Synchronized
