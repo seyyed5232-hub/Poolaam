@@ -93,6 +93,8 @@ internal fun shouldSeedDefaultTransactionCategories(existingCategoryCount: Int, 
     !seedMarkerApplied && existingCategoryCount == 0
 
 object TransactionCategoryRepo {
+    @Volatile private var ensuredDatabase: android.database.sqlite.SQLiteDatabase? = null
+
     private fun db(c: Context) = Db.get(c).writableDatabase
 
     /** Semantic icon catalogue; UI renders these using the app's monochrome icon treatment. */
@@ -126,8 +128,9 @@ object TransactionCategoryRepo {
 
     @Synchronized
     fun ensure(c: Context) {
-        ExtraDb.ensure(c)
         val d = db(c)
+        if (ensuredDatabase === d) return
+        ExtraDb.ensure(c)
         d.beginTransaction()
         try {
             transactionCategorySchemaStatements().forEach(d::execSQL)
@@ -198,6 +201,7 @@ object TransactionCategoryRepo {
         } finally {
             d.endTransaction()
         }
+        ensuredDatabase = d
     }
 
     private fun findOrCreateCategory(d: android.database.sqlite.SQLiteDatabase, name: String, kind: String): Long {
