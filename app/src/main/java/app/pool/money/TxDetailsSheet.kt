@@ -273,8 +273,9 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
         setTextColor(NC.WHITE)
         setHintTextColor(NC.MUTED)
         hint = "عنوان تراکنش"
-        textSize = PoolTypography.BODY
-        typeface = fontText(400)
+        // Match the display title exactly while editing; do not shrink typography.
+        textSize = PoolTypography.TITLE
+        typeface = fontText(500)
         isSingleLine = true
         imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
