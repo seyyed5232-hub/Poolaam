@@ -1,115 +1,215 @@
 package app.pool.money
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import android.view.Gravity
+import android.view.View
 import android.widget.LinearLayout
+
+private const val MORE_ORDER_PREFS = "poolaam_me_tab"
+private const val MORE_ORDER_KEY = "account_order"
 
 internal fun MainActivity.buildMore(c: LinearLayout) {
     val act = this
-    val head = LinearLayout(this)
-    head.orientation = LinearLayout.HORIZONTAL
-    head.gravity = Gravity.CENTER_VERTICAL
-    val tCol = LinearLayout(this)
-    tCol.orientation = LinearLayout.VERTICAL
-    tCol.addView(txt("دارایی و تنظیمات", 20f, NC.WHITE, 300))
-    tCol.addView(txt("ASSETS & SETTINGS", 10f, NC.MUTED, 400))
-    head.addView(tCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-    c.addView(head)
+    val prefs = getSharedPreferences(MORE_ORDER_PREFS, MODE_PRIVATE)
+    val accounts = Repo.accounts(this)
+    val storedOrder = prefs.getString(MORE_ORDER_KEY, "").orEmpty()
+        .split(",").mapNotNull { it.toLongOrNull() }
+    val orderedAccounts = accounts.sortedBy { account ->
+        val index = storedOrder.indexOf(account.id)
+        if (index < 0) Int.MAX_VALUE else index
+    }
 
-    // Assets
-    val assets = ExtraDb.assets(this)
-    val assetBox = LinearLayout(this)
-    assetBox.orientation = LinearLayout.VERTICAL
-    assetBox.background = cardBg()
-    assetBox.setPadding(dp(this, 14), dp(this, 12), dp(this, 14), dp(this, 12))
-    val aTop = LinearLayout(this)
-    aTop.orientation = LinearLayout.HORIZONTAL
-    aTop.addView(txt("دارایی‌ها (طلا، دلار و...)", 12f, NC.MUTED, 400), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-    aTop.addView(txt("+ افزودن", 12f, NC.WHITE, 500).apply {
-        setOnClickListener { addAssetDialog() }
-    })
-    assetBox.addView(aTop)
-    if (assets.isEmpty()) {
-        assetBox.addView(txt("دارایی ثبت نشده", 12f, NC.MUTED, 400).apply {
-            setPadding(0, dp(act, 8), 0, 0)
+    fun sectionTitle(title: String) {
+        c.addView(txt(title, 11f, NC.MUTED, 500).apply {
+            setPadding(0, dp(act, 17), 0, dp(act, 8))
+        })
+    }
+
+    fun row(label: String, icon: String, detail: String = "", onClick: () -> Unit) {
+        val line = LinearLayout(act).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(act, 12), dp(act, 12), dp(act, 12), dp(act, 12))
+            isClickable = true
+            isFocusable = true
+            background = tileBg()
+            setOnClickListener { onClick() }
+        }
+        line.addView(IconView(act).apply { kind = icon; color = Color.parseColor("#BDBDBD") },
+            LinearLayout.LayoutParams(dp(act, 22), dp(act, 22)).apply { marginEnd = dp(act, 10) })
+        val labels = LinearLayout(act).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+        }
+        labels.addView(txt(label, 13f, NC.WHITE, 500))
+        if (detail.isNotBlank()) labels.addView(txt(detail, 10f, NC.MUTED, 400).apply {
+            setPadding(0, dp(act, 3), 0, 0)
+        })
+        line.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
+        line.addView(txt("‹", 22f, NC.MUTED, 300))
+        c.addView(line, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(act, 5) })
+    }
+
+    fun saveOrder(ids: List<Long>) {
+        prefs.edit().putString(MORE_ORDER_KEY, ids.joinToString(",")).apply()
+    }
+
+    fun reorderAccount(accountId: Long) {
+        val current = Repo.accounts(act)
+        val order = current.sortedBy { a ->
+            val idx = storedOrder.indexOf(a.id)
+            if (idx < 0) Int.MAX_VALUE else idx
+        }.toMutableList()
+        val selected = order.indexOfFirst { it.id == accountId }
+        if (selected < 0) return
+        val choices = buildList {
+            if (selected > 0) add("انتقال به بالاتر")
+            if (selected < order.lastIndex) add("انتقال به پایین‌تر")
+        }
+        if (choices.isEmpty()) {
+            toast("ترتیب حساب‌ها تغییری نمی‌کند")
+            return
+        }
+        showNothingList("مرتب‌سازی · ${order[selected].name}", choices) { choice ->
+            val target = if (selected > 0 && choice == 0) selected - 1 else selected + 1
+            val item = order.removeAt(selected)
+            order.add(target, item)
+            saveOrder(order.map { it.id })
+            toast("ترتیب حساب‌ها ذخیره شد")
+            refresh(false)
+        }
+    }
+
+    fun addAccountChoice() {
+        val options = mutableListOf("افزودن حساب بانکی از پیامک‌ها")
+        val hasCash = accounts.any { it.sender == "manual" }
+        if (!hasCash) options.add("افزودن حساب نقدی")
+        showNothingList("افزودن حساب", options) { choice ->
+            if (choice == 0) {
+                if (checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED) pickBank()
+                else showNothingConfirm("دسترسی پیامک", message = "برای شناسایی حساب بانکی، ابتدا اجازه خواندن پیامک لازم است.", positive = "فعال‌سازی") { askPerms() }
+            } else if (!hasCash) {
+                val id = Repo.addAccount(act, "نقد", "manual", "")
+                if (id > 0L) {
+                    toast("حساب نقدی اضافه شد")
+                    refresh(false)
+                } else toast("افزودن حساب انجام نشد")
+            }
+        }
+    }
+
+    // No page title: this tab follows the same headerless layout as the other tabs.
+    sectionTitle("حساب‌ها")
+    val accountCard = LinearLayout(act).apply {
+        orientation = LinearLayout.VERTICAL
+        background = cardBg()
+        setPadding(dp(act, 12), dp(act, 8), dp(act, 12), dp(act, 8))
+    }
+    if (orderedAccounts.isEmpty()) {
+        accountCard.addView(txt("هنوز حسابی ثبت نشده", 12f, NC.MUTED, 400).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(act, 18), 0, dp(act, 18))
         })
     } else {
-        for (a in assets) {
-            val r = LinearLayout(this)
-            r.orientation = LinearLayout.HORIZONTAL
-            r.setPadding(0, dp(this, 8), 0, 0)
-            r.addView(txt(a.kind, 14f, NC.WHITE, 500), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            r.addView(mono("${Money.fmt(a.amount)} تومان", 13f, NC.WHITE, false))
-            assetBox.addView(r)
+        orderedAccounts.forEachIndexed { index, account ->
+            val item = LinearLayout(act).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutDirection = View.LAYOUT_DIRECTION_RTL
+                setPadding(dp(act, 4), dp(act, 9), dp(act, 4), dp(act, 9))
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { reorderAccount(account.id) }
+            }
+            item.addView(IconView(act).apply {
+                kind = if (account.sender == "manual") "wallet" else "bank"
+                color = NC.WHITE
+            }, LinearLayout.LayoutParams(dp(act, 28), dp(act, 28)).apply { marginEnd = dp(act, 10) })
+            val names = LinearLayout(act).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutDirection = View.LAYOUT_DIRECTION_RTL
+            }
+            names.addView(txt(account.name, 13f, NC.WHITE, 500))
+            names.addView(txt(if (account.sender == "manual") "ثبت دستی" else "خواندن پیامک فعال", 10f, NC.MUTED, 400).apply {
+                setPadding(0, dp(act, 3), 0, 0)
+            })
+            item.addView(names, LinearLayout.LayoutParams(0, -2, 1f))
+            item.addView(mono("${Money.fmt(Repo.accountBalance(act, account.id))} تومان", 11f, NC.WHITE, false))
+            accountCard.addView(item)
+            if (index != orderedAccounts.lastIndex) accountCard.addView(View(act).apply {
+                setBackgroundColor(Color.parseColor("#242424"))
+            }, LinearLayout.LayoutParams(-1, dp(act, 1)))
         }
     }
-    val lpAsset = LinearLayout.LayoutParams(
-        LinearLayout.LayoutParams.MATCH_PARENT,
-        LinearLayout.LayoutParams.WRAP_CONTENT
-    )
-    lpAsset.topMargin = dp(this, 12); lpAsset.bottomMargin = dp(this, 10)
-    c.addView(assetBox, lpAsset)
-
-    // Tools
-    val tools = LinearLayout(this)
-    tools.orientation = LinearLayout.VERTICAL
-    tools.background = cardBg()
-    tools.setPadding(dp(this, 12), dp(this, 10), dp(this, 12), dp(this, 10))
-
-    fun addTool(label: String, action: () -> Unit) {
-        val b = txt(label, 13f, NC.WHITE, 500).apply {
-            background = tileBg()
-            setPadding(dp(act, 12), dp(act, 10), dp(act, 12), dp(act, 10))
-            setOnClickListener { action() }
+    val accountActions = LinearLayout(act).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        layoutDirection = View.LAYOUT_DIRECTION_RTL
+        setPadding(0, dp(act, 10), 0, dp(act, 2))
+    }
+    accountActions.addView(txt("+ افزودن حساب", 12f, NC.WHITE, 500).apply {
+        setPadding(dp(act, 4), dp(act, 6), dp(act, 4), dp(act, 6))
+        setOnClickListener { addAccountChoice() }
+    }, LinearLayout.LayoutParams(0, -2, 1f))
+    accountActions.addView(txt("↕ مرتب‌سازی", 11f, NC.MUTED, 500).apply {
+        setPadding(dp(act, 8), dp(act, 6), dp(act, 8), dp(act, 6))
+        setOnClickListener {
+            if (orderedAccounts.isEmpty()) toast("حسابی برای مرتب‌سازی وجود ندارد")
+            else showNothingList("انتخاب حساب برای جابه‌جایی", orderedAccounts.map { it.name }) { i ->
+                reorderAccount(orderedAccounts[i].id)
+            }
         }
-        val lp = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        )
-        lp.topMargin = dp(act, 6); lp.bottomMargin = dp(act, 6)
-        tools.addView(b, lp)
+    })
+    accountCard.addView(accountActions)
+    c.addView(accountCard)
+
+    sectionTitle("پیامک و دسترسی‌ها")
+    val smsGranted = checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
+    val receiveGranted = checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED
+    val notificationGranted = Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+    row("بانک‌ها و فرستنده‌های ناشناس", "message", "شناسایی فرستنده‌های جدید از پیامک‌های دریافتی") { pickBank() }
+    row("دسترسی پیامک و اعلان‌ها", "check",
+        "پیامک: ${if (smsGranted && receiveGranted) "فعال" else "غیرفعال"}  ·  اعلان: ${if (notificationGranted) "فعال" else "غیرفعال"}"
+    ) { askPerms() }
+    row("تنظیمات محدودشده اندروید", "lock", "Allow restricted settings") {
+        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = Uri.parse("package:$packageName")
+        })
     }
 
-    addTool("1) دادن اجازه‌ها (پیامک و نوتیفیکیشن)") { askPerms() }
-    addTool("2) تنظیمات اپ (Allow restricted settings)") {
-        val i = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-        i.data = Uri.parse("package:$packageName")
-        startActivity(i)
-    }
-    addTool("3) افزودن بانک از پیامک‌ها") { pickBank() }
-    addTool("تست پیامک نمونه و نوتیف") { showTestSmsDialog() }
-    addTool("ثبت یک انتقال نمونه بین دو حساب") {
-        val transferId = ExtraDb.addDemoTransfer(act)
-        if (transferId > 0L) {
-            toast("انتقال نمونه ثبت شد")
-            act.refresh(true)
-        } else {
-            toast("ثبت انتقال نمونه ناموفق بود")
+    sectionTitle("مدیریت داده‌ها")
+    row("دسته‌ها و برچسب‌ها", "layers", "مدیریت دسته‌بندی‌های هزینه و درآمد") {
+        showNothingList("مدیریت دسته‌ها", listOf("دسته‌های هزینه", "دسته‌های درآمد")) { index ->
+            TransactionCategoryManagementSheet.show(act, if (index == 0) "out" else "in")
         }
     }
-    addTool("بارگذاری داده‌های نمونه (تراکنش/اقساط/اشخاص/دارایی)") {
-        ExtraDb.seedDemo(act)
-        act.refresh(true)
+    row("پشتیبان‌گیری و بازیابی", "database", "در حال آماده‌سازی") {
+        toast("این قابلیت هنوز پیاده‌سازی نشده است")
     }
-    addTool("تنظیم سقف بودجه ماهانه") { setBudgetDialog() }
-    addTool("پاک‌کردن همه تراکنش‌ها") {
-        act.showNothingConfirm(
-            "پاک‌کردن همه تراکنش‌ها",
-            message = "همه تراکنش‌ها پاک بشن؟ حساب‌ها می‌مونن.",
-            positive = "پاک کن"
-        ) {
-            Repo.deleteAllTx(act)
-            act.refresh(true)
-        }
+    row("خروجی اکسل", "download", "در حال آماده‌سازی") {
+        toast("این قابلیت هنوز پیاده‌سازی نشده است")
     }
 
-    val lpTools = LinearLayout.LayoutParams(
-        LinearLayout.LayoutParams.MATCH_PARENT,
-        LinearLayout.LayoutParams.WRAP_CONTENT
-    )
-    lpTools.bottomMargin = dp(this, 12)
-    c.addView(tools, lpTools)
+    sectionTitle("امنیت")
+    row("قفل برنامه با اثر انگشت", "fingerprint", "در حال آماده‌سازی") {
+        toast("قفل برنامه هنوز پیاده‌سازی نشده است")
+    }
+
+    sectionTitle("یادآورها")
+    val activeInsts = ExtraDb.insts(act)
+    val enabledReminders = activeInsts.count { it.remindBefore || it.remindDue || it.remindAfter }
+    row("یادآور اقساط", "bell",
+        if (activeInsts.isEmpty()) "قسط فعالی برای یادآوری وجود ندارد"
+        else "$enabledReminders قسط با یادآور فعال از ${activeInsts.size} قسط فعال"
+    ) {
+        tab = 2
+        refresh(true)
+    }
 }
