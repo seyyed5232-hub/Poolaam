@@ -8,8 +8,8 @@
 
     <application
         android:label="Poolaam"
-        android:icon="@drawable/ic_launcher_custom"
-        android:roundIcon="@drawable/ic_launcher_custom"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:allowBackup="false"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
