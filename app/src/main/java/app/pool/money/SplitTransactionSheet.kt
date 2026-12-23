@@ -1,0 +1,279 @@
+package app.pool.money
+
+import android.app.Dialog
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
+import android.text.Editable
+import android.text.InputType
+import android.text.TextWatcher
+import android.view.Gravity
+import android.view.View
+import android.view.Window
+import android.view.WindowManager
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
+
+internal object SplitTransactionSheet {
+    private const val BG = "#121212"
+    private const val CARD = "#1A1A1A"
+    private const val MUTED = "#858585"
+
+    private data class Draft(
+        var amountText: String,
+        var categoryId: Long? = null,
+        var categoryName: String = "",
+        var subcategoryId: Long? = null,
+        var subcategoryName: String? = null,
+        var note: String = ""
+    )
+
+    fun show(act: MainActivity, tx: Tx, onChanged: () -> Unit = {}) {
+        if (tx.status != "saved" || tx.groupId != null) {
+            act.toast("این تراکنش قابل تقسیم نیست")
+            return
+        }
+        TransactionCategoryRepo.ensure(act)
+        val dlg = Dialog(act)
+        dlg.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        val oldParts = TransactionCategoryRepo.splitPartsForTransaction(act, tx.id)
+        val drafts = oldParts.map {
+            Draft(it.amount.toString(), it.categoryId, it.categoryName,
+                it.subcategoryId, it.subcategoryName, it.note)
+        }.toMutableList()
+        if (drafts.isEmpty()) {
+            val initial = TransactionCategoryRepo.splitEvenly(tx.amount, 2)
+                ?: listOf(tx.amount / 2L, tx.amount - tx.amount / 2L)
+            drafts.addAll(initial.map { Draft(it.toString()) })
+        }
+
+        fun bg(color: Int, radius: Float = 12f) = GradientDrawable().apply {
+            setColor(color); cornerRadius = dp(act, radius)
+        }
+        fun parseAmount(raw: String): Long? {
+            val normalized = raw.map { ch ->
+                when (ch) {
+                    in '۰'..'۹' -> ('0'.code + ch.code - '۰'.code).toChar()
+                    in '٠'..'٩' -> ('0'.code + ch.code - '٠'.code).toChar()
+                    else -> ch
+                }
+            }.joinToString("").replace(",", "").replace("٬", "").replace(" ", "")
+            return normalized.toLongOrNull()?.takeIf { it > 0L }
+        }
+        fun currentSum(): Long {
+            var sum = 0L
+            drafts.forEach { draft ->
+                val value = parseAmount(draft.amountText) ?: return@forEach
+                if (Long.MAX_VALUE - sum >= value) sum += value else return Long.MAX_VALUE
+            }
+            return sum
+        }
+        fun label(value: String, size: Float, color: Int = Color.WHITE, weight: Int = 400) =
+            act.txt(value, size, color, weight)
+
+        fun render() {
+            val root = SwipeDismissSheetLayout(act).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutDirection = View.LAYOUT_DIRECTION_RTL
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor(BG))
+                    cornerRadii = floatArrayOf(dp(act,24f),dp(act,24f),dp(act,24f),dp(act,24f),0f,0f,0f,0f)
+                }
+                setPadding(dp(act,20), dp(act,12), dp(act,20), dp(act,24))
+            }
+            root.onDismissRequest = { dlg.dismissSmoothSheet() }
+            root.addView(FrameLayout(act).apply {
+                addView(View(act).apply { background = bg(Color.parseColor("#444444"), 2f) },
+                    FrameLayout.LayoutParams(dp(act,32), dp(act,3), Gravity.CENTER))
+            }, LinearLayout.LayoutParams(-1, dp(act,14)))
+            root.addView(label("تقسیم تراکنش", 17f, Color.WHITE, 600).apply {
+                gravity = Gravity.CENTER; setPadding(0, dp(act,7), 0, dp(act,8))
+            })
+            root.addView(label("مبلغ کل  ${Money.fmt(tx.amount)} تومان", 13f, Color.parseColor(MUTED), 500).apply {
+                gravity = Gravity.CENTER; setPadding(0, 0, 0, dp(act,12))
+            })
+
+            val scroll = ScrollView(act)
+            val body = LinearLayout(act).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutDirection = View.LAYOUT_DIRECTION_RTL
+            }
+            scroll.addView(body)
+            root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+
+            val remainingLabel = label("", 13f, Color.WHITE, 600).apply {
+                gravity = Gravity.CENTER
+                background = bg(Color.parseColor(CARD), 10f)
+                setPadding(dp(act,10), dp(act,11), dp(act,10), dp(act,11))
+            }
+
+            fun updateRemaining() {
+                val remaining = tx.amount - currentSum()
+                remainingLabel.text = "باقی‌مانده: " + Money.fmt(remaining) + " تومان"
+                remainingLabel.setTextColor(Color.parseColor(
+                    if (remaining == 0L) "#62C995" else if (remaining < 0L) "#E56A6A" else Color.WHITE.let { "#FFFFFF" }
+                ))
+            }
+
+            drafts.forEachIndexed { index, draft ->
+                val card = LinearLayout(act).apply {
+                    orientation = LinearLayout.VERTICAL
+                    layoutDirection = View.LAYOUT_DIRECTION_RTL
+                    background = bg(Color.parseColor(CARD), 12f)
+                    setPadding(dp(act,12), dp(act,10), dp(act,12), dp(act,10))
+                }
+                val top = LinearLayout(act).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    layoutDirection = View.LAYOUT_DIRECTION_RTL
+                }
+                top.addView(label("بخش ${faNumS(index + 1)}", 12f, Color.parseColor(MUTED), 500),
+                    LinearLayout.LayoutParams(0, -2, 1f))
+                if (drafts.size > 2) {
+                    top.addView(label("حذف", 12f, Color.parseColor("#E56A6A"), 500).apply {
+                        setPadding(dp(act,8), dp(act,4), dp(act,8), dp(act,4))
+                        setOnClickListener { drafts.removeAt(index); render() }
+                    })
+                }
+                card.addView(top)
+
+                val amount = EditText(act).apply {
+                    hint = "مبلغ این بخش"
+                    setText(draft.amountText)
+                    setTextColor(Color.WHITE); setHintTextColor(Color.parseColor(MUTED))
+                    textSize = 14f
+                    inputType = InputType.TYPE_CLASS_NUMBER
+                    background = bg(Color.parseColor("#242424"), 9f)
+                    setPadding(dp(act,12), dp(act,9), dp(act,12), dp(act,9))
+                    layoutDirection = View.LAYOUT_DIRECTION_RTL
+                    addTextChangedListener(object : TextWatcher {
+                        override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                            draft.amountText = s?.toString().orEmpty()
+                            updateRemaining()
+                        }
+                        override fun afterTextChanged(s: Editable?) {}
+                    })
+                }
+                card.addView(amount, LinearLayout.LayoutParams(-1, dp(act,48)).apply {
+                    topMargin = dp(act,9)
+                })
+
+                val categoryText = draft.categoryName.ifBlank { "انتخاب دسته و زیردسته" } +
+                    (draft.subcategoryName?.let { " / $it" } ?: "")
+                val category = LinearLayout(act).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    layoutDirection = View.LAYOUT_DIRECTION_RTL
+                    background = bg(Color.parseColor("#242424"), 9f)
+                    setPadding(dp(act,10), dp(act,9), dp(act,10), dp(act,9))
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener {
+                        TransactionCategorySheet.choose(act, if (tx.type == "in") "income" else "expense") { parent, child ->
+                            draft.categoryId = parent.id
+                            draft.categoryName = parent.name
+                            draft.subcategoryId = child?.id
+                            draft.subcategoryName = child?.name
+                            render()
+                        }
+                    }
+                }
+                category.addView(label(categoryText, 13f, Color.WHITE, 500),
+                    LinearLayout.LayoutParams(0, -2, 1f))
+                category.addView(CategoryIconView(act, "shapes"), LinearLayout.LayoutParams(dp(act,22), dp(act,22)))
+                card.addView(category, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(act,8) })
+                body.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(act,8) })
+            }
+
+            val controls = LinearLayout(act).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutDirection = View.LAYOUT_DIRECTION_RTL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val add = label("+ افزودن بخش", 12f, Color.WHITE, 500).apply {
+                gravity = Gravity.CENTER
+                background = bg(Color.parseColor(CARD), 10f)
+                setPadding(dp(act,8), dp(act,11), dp(act,8), dp(act,11))
+                setOnClickListener {
+                    if (drafts.size >= 30) { act.toast("حداکثر ۳۰ بخش مجاز است"); return@setOnClickListener }
+                    drafts.add(Draft("0"))
+                    render()
+                }
+            }
+            val equal = label("تقسیم مساوی", 12f, Color.WHITE, 500).apply {
+                gravity = Gravity.CENTER
+                background = bg(Color.parseColor(CARD), 10f)
+                setPadding(dp(act,8), dp(act,11), dp(act,8), dp(act,11))
+                setOnClickListener {
+                    val amounts = TransactionCategoryRepo.splitEvenly(tx.amount, drafts.size)
+                    if (amounts == null) { act.toast("مبلغ برای این تعداد بخش کافی نیست"); return@setOnClickListener }
+                    amounts.forEachIndexed { i, amount -> drafts[i].amountText = amount.toString() }
+                    render()
+                }
+            }
+            controls.addView(add, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(act,5) })
+            controls.addView(equal, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(act,5) })
+            body.addView(controls, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(act,8) })
+            body.addView(remainingLabel, LinearLayout.LayoutParams(-1, -2))
+            updateRemaining()
+
+            val save = label("ذخیره تقسیم‌بندی", 14f, Color.BLACK, 600).apply {
+                gravity = Gravity.CENTER
+                background = bg(Color.WHITE, 12f)
+                setPadding(0, dp(act,13), 0, dp(act,13))
+                setOnClickListener {
+                    val parts = drafts.map { draft ->
+                        val amount = parseAmount(draft.amountText)
+                        if (amount == null || draft.categoryId == null) null
+                        else TransactionCategoryRepo.NewSplitPart(
+                            amount, draft.categoryId!!, draft.subcategoryId, draft.note
+                        )
+                    }
+                    if (parts.any { it == null }) { act.toast("مبلغ و دسته‌بندی همه بخش‌ها را کامل کن"); return@setOnClickListener }
+                    val validParts = parts.filterNotNull()
+                    var sum = 0L
+                    for (part in validParts) {
+                        if (Long.MAX_VALUE - sum < part.amount) { act.toast("مجموع مبالغ بیش از حد مجاز است"); return@setOnClickListener }
+                        sum += part.amount
+                    }
+                    if (validParts.size < 2 || sum != tx.amount) {
+                        act.toast("مجموع بخش‌ها باید دقیقاً برابر مبلغ تراکنش باشد")
+                        return@setOnClickListener
+                    }
+                    if (!TransactionCategoryRepo.setSplit(act, tx.id, validParts)) {
+                        act.toast("تقسیم‌بندی ذخیره نشد؛ اطلاعات را بررسی کن")
+                        return@setOnClickListener
+                    }
+                    dlg.dismissSmoothSheet { onChanged() }
+                }
+            }
+            root.addView(save, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(act,10) })
+
+            if (oldParts.isNotEmpty()) {
+                root.addView(label("حذف تقسیم‌بندی", 12f, Color.parseColor("#E56A6A"), 500).apply {
+                    gravity = Gravity.CENTER; setPadding(0, dp(act,12), 0, 0)
+                    setOnClickListener {
+                        if (TransactionCategoryRepo.removeSplit(act, tx.id)) {
+                            dlg.dismissSmoothSheet { onChanged() }
+                        } else act.toast("حذف تقسیم‌بندی انجام نشد")
+                    }
+                })
+            }
+
+            dlg.setContentView(root)
+            dlg.window?.apply {
+                setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+                setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
+                setGravity(Gravity.BOTTOM)
+                addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                attributes = attributes.apply { dimAmount = 0.65f }
+            }
+        }
+
+        render()
+        dlg.showSmoothSheet()
+    }
+}
