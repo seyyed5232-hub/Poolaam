@@ -49,7 +49,10 @@ internal object TransactionCategorySheet {
                     onPicked(parent, child)
                 } catch (t: Throwable) {
                     android.util.Log.e("CATEGORY_PICKER", "Applying selected category failed", t)
-                    act.toast("خطا در ثبت دسته‌بندی: ${t.javaClass.simpleName}")
+                    val frame = t.stackTrace.firstOrNull { it.className.startsWith("app.pool.money.") }
+                    val detail = t.message?.take(90) ?: "بدون توضیح"
+                    val location = frame?.let { "${it.className.substringAfterLast('.') }.${it.methodName}:${it.lineNumber}" } ?: "محل نامشخص"
+                    act.toast("خطا: ${t.javaClass.simpleName}\n${detail}\n${location}")
                 }
             }
         }
