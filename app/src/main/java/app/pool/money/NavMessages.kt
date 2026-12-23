@@ -469,7 +469,7 @@ object NavMessages {
             } else {
                 val amt = compactToman(weekOut)
                 val v = pickVariant("report_week_out", dayOfYear, listOf("خرج هفته $amt", "این هفته $amt خرج شد", "هفته: $amt"))
-                defs.add(MsgDef("report_week_out", "amount", 3, false, v, "خرج هفته", "۷ روز", false))
+                defs.add(MsgDef("report_week_out", "amount", 3, false, v, "خرج هفته", "هفته", false))
             }
         }
 
