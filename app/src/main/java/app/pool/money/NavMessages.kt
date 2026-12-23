@@ -453,11 +453,6 @@ object NavMessages {
         val weekOut = weekOutTxs.fold(0L) { total, tx -> saturatingAdd(total, tx.amount) }
         val prevWeekOut = prevWeekOutTxs.fold(0L) { total, tx -> saturatingAdd(total, tx.amount) }
 
-        val budget = ExtraDb.budget(ctx, jd.jy * 100 + jd.jm)
-        if (budget > 0 && monthOut > budget) {
-            defs.add(MsgDef("report_over_budget", "budget", 1, true, "خرجت از سقف این ماه", "سقف رد شد", "سقف", true))
-        }
-
         if (jd.jd in 1..3) {
             val v = pickVariant("report_month_new", dayOfYear, listOf("ماه جدید شروع شد", "ماه جدید اومد"))
             defs.add(MsgDef("report_month_new", "info", 2, false, v, "ماه جدید", "این ماه", false))
@@ -776,47 +771,6 @@ object NavMessages {
             defs.add(MsgDef("me_perm_sms_off2", "hint_perm", 1, true, "تراکنش‌ها ثبت نمی‌شن", "ثبت نمی‌شن", "مجوز", true))
         }
 
-        val budget = ExtraDb.budget(ctx, jd.jy * 100 + jd.jm)
-        val monthRange = shamsiMonthRange(todayStart)
-        val monthRows = Repo.txsBetween(ctx, monthRange.first, monthRange.second)
-            .filter { it.status == "saved" }
-        val monthValidGroups = Repo.validTransferGroupIdsForTransactions(ctx, monthRows)
-        val monthOut = monthRows
-            .mapNotNull { txExpenseAmount(it, monthValidGroups) }
-            .fold(0L, ::saturatingAdd)
-
-        if (budget > 0) {
-            val pct = safePercentDelta(monthOut, budget)
-            if (pct > 100) {
-                defs.add(MsgDef("me_over_budget", "budget", 4, true, "خرجت از سقف این ماه", "سقف رد شد", "${faNumS(pct)}٪", true))
-            } else if (pct >= 80) {
-                val v = pickVariant("me_budget_80", dayOfYear, listOf("به سقف ماه نزدیکی", "داری به سقف می‌رسی"))
-                defs.add(MsgDef("me_budget_80", "budget", 5, false, v, "نزدیک سقف", "بودجه ${faNumS(pct)}٪", false))
-            } else if (pct >= 50) {
-                val v = pickVariant("me_budget_50", dayOfYear, listOf("بودجه ماه ${faNumS(pct)}٪ مصرف شد", "${faNumS(pct)}٪ از بودجه رفته"))
-                defs.add(MsgDef("me_budget_50", "budget", 6, false, v, "${faNumS(pct)}٪ بودجه", "بودجه ${faNumS(pct)}٪", false))
-            } else {
-                val v = pickVariant("me_budget_under50", dayOfYear, listOf("بودجه ماه ${faNumS(pct)}٪ مصرف شد", "${faNumS(pct)}٪ از بودجه رفته"))
-                defs.add(MsgDef("me_budget_under50", "budget", 7, false, v, "${faNumS(pct)}٪ بودجه", "بودجه ${faNumS(pct)}٪", false))
-            }
-
-            val remain = budget - monthOut
-            if (remain > 0) {
-                val totalDays = (localDayOrdinal(monthRange.second) - localDayOrdinal(monthRange.first)).toInt().coerceAtLeast(1)
-                val passedDays = (localDayOrdinal(todayStart) - localDayOrdinal(monthRange.first)).toInt().coerceAtLeast(0)
-                val leftDays = (totalDays - passedDays).coerceAtLeast(1)
-                val daily = remain / leftDays
-                if (daily > 0) {
-                    val amt = compactToman(daily)
-                    val v = pickVariant("me_budget_remain", dayOfYear, listOf("روزی $amt مونده", "تا آخر ماه روزی $amt"))
-                    defs.add(MsgDef("me_budget_remain", "budget", 8, false, v, "روزی $amt", "بودجه ${faNumS(pct)}٪", false))
-                }
-            }
-        } else {
-            val v = pickVariant("me_budget_none", dayOfYear, listOf("سقف ماهانه تنظیم نشده", "سقف ماه نداری"))
-            defs.add(MsgDef("me_budget_none", "budget", 9, false, v, "سقف نداری", "بدون سقف", false))
-        }
-
         if (hasSmsPerm) {
             val v = pickVariant("me_perm_ok", dayOfYear, listOf("مجوز پیامک فعال است", "دسترسی پیامک برقراره", "پیامک‌ها فعاله"))
             defs.add(MsgDef("me_perm_ok", "perm_ok", 10, false, v, "مجوز فعال", "بودجه ۰٪", false))
@@ -841,14 +795,7 @@ object NavMessages {
             defs.add(MsgDef("me_tools", "info", 13, false, v, "ابزار تست", "بودجه ۰٪", false))
         }
 
-        val pct = if (budget > 0) ((monthOut * 100.0) / budget).toInt() else 0
-        val defaultChip = when {
-            budget <= 0 -> "بدون سقف"
-            pct > 100 -> "${faNumS(pct)}٪"
-            else -> "بودجه ${faNumS(pct)}٪"
-        }
-
-        return buildTab("me", "من", "me", "me", defs, dayOfYear, defaultChip)
+        return buildTab("me", "من", "me", "me", defs, dayOfYear, "من")
     }
 }
 
