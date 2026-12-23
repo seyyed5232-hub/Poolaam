@@ -109,7 +109,7 @@ object TransactionCategoryRepo {
 
     /** Semantic icon catalogue; UI renders these using the app's monochrome icon treatment. */
     val availableIconKeys: List<String> = listOf(
-        "utensils", "coffee", "sandwich", "car-front", "bus", "train-front", "plane", "bike",
+        "utensils", "coffee", "sandwich", "bread", "tomato", "sausage", "cookie", "soda", "bottle", "apple", "banana", "carrot", "fish", "egg", "cheese", "cake", "ice-cream", "burger", "pizza", "fries", "milk", "tea", "basket", "car-front", "bus", "train-front", "plane", "bike", "motorcycle",
         "fuel", "house", "sofa", "lamp", "washing-machine", "lightbulb", "receipt", "wifi",
         "shopping-bag", "shopping-cart", "shirt", "footprints", "watch", "gift", "heart-pulse",
         "pill", "stethoscope", "dumbbell", "gamepad-2", "ticket", "music", "book-open",
