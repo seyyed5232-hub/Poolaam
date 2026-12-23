@@ -150,6 +150,32 @@ object ReportCalc {
     internal fun reportAllocationTitleParts(rawTitle: String): List<String> =
         rawTitle.split(" / ", limit = 3).map { it.trim() }
 
+    internal fun expandReportAllocations(
+        source: List<Tx>,
+        splitParts: Map<Long, List<ReportSplitPart>>
+    ): List<Tx> = source.flatMap { tx ->
+        val parts = splitParts[tx.id]
+        val validParts = parts?.takeIf { allocations ->
+            if (allocations.size < 2 || allocations.any { it.amount <= 0L }) false
+            else {
+                var sum = 0L
+                var valid = true
+                allocations.forEach { part ->
+                    if (Long.MAX_VALUE - sum < part.amount) valid = false
+                    else sum += part.amount
+                }
+                valid && sum == tx.amount
+            }
+        }
+        if (validParts == null) listOf(tx) else validParts.map { part ->
+            // Preserve an empty subcategory slot so a part note is never
+            // interpreted as a subcategory in report details.
+            val title = listOf(titleOf(tx), part.subcategoryName.orEmpty(), part.note)
+                .joinToString(" / ")
+            tx.copy(amount = part.amount, note = "$title · ${part.categoryName} · ")
+        }
+    }
+
     fun buildCategories(
         currentTxs: List<Tx>,
         prevTxs: List<Tx>
@@ -237,38 +263,12 @@ object ReportCalc {
 
         // Expand split allocations only for analytical reporting. The parent
         // transaction remains the single persisted transaction and balance event.
-        fun reportAllocations(source: List<Tx>): List<Tx> = source.flatMap { tx ->
-            val parts = splitParts[tx.id]
-            val validParts = parts?.takeIf { allocations ->
-                if (allocations.size < 2 || allocations.any { it.amount <= 0L }) false
-                else {
-                    var sum = 0L
-                    var valid = true
-                    allocations.forEach { part ->
-                        if (Long.MAX_VALUE - sum < part.amount) valid = false
-                        else sum += part.amount
-                    }
-                    valid && sum == tx.amount
-                }
-            }
-            if (validParts == null) listOf(tx) else validParts.map { part ->
-                // Keep an empty subcategory slot when a part has a note but no
-                // subcategory, so report detail parsing never mistakes one for the other.
-                val title = listOf(
-                    titleOf(tx),
-                    part.subcategoryName.orEmpty(),
-                    part.note
-                ).joinToString(" / ")
-                tx.copy(amount = part.amount, note = "$title · ${part.categoryName} · ")
-            }
-        }
-
         if (safeOffset < maxOffset(period)) {
             val prevRange = periodRange(period, safeOffset + 1, now)
             prevStart = prevRange.first
             prevEnd = prevRange.second
             prevSlices = rowSlices(period, prevStart, prevEnd)
-            prevTxs = reportAllocations(filtered.filter { it.ts in prevStart until prevEnd })
+            prevTxs = expandReportAllocations(filtered.filter { it.ts in prevStart until prevEnd }, splitParts)
         } else {
             prevStart = 0L
             prevEnd = 0L
@@ -276,7 +276,7 @@ object ReportCalc {
             prevTxs = emptyList()
         }
 
-        val curTxs = reportAllocations(filtered.filter { it.ts in curStart until curEnd })
+        val curTxs = expandReportAllocations(filtered.filter { it.ts in curStart until curEnd }, splitParts)
 
         val categoriesResult = buildCategories(curTxs, prevTxs)
         val cats = categoriesResult.first
