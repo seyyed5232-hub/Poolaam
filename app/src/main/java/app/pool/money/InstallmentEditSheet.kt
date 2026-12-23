@@ -860,7 +860,7 @@ internal fun MainActivity.showInstallmentEditSheet(
     dlg.setContentView(root)
     dlg.window?.apply {
         setBackgroundDrawableResource(android.R.color.transparent)
-        setLayout(WindowManager.LayoutParams.MATCH_PARENT,(act.resources.displayMetrics.heightPixels*(if(isNew) 0.76f else 0.92f)).toInt())
+        setLayout(WindowManager.LayoutParams.MATCH_PARENT,(act.resources.displayMetrics.heightPixels*(if(isNew) 0.66f else 0.92f)).toInt())
         setGravity(Gravity.BOTTOM)
         addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         attributes=attributes.apply { dimAmount=0.65f }
@@ -868,7 +868,7 @@ internal fun MainActivity.showInstallmentEditSheet(
     }
     dlg.setCancelable(false)
     dlg.show()
-    dlg.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT,(act.resources.displayMetrics.heightPixels*(if(isNew) 0.76f else 0.92f)).toInt())
+    dlg.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT,(act.resources.displayMetrics.heightPixels*(if(isNew) 0.66f else 0.92f)).toInt())
     root.post {
         if(!dlg.isShowing) return@post
         sheetShown=true
