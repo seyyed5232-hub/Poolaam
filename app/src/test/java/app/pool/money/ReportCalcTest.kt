@@ -184,6 +184,34 @@ class ReportCalcTest {
     }
 
     @Test
+    fun income_report_counts_only_saved_external_income_and_excludes_internal_transfers() {
+        val now = shamsi(1405, 9, 26) + 3600_000L
+        val day = shamsi(1405, 9, 20)
+        val txs = listOf(
+            tx(1, day, 100_000L, "حقوق · درآمد · ", type = "in"),
+            tx(2, day, 80_000L, "خرید · خوراکی · ", type = "out"),
+            tx(3, day, 500_000L, "واریز نامعتبر · درآمد · ", status = "pending", type = "in"),
+            tx(4, day, 70_000L, "انتقال · انتقال · ", type = "in", groupId = 8L),
+            tx(5, day, 20_000L, "واریز · درآمد · ", type = "in", groupId = 9L)
+        )
+        val report = ReportCalc.buildReport(
+            ReportPeriod.MONTH,
+            0,
+            null,
+            txs,
+            now,
+            validTransferGroups = setOf(8L),
+            flow = ReportFlow.INCOME
+        )
+
+        assertEquals(ReportFlow.INCOME, report.flow)
+        assertEquals(120_000L, report.total)
+        assertEquals(100_000L, report.categories.first { it.name == "درآمد" }.total)
+        assertEquals(20_000L, report.categories.first { it.name == "درآمد" || it.name == "بدون دسته" && it.total == 20_000L }.total)
+        assertReportReconciles(report)
+    }
+
+    @Test
     fun report_uses_validated_group_ids_even_when_transfer_peer_is_outside_range() {
         val now = shamsi(1405, 9, 26) + 3600_000L
         val validOut = tx(10, shamsi(1405, 9, 20), 103_000, groupId = 10L)
