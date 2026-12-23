@@ -272,6 +272,7 @@ object Repo {
 
     @Synchronized
     fun searchTxs(c: Context, query: String): TxSearchResult {
+        TransactionCategoryRepo.ensure(c)
         val db = w(c)
         val jalaliDay = Jalali.parseIso(query)
         val where: String
@@ -284,7 +285,19 @@ object Repo {
             where = "t.ts>=? AND t.ts<?"
             args = arrayOf(jalaliDay.toString(), end.toString())
         } else {
-            where = txSearchExpression() + " LIKE ? ESCAPE '\\'"
+            // Search the same structured metadata shown in transaction details,
+            // including split allocations, without duplicating transaction rows.
+            val metadata = """COALESCE((SELECT COALESCE(m.title,'') || ' ' || COALESCE(m.memo,'') ||
+                ' ' || COALESCE(p.name,'') || ' ' || COALESCE(s.name,'')
+                FROM tx_meta m LEFT JOIN tx_categories p ON p.id=m.category_id
+                LEFT JOIN tx_categories s ON s.id=m.subcategory_id WHERE m.tx_id=t.id),'') ||
+                ' ' || COALESCE((SELECT GROUP_CONCAT(COALESCE(p.name,'') || ' ' ||
+                COALESCE(s.name,'') || ' ' || COALESCE(x.note,''),' ')
+                FROM tx_split_parts x LEFT JOIN tx_categories p ON p.id=x.category_id
+                LEFT JOIN tx_categories s ON s.id=x.subcategory_id WHERE x.tx_id=t.id),'')"""
+            val normalized = "REPLACE(REPLACE(REPLACE(REPLACE(LOWER(" + metadata +
+                "), 'ي','ی'), 'ك','ک'), ' ', ''), char(8204), '')"
+            where = "(" + txSearchExpression() + " || ' ' || " + normalized + ") LIKE ? ESCAPE '\\'"
             args = arrayOf(txSearchPattern(query))
         }
 
