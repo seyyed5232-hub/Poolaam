@@ -31,6 +31,17 @@ data class TransactionSplitPart(
     val sortOrder: Int
 )
 
+data class TransactionCategorySelection(
+    val categoryId: Long,
+    val categoryName: String,
+    val categoryIconKey: String,
+    val subcategoryId: Long?,
+    val subcategoryName: String?
+) {
+    val displayName: String
+        get() = categoryName + (subcategoryName?.let { " / $it" } ?: "")
+}
+
 data class CategorySuggestion(
     val categoryId: Long,
     val categoryName: String,
@@ -210,6 +221,33 @@ object TransactionCategoryRepo {
             )
         }
         return out
+    }
+
+    @Synchronized
+    fun selectionForTransaction(c: Context, txId: Long): TransactionCategorySelection? {
+        ensure(c)
+        return db(c).rawQuery(
+            "SELECT p.id,p.name,p.icon_key,m.subcategory_id,s.name " +
+                "FROM tx_meta m JOIN tx_categories p ON p.id=m.category_id " +
+                "LEFT JOIN tx_categories s ON s.id=m.subcategory_id AND s.parent_id=p.id " +
+                "WHERE m.tx_id=? AND p.archived=0",
+            arrayOf(txId.toString())
+        ).use { cur ->
+            if (!cur.moveToFirst()) null else TransactionCategorySelection(
+                cur.getLong(0), cur.getString(1), cur.getString(2),
+                if (cur.isNull(3) || cur.isNull(4)) null else cur.getLong(3),
+                if (cur.isNull(4)) null else cur.getString(4)
+            )
+        }
+    }
+
+    @Synchronized
+    fun categoryIconKey(c: Context, categoryId: Long): String? {
+        ensure(c)
+        return db(c).rawQuery(
+            "SELECT icon_key FROM tx_categories WHERE id=? AND archived=0",
+            arrayOf(categoryId.toString())
+        ).use { if (it.moveToFirst()) it.getString(0) else null }
     }
 
     @Synchronized
