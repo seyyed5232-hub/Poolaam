@@ -33,6 +33,8 @@ internal object ManualTransactionSheet {
         var accountIndex = -1
         var type = "out"
         var category = ""
+        var categoryId: Long? = null
+        var subcategoryId: Long? = null
         var stage = 0
 
         fun bg(color: Int, radius: Float): GradientDrawable =
@@ -149,12 +151,11 @@ internal object ManualTransactionSheet {
                     }
                 }
                 2 -> {
-                    val categories = if (type == "out")
-                        listOf("خوراکی", "حمل‌ونقل", "خانه", "خرید", "قبض", "سایر")
-                    else listOf("حقوق", "درآمد", "هدیه", "سایر")
-                    categories.forEach { item ->
-                        addChoice(item, category == item) {
-                            category = item
+                    addChoice(category.ifBlank { "انتخاب دسته‌بندی و زیردسته" }, categoryId != null) {
+                        TransactionCategorySheet.choose(act, if (type == "in") "income" else "expense") { parent, child ->
+                            categoryId = parent.id
+                            subcategoryId = child?.id
+                            category = parent.name + (child?.let { " / ${it.name}" } ?: "")
                             stage = 3
                             render()
                         }
@@ -208,6 +209,7 @@ internal object ManualTransactionSheet {
                                 status = "saved", raw = "manual", note = note, smsKey = null
                             ))
                             if (id > 0L) {
+                                categoryId?.let { TransactionCategoryRepo.assign(act, id, it, subcategoryId) }
                                 dlg.dismissSmoothSheet {
                                     act.toast("تراکنش دستی ثبت شد")
                                     act.refresh(true)
