@@ -171,14 +171,107 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
     c.addView(accountCard)
 
     sectionTitle("پیامک و دسترسی‌ها")
-    val smsGranted = checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
-    val receiveGranted = checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED
-    val notificationGranted = Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+    fun permissionSwitchRow(
+        label: String,
+        description: String,
+        icon: String,
+        enabled: Boolean,
+        onToggle: (Boolean) -> Unit
+    ) {
+        var checked = enabled
+        val line = LinearLayout(act).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(act, 12), dp(act, 11), dp(act, 12), dp(act, 11))
+            background = tileBg()
+        }
+        line.addView(IconView(act).apply { kind = icon; color = Color.parseColor("#BDBDBD") },
+            LinearLayout.LayoutParams(dp(act, 22), dp(act, 22)).apply { marginEnd = dp(act, 10) })
+        val labels = LinearLayout(act).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+        }
+        labels.addView(txt(label, 13f, NC.WHITE, 500))
+        labels.addView(txt(description, 10f, NC.MUTED, 400).apply {
+            setPadding(0, dp(act, 3), 0, 0)
+        })
+        line.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
+
+        val switch = android.widget.FrameLayout(act)
+        val switchW = dp(act, 44)
+        val knobW = dp(act, 18)
+        val inset = dp(act, 4)
+        val track = View(act).apply {
+            background = android.graphics.drawable.GradientDrawable().apply { setColor(if (checked) Color.WHITE else Color.rgb(48, 48, 48)); cornerRadius = dp(act, 9).toFloat() }
+        }
+        val knob = View(act).apply {
+            background = android.graphics.drawable.GradientDrawable().apply { setColor(if (checked) Color.BLACK else Color.rgb(130, 130, 130)); cornerRadius = dp(act, 6).toFloat() }
+        }
+        switch.addView(track, android.widget.FrameLayout.LayoutParams(switchW, dp(act, 26)))
+        switch.addView(knob, android.widget.FrameLayout.LayoutParams(knobW, dp(act, 18),
+            Gravity.LEFT or Gravity.CENTER_VERTICAL).apply { leftMargin = inset })
+        if (checked) knob.translationX = (switchW - knobW - inset - inset).toFloat()
+
+        fun animateTo(value: Boolean) {
+            checked = value
+            val targetX = if (checked) (switchW - knobW - inset - inset).toFloat() else 0f
+            android.animation.ValueAnimator.ofFloat(knob.translationX, targetX).apply {
+                duration = 300L
+                interpolator = android.view.animation.PathInterpolator(0.18f, 0.88f, 0.24f, 1f)
+                addUpdateListener { a -> knob.translationX = a.animatedValue as Float }
+                start()
+            }
+            val from = if (checked) Color.rgb(48, 48, 48) else Color.WHITE
+            val to = if (checked) Color.WHITE else Color.rgb(48, 48, 48)
+            android.animation.ValueAnimator.ofObject(android.animation.ArgbEvaluator(), from, to).apply {
+                duration = 300L
+                addUpdateListener { a -> track.background = android.graphics.drawable.GradientDrawable().apply { setColor(a.animatedValue as Int); cornerRadius = dp(act, 9).toFloat() } }
+                start()
+            }
+            knob.background = android.graphics.drawable.GradientDrawable().apply { setColor(if (checked) Color.BLACK else Color.rgb(130, 130, 130)); cornerRadius = dp(act, 6).toFloat() }
+        }
+        switch.isClickable = true
+        switch.isFocusable = true
+        switch.setOnClickListener {
+            val requested = !checked
+            onToggle(requested)
+        }
+        line.setOnClickListener { switch.performClick() }
+        line.addView(switch, LinearLayout.LayoutParams(switchW, dp(act, 26)))
+        c.addView(line, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(act, 5) })
+    }
+
+    val smsGranted = checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED &&
+        checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED
+    val notificationGranted = Build.VERSION.SDK_INT < 33 ||
+        checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
     row("بانک‌ها و فرستنده‌های ناشناس", "message", "شناسایی فرستنده‌های جدید از پیامک‌های دریافتی") { pickBank() }
-    row("دسترسی پیامک و اعلان‌ها", "check",
-        "پیامک: ${if (smsGranted && receiveGranted) "فعال" else "غیرفعال"}  ·  اعلان: ${if (notificationGranted) "فعال" else "غیرفعال"}"
-    ) { askPerms() }
-    row("تنظیمات محدودشده اندروید", "lock", "Allow restricted settings") {
+    permissionSwitchRow("دسترسی پیامک", "خواندن پیامک‌ها و ثبت خودکار تراکنش‌ها", "message", smsGranted) { turnOn ->
+        if (turnOn) {
+            requestPermissions(arrayOf(Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS), 1)
+        } else {
+            toast("برای غیرفعال‌کردن دسترسی پیامک، آن را از تنظیمات اندروید لغو کن")
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.parse("package:$packageName")
+            })
+        }
+    }
+    permissionSwitchRow("دسترسی اعلان‌ها", "نمایش یادآوری‌ها و اعلان‌های برنامه", "bell", notificationGranted) { turnOn ->
+        if (Build.VERSION.SDK_INT < 33) return@permissionSwitchRow
+        if (turnOn) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 703)
+        } else {
+            toast("برای غیرفعال‌کردن اعلان‌ها، آن‌ها را از تنظیمات اندروید خاموش کن")
+            startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            })
+        }
+    }
+    permissionSwitchRow("تنظیمات محدودشده اندروید", "وضعیت این گزینه فقط از تنظیمات خود اندروید قابل مشاهده و تغییر است", "lock", false) {
+        toast("این گزینه را در صفحه اطلاعات برنامه و از منوی تنظیمات محدودشده تغییر بده")
         startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
             data = Uri.parse("package:$packageName")
         })
