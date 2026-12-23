@@ -690,4 +690,42 @@ class SqliteMigrationIntegrationTest {
     }
 
 
+    @Test
+    fun archived_category_names_are_still_detected_before_rename_or_subcategory_move() {
+        DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->
+            db.createStatement().use { st ->
+                st.execute(
+                    "CREATE TABLE tx_categories (" +
+                        "id INTEGER PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE, " +
+                        "kind TEXT NOT NULL, parent_id INTEGER, archived INTEGER NOT NULL DEFAULT 0, " +
+                        "UNIQUE(name,parent_id,kind))"
+                )
+                st.execute("INSERT INTO tx_categories(id,name,kind,parent_id,archived) VALUES " +
+                    "(1,'خوراکی','expense',NULL,1)," +
+                    "(2,'حمل‌ونقل','expense',NULL,0)," +
+                    "(3,'خانه','expense',NULL,0)," +
+                    "(4,'سوخت','expense',3,1)," +
+                    "(5,'قبض','expense',2,0)")
+            }
+
+            // Root categories allow NULL parent IDs in SQLite's UNIQUE constraint,
+            // so the application must detect archived-name conflicts explicitly.
+            val rootConflict = db.createStatement().executeQuery(
+                "SELECT 1 FROM tx_categories WHERE name='خوراکی' COLLATE NOCASE " +
+                    "AND parent_id IS (SELECT parent_id FROM tx_categories WHERE id=2) " +
+                    "AND kind=(SELECT kind FROM tx_categories WHERE id=2) AND id<>2"
+            )
+            rootConflict.use { assertTrue(it.next()) }
+
+            // A subcategory move must also see archived siblings, otherwise the
+            // UNIQUE(name,parent_id,kind) constraint rejects the update at runtime.
+            val childConflict = db.createStatement().executeQuery(
+                "SELECT 1 FROM tx_categories child JOIN tx_categories other ON other.parent_id=3 " +
+                    "WHERE child.id=5 AND other.id<>child.id AND other.name='سوخت' COLLATE NOCASE"
+            )
+            childConflict.use { assertTrue(it.next()) }
+        }
+    }
+
+
 }
