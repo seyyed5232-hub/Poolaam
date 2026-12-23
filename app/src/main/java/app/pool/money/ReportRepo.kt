@@ -8,7 +8,8 @@ object ReportRepo {
         ctx: Context,
         period: ReportPeriod,
         offset: Int,
-        accountId: Long?
+        accountId: Long?,
+        flow: ReportFlow = ReportFlow.EXPENSE
     ): ReportData {
         val now = System.currentTimeMillis()
         val safeOffset = offset.coerceIn(0, ReportCalc.maxOffset(period))
@@ -29,7 +30,8 @@ object ReportRepo {
             allTxs = all,
             now = now,
             validTransferGroups = validTransferGroups,
-            splitParts = splitParts
+            splitParts = splitParts,
+            flow = flow
         )
     }
 }
