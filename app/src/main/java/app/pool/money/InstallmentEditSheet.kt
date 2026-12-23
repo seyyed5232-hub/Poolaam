@@ -79,12 +79,6 @@ private fun esGlyph(c: android.content.Context, kind: String, color: Int, size: 
         layoutParams = LinearLayout.LayoutParams(esDp(c,40),esDp(c,40))
     }
 
-internal fun MainActivity.showInstallmentEditSheet(
-    inst: ExtraDb.Inst? = null,
-    initialProvider: String = "",
-    initialCategoryId: Long? = null
-) {
-
 private fun formatInstallmentHeroAmount(field: EditText) {
     var formatting = false
     field.addTextChangedListener(object : android.text.TextWatcher {
@@ -115,6 +109,12 @@ private fun formatInstallmentHeroAmount(field: EditText) {
     val formatted = digits.reversed().chunked(3).joinToString(",").reversed()
     if (initial != formatted) field.setText(formatted)
 }
+
+internal fun MainActivity.showInstallmentEditSheet(
+    inst: ExtraDb.Inst? = null,
+    initialProvider: String = "",
+    initialCategoryId: Long? = null
+) {
 
     val act=this
     val isNew = inst == null
