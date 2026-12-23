@@ -120,6 +120,12 @@ internal fun saturatingAdd(a: Long, b: Long): Long = when {
     else -> a + b
 }
 
+internal fun saturatingSubtract(a: Long, b: Long): Long = when {
+    b > 0L && a < Long.MIN_VALUE + b -> Long.MIN_VALUE
+    b < 0L && a > Long.MAX_VALUE + b -> Long.MAX_VALUE
+    else -> a - b
+}
+
 internal fun saturatingMultiplyNonNegative(a: Long, b: Long): Long {
     require(a >= 0L && b >= 0L)
     return when {
