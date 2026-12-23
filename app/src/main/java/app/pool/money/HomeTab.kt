@@ -897,7 +897,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         clipToOutline = true
         elevation = dp(act, 8).toFloat()
     }
-    val searchHint = txt("جستجوی تراکنش، قسط و موارد دیگر", PoolTypography.BODY, NC.MUTED, 400).apply {
+    val searchHint = txt("دنبال چیزی می‌گردی؟", PoolTypography.BODY, NC.MUTED, 400).apply {
         gravity = Gravity.CENTER_VERTICAL or Gravity.RIGHT
         alpha = 0f
         setPadding(0, 0, dp(act, 56), 0)
