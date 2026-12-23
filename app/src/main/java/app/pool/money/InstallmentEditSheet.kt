@@ -157,11 +157,14 @@ internal fun MainActivity.showInstallmentEditSheet(
         orientation=LinearLayout.HORIZONTAL
         layoutDirection=View.LAYOUT_DIRECTION_LTR
         gravity=Gravity.CENTER_VERTICAL
-        // LTR child order is explicit: date · تومان, so تومان is nearest to the amount.
-        addView(dueDateText,LinearLayout.LayoutParams(-2,-1))
-        addView(dateSeparator,LinearLayout.LayoutParams(-2,-1).apply {
-            marginStart=esDp(act,6); marginEnd=esDp(act,6)
-        })
+        // In the edit card, show only the currency beside the amount; the due date
+        // remains in its dedicated "سررسید بعدی" row below.
+        if(isNew) {
+            addView(dueDateText,LinearLayout.LayoutParams(-2,-1))
+            addView(dateSeparator,LinearLayout.LayoutParams(-2,-1).apply {
+                marginStart=esDp(act,6); marginEnd=esDp(act,6)
+            })
+        }
         addView(currencyText,LinearLayout.LayoutParams(-2,-1))
     }
     val amountInputArea=LinearLayout(act).apply {
@@ -372,7 +375,7 @@ internal fun MainActivity.showInstallmentEditSheet(
             setStroke(esDp(act,1),Color.rgb(58,58,58))
         }
         due.setPadding(esDp(act,13),0,esDp(act,13),0)
-        if(!isNew) addView(due,LinearLayout.LayoutParams(-2,esDp(act,42)))
+        if(!isNew) addView(due,LinearLayout.LayoutParams(0,esDp(act,42),1f))
         isClickable=true
         setOnClickListener { due.performClick() }
     }
@@ -651,7 +654,7 @@ internal fun MainActivity.showInstallmentEditSheet(
             layoutDirection=View.LAYOUT_DIRECTION_RTL
             setPadding(0,esDp(act,9),0,esDp(act,9))
             addView(esText(act,"سرویس",14f,muted),LinearLayout.LayoutParams(0,-2,1f))
-            addView(providerValue,LinearLayout.LayoutParams(-2,esDp(act,42)))
+            addView(providerValue,LinearLayout.LayoutParams(0,esDp(act,42),1f))
             addView(esText(act,"‹",22f,white).apply { gravity=Gravity.CENTER },
                 LinearLayout.LayoutParams(-2,-2).apply { marginStart=esDp(act,4) })
             isClickable=true
