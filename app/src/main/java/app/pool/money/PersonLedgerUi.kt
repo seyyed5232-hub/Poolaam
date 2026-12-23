@@ -710,6 +710,7 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
                     background=GradientDrawable().apply {
                         setColor(if(selected) LEDGER_RED else Color.TRANSPARENT)
                         setStroke(ledgerDp(ctx,1f),if(selected) LEDGER_RED else 0xFF555555.toInt())
+                        cornerRadius=ledgerDp(ctx,1f).toFloat()
                     }
                 },LinearLayout.LayoutParams(ledgerDp(ctx,8f),ledgerDp(ctx,8f)).apply {
                     marginStart=ledgerDp(ctx,12f)
@@ -720,7 +721,7 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
                 }
             }
             list.addView(row)
-            if(index<people.lastIndex || true) {
+            if(index<people.lastIndex) {
                 list.addView(View(ctx).apply { setBackgroundColor(0xFF1E1E1E.toInt()) },
                     LinearLayout.LayoutParams(-1,ledgerDp(ctx,1f)))
             }
