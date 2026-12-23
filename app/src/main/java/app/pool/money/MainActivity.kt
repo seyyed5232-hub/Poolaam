@@ -29,7 +29,6 @@ class MainActivity : Activity() {
     private lateinit var contentHost: FrameLayout
     private var bottomNav: BottomNavBar? = null
     private var lastRenderedTab: Int? = null
-    private var pendingBackupPassword: CharArray? = null
     private var backupOperationRunning = false
 
     override fun onCreate(b: Bundle?) {
@@ -88,110 +87,80 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == 8101 && resultCode != RESULT_OK) {
-            pendingBackupPassword?.fill('\u0000')
-            pendingBackupPassword = null
-            return
-        }
         if (resultCode != RESULT_OK) return
-        val uri = data?.data ?: run {
-            if (requestCode == 8101) {
-                pendingBackupPassword?.fill('\u0000')
-                pendingBackupPassword = null
-            }
-            return
-        }
+        val uri = data?.data ?: return
         when (requestCode) {
             8101 -> {
-                val password = pendingBackupPassword
-                pendingBackupPassword = null
-                if (password == null || backupOperationRunning) {
-                    password?.fill('\u0000')
-                    toast("عملیات دیگری در حال اجراست؛ دوباره تلاش کن")
+                if (backupOperationRunning) {
+                    toast("عملیات دیگری در حال اجراست؛ کمی بعد دوباره تلاش کن")
                     return
                 }
                 backupOperationRunning = true
                 Thread {
                     val success = try {
-                        DatabaseBackup.writeBackup(applicationContext, uri, password)
+                        DatabaseBackup.writeBackup(applicationContext, uri)
                         true
                     } catch (_: Exception) {
-                        password.fill('\u0000')
                         false
                     }
                     runOnUiThread {
                         backupOperationRunning = false
-                        if (success) toast("نسخه پشتیبان رمزگذاری‌شده ذخیره و بررسی شد")
+                        if (success) toast("نسخه پشتیبان ذخیره و سلامت آن بررسی شد")
                         else toast("ساخت یا بررسی نسخه پشتیبان ناموفق بود؛ فایل را قابل اعتماد فرض نکن")
                     }
                 }.start()
             }
             8102 -> {
-                showNothingInput(
-                    title = "رمز عبور نسخه پشتیبان",
-                    hint = "رمز بکاپ جدید؛ برای بکاپ قدیمی خالی بگذار",
-                    positiveLabel = "بررسی فایل",
-                    message = "نسخه‌های جدید رمزگذاری شده‌اند. اگر فایل را با نسخه قدیمی برنامه ساخته‌ای، این قسمت را خالی بگذار.",
-                    password = true
-                ) { entered ->
-                    if (backupOperationRunning) {
-                        toast("عملیات دیگری در حال اجراست")
-                        return@showNothingInput
+                if (backupOperationRunning) {
+                    toast("عملیات دیگری در حال اجراست")
+                    return
+                }
+                backupOperationRunning = true
+                toast("در حال بررسی نسخه پشتیبان…")
+                Thread {
+                    val staged = try {
+                        DatabaseBackup.stageRestore(applicationContext, uri)
+                    } catch (_: Exception) {
+                        DatabaseBackup.cancelPendingRestore(applicationContext)
+                        false
                     }
-                    val password = entered.toCharArray()
-                    backupOperationRunning = true
-                    toast("در حال رمزگشایی و بررسی نسخه پشتیبان…")
-                    Thread {
-                        val legacyBackup = try {
-                            DatabaseBackup.stageRestore(applicationContext, uri, password)
-                        } catch (_: Exception) {
-                            DatabaseBackup.cancelPendingRestore(applicationContext)
-                            null
-                        } finally {
-                            password.fill('\u0000')
-                        }
-                        runOnUiThread {
-                            backupOperationRunning = false
-                            if (legacyBackup == null) {
-                                toast("رمز اشتباه است یا فایل پشتیبان خراب و ناسازگار است؛ اطلاعات فعلی تغییری نکرد")
-                            } else {
-                                showNothingConfirm(
-                                    title = "تأیید نهایی بازیابی",
-                                    message = if (legacyBackup) {
-                                        "این نسخه پشتیبان قدیمی و بدون رمزگذاری ساخته شده است؛ اما سلامت دیتابیس و جدول‌های ضروری آن بررسی شد. با تأیید، اطلاعات فعلی جایگزین می‌شوند."
-                                    } else {
-                                        "فایل رمزگشایی و بررسی شد. با تأیید، اطلاعات فعلی با اطلاعات این نسخه جایگزین می‌شوند. نسخه فعلی تا پایان بررسی جایگزینی حفظ می‌شود."
-                                    },
-                                    positive = "بستن و بازیابی",
-                                    negative = "انصراف",
-                                    onNegative = { DatabaseBackup.cancelPendingRestore(this) },
-                                    swipeDismiss = false
-                                ) {
-                                    if (backupOperationRunning) return@showNothingConfirm
-                                    backupOperationRunning = true
-                                    Thread {
-                                        val committed = try {
-                                            DatabaseBackup.commitPreparedRestore(applicationContext)
-                                            true
-                                        } catch (_: Exception) {
-                                            DatabaseBackup.cancelPendingRestore(applicationContext)
-                                            false
+                    runOnUiThread {
+                        backupOperationRunning = false
+                        if (!staged) {
+                            toast("فایل پشتیبان خراب، رمزگذاری‌شده یا ناسازگار است؛ اطلاعات فعلی تغییری نکرد")
+                        } else {
+                            showNothingConfirm(
+                                title = "تأیید نهایی بازیابی",
+                                message = "سلامت فایل و جدول‌های ضروری بررسی شد. با تأیید، اطلاعات فعلی با اطلاعات این نسخه جایگزین می‌شوند. تا پایان بررسی، نسخه فعلی حفظ می‌شود.",
+                                positive = "بستن و بازیابی",
+                                negative = "انصراف",
+                                onNegative = { DatabaseBackup.cancelPendingRestore(this) },
+                                swipeDismiss = false
+                            ) {
+                                if (backupOperationRunning) return@showNothingConfirm
+                                backupOperationRunning = true
+                                Thread {
+                                    val committed = try {
+                                        DatabaseBackup.commitPreparedRestore(applicationContext)
+                                        true
+                                    } catch (_: Exception) {
+                                        DatabaseBackup.cancelPendingRestore(applicationContext)
+                                        false
+                                    }
+                                    runOnUiThread {
+                                        backupOperationRunning = false
+                                        if (committed) {
+                                            finishAffinity()
+                                            android.os.Process.killProcess(android.os.Process.myPid())
+                                        } else {
+                                            toast("آماده‌سازی بازیابی کامل نشد؛ اطلاعات فعلی دست‌نخورده ماند")
                                         }
-                                        runOnUiThread {
-                                            backupOperationRunning = false
-                                            if (committed) {
-                                                finishAffinity()
-                                                android.os.Process.killProcess(android.os.Process.myPid())
-                                            } else {
-                                                toast("آماده‌سازی بازیابی کامل نشد؛ اطلاعات فعلی دست‌نخورده ماند")
-                                            }
-                                        }
-                                    }.start()
-                                }
+                                    }
+                                }.start()
                             }
                         }
-                    }.start()
-                }
+                    }
+                }.start()
             }
             8103 -> {
                 try {
@@ -205,28 +174,16 @@ class MainActivity : Activity() {
     }
 
     internal fun chooseBackupDestination() {
-        showNothingMultiInput(
-            title = "رمزگذاری نسخه پشتیبان",
-            fieldList = listOf(
-                DialogField("رمز عبور (حداقل ۸ نویسه)", password = true),
-                DialogField("تکرار رمز عبور", password = true)
-            ),
-            positiveLabel = "ادامه",
-            message = "فایل پشتیبان با رمزگذاری قوی محافظت می‌شود. این رمز را در جای امن نگه دار؛ بدون آن بازیابی ممکن نیست."
-        ) { values ->
-            if (values.size != 2 || values[0].length < 8 || values[0] != values[1]) {
-                toast("رمزها باید یکسان و حداقل ۸ نویسه باشند")
-                return@showNothingMultiInput
-            }
-            pendingBackupPassword?.fill('\u0000')
-            pendingBackupPassword = values[0].toCharArray()
-            val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-                addCategory(Intent.CATEGORY_OPENABLE)
-                type = "application/octet-stream"
-                putExtra(Intent.EXTRA_TITLE, "Poolaam_Backup.poolaam")
-            }
-            startActivityForResult(intent, 8101)
+        if (backupOperationRunning) {
+            toast("عملیات دیگری در حال اجراست")
+            return
         }
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/vnd.sqlite3"
+            putExtra(Intent.EXTRA_TITLE, "Poolaam_Backup.db")
+        }
+        startActivityForResult(intent, 8101)
     }
 
     internal fun chooseBackupSource() {

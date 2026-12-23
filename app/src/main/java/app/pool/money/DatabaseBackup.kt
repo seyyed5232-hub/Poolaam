@@ -9,7 +9,6 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 import java.security.MessageDigest
-import java.security.SecureRandom
 import java.util.Properties
 
 /**
@@ -22,11 +21,6 @@ internal object DatabaseBackup {
     private const val MAGIC = "POOLBK02"
     private const val FORMAT_VERSION = 2
     private const val CURRENT_DB_VERSION = 4
-    private const val KDF_ITERATIONS = 310_000
-    private const val KEY_BITS = 256
-    private const val SALT_BYTES = 16
-    private const val IV_BYTES = 12
-    private const val TAG_BITS = 128
     private const val PREFS = "poolaam_backup_restore"
     @Volatile private var startupCleanupDone = false
 
@@ -414,5 +408,4 @@ internal object DatabaseBackup {
         }
         return digest.digest().joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
     }
-
-
+}
