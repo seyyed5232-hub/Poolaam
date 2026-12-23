@@ -7,7 +7,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import java.util.Calendar
 
-data class Account(val id: Long, val name: String, val sender: String, val hint: String)
+data class Account(val id: Long, val name: String, val sender: String, val hint: String, val openingBalance: Long? = null, val openingBalanceTs: Long? = null)
 
 data class Tx(
     val id: Long,
@@ -48,16 +48,24 @@ internal fun smsKeyMigrationStatements(oldVersion: Int, hasSmsKey: Boolean): Lis
     return statements
 }
 
+internal fun accountOpeningBalanceMigrationStatements(oldVersion: Int, columns: Set<String>): List<String> {
+    if (oldVersion >= 5) return emptyList()
+    val statements = ArrayList<String>()
+    if ("opening_balance" !in columns) statements.add("ALTER TABLE accounts ADD COLUMN opening_balance INTEGER")
+    if ("opening_balance_ts" !in columns) statements.add("ALTER TABLE accounts ADD COLUMN opening_balance_ts INTEGER")
+    return statements
+}
+
 internal fun transferGroupIndexSql(): String = "CREATE INDEX IF NOT EXISTS tx_group_id ON tx(group_id)"
 
 internal fun transferGroupIndexMigrationSql(oldVersion: Int): String? =
     if (oldVersion < 4) transferGroupIndexSql() else null
 
-class Db private constructor(c: Context) : SQLiteOpenHelper(c.applicationContext, "pool.db", null, 4) {
+class Db private constructor(c: Context) : SQLiteOpenHelper(c.applicationContext, "pool.db", null, 5) {
     override fun onCreate(d: SQLiteDatabase) {
         d.execSQL(
             "CREATE TABLE accounts (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, " +
-                "sender TEXT NOT NULL, hint TEXT NOT NULL DEFAULT '')"
+                "sender TEXT NOT NULL, hint TEXT NOT NULL DEFAULT '', opening_balance INTEGER, opening_balance_ts INTEGER)"
         )
         d.execSQL(
             "CREATE TABLE tx (id INTEGER PRIMARY KEY AUTOINCREMENT, account_id INTEGER NOT NULL, " +
@@ -84,6 +92,10 @@ class Db private constructor(c: Context) : SQLiteOpenHelper(c.applicationContext
             d.execSQL("CREATE INDEX IF NOT EXISTS tx_account_ts ON tx(account_id,ts,id)")
         }
         transferGroupIndexMigrationSql(oldVersion)?.let(d::execSQL)
+        val accountColumns = d.rawQuery("PRAGMA table_info(accounts)", null).use { cur ->
+            buildSet { while (cur.moveToNext()) add(cur.getString(1)) }
+        }
+        accountOpeningBalanceMigrationStatements(oldVersion, accountColumns).forEach(d::execSQL)
     }
 
     companion object {
@@ -140,9 +152,18 @@ internal fun safeMagnitude(value: Long): Long =
     if (value == Long.MIN_VALUE) Long.MAX_VALUE else kotlin.math.abs(value)
 
 
-internal fun accountBalanceFromTransactions(transactions: List<Tx>): Long {
+internal fun accountBalanceFromTransactions(
+    transactions: List<Tx>,
+    openingBalance: Long? = null,
+    openingBalanceTs: Long? = null
+): Long {
     val saved = transactions.filter { it.status == "saved" }
-    val latest = saved.filter { it.balance != null }
+    val smsAnchor = saved.filter { it.balance != null }
+        .maxWithOrNull(compareBy<Tx> { it.ts }.thenBy { it.id })
+    val openingAnchor = if (openingBalance != null && openingBalanceTs != null && openingBalanceTs > 0L) {
+        Tx(0L, 0L, openingBalanceTs, "in", 0L, openingBalance, 0L, null, "saved", "opening_balance", "")
+    } else null
+    val latest = listOfNotNull(smsAnchor, openingAnchor)
         .maxWithOrNull(compareBy<Tx> { it.ts }.thenBy { it.id })
         ?: return saved.fold(0L) { total, tx ->
             saturatingAdd(total, if (tx.type == "in") tx.amount else -tx.amount)
@@ -337,7 +358,11 @@ object Repo {
         return TxSearchResult(total, items)
     }
 
-    private fun toAccount(q: Cursor) = Account(q.getLong(0), q.getString(1), q.getString(2), q.getString(3))
+    private fun toAccount(q: Cursor) = Account(
+        q.getLong(0), q.getString(1), q.getString(2), q.getString(3),
+        if (q.isNull(4)) null else q.getLong(4),
+        if (q.isNull(5)) null else q.getLong(5)
+    )
 
     private fun toTx(q: Cursor) = Tx(
         q.getLong(0), q.getLong(1), q.getLong(2), q.getString(3), q.getLong(4),
@@ -351,19 +376,27 @@ object Repo {
     @Synchronized
     fun accounts(c: Context): List<Account> {
         val out = ArrayList<Account>()
-        w(c).rawQuery("SELECT id,name,sender,hint FROM accounts ORDER BY id", null).use {
+        w(c).rawQuery("SELECT id,name,sender,hint,opening_balance,opening_balance_ts FROM accounts ORDER BY id", null).use {
             while (it.moveToNext()) out.add(toAccount(it))
         }
         return out
     }
 
     @Synchronized
-    fun addAccount(c: Context, name: String, sender: String, hint: String): Long {
+    fun addAccount(
+        c: Context, name: String, sender: String, hint: String,
+        openingBalance: Long? = null, openingBalanceTs: Long = System.currentTimeMillis()
+    ): Long {
         require(name.isNotBlank() && sender.isNotBlank())
+        require(openingBalance == null || openingBalance >= 0L)
         val cv = ContentValues().apply {
             put("name", name.trim())
             put("sender", sender.trim())
             put("hint", hint.trim())
+            if (openingBalance != null) {
+                put("opening_balance", openingBalance)
+                put("opening_balance_ts", openingBalanceTs.coerceAtLeast(1L))
+            }
         }
         return w(c).insert("accounts", null, cv)
     }
@@ -596,6 +629,15 @@ object Repo {
 
     @Synchronized
     fun accountBalance(c: Context, accountId: Long): Long {
+        val account = w(c).rawQuery(
+            "SELECT opening_balance,opening_balance_ts FROM accounts WHERE id=?",
+            arrayOf(accountId.toString())
+        ).use { cur ->
+            if (cur.moveToFirst()) {
+                (if (cur.isNull(0)) null else cur.getLong(0)) to
+                    (if (cur.isNull(1)) null else cur.getLong(1))
+            } else null
+        } ?: return 0L
         val rows = ArrayList<Tx>()
         w(c).rawQuery(
             "SELECT $TCOLS FROM tx WHERE account_id=? AND status='saved' ORDER BY ts ASC,id ASC",
@@ -603,7 +645,7 @@ object Repo {
         ).use {
             while (it.moveToNext()) rows.add(toTx(it))
         }
-        return accountBalanceFromTransactions(rows)
+        return accountBalanceFromTransactions(rows, account.first, account.second)
     }
 
     @Synchronized
