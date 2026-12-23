@@ -961,7 +961,9 @@ internal class ReportScreen(private val act: MainActivity) {
                 ?: savedSelection?.subcategoryName
             val splitNote = titleParts.getOrNull(2).orEmpty()
             val legacyNote = tx.note.split("·").getOrNull(2).orEmpty().trim()
-            val detailText = listOf(subcategory, splitNote.ifBlank { legacyNote }, memoById[tx.id])
+            val categoryLabel = if (catFilter < 0 || d.categories[ci].isOther)
+                ReportCalc.categoryNameOf(tx) else null
+            val detailText = listOf(categoryLabel, subcategory, splitNote.ifBlank { legacyNote }, memoById[tx.id])
                 .filter { !it.isNullOrBlank() }.distinct().joinToString(" · ")
 
             val txWrap = LinearLayout(act).apply {
@@ -1001,8 +1003,6 @@ internal class ReportScreen(private val act: MainActivity) {
                     setTextColor(ReportTokens.dim)
                     textSize = ReportTokens.txAmountSize
                     typeface = act.fontText(400)
-                    maxLines = 2
-                    ellipsize = TextUtils.TruncateAt.END
                     layoutDirection = View.LAYOUT_DIRECTION_RTL
                     setPadding(dp(act, 14), dp(act, 3), 0, 0)
                 })
