@@ -40,3 +40,13 @@ internal fun transactionDefaultTitle(
     }
     return title
 }
+
+internal fun smsTitleSignature(raw: String): String {
+    if (raw.isBlank() || raw == "manual") return ""
+    return raw.lowercase()
+        .replace('ي', 'ی')
+        .replace('ك', 'ک')
+        .replace(Regex("[0-9۰-۹٠-٩]+"), "#")
+        .replace(Regex("\\s+"), " ")
+        .trim()
+}
