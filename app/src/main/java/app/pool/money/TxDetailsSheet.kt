@@ -480,7 +480,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
                 val updated = Repo.txById(act, t.id) ?: t
                 currentNote = updated.note
                 currentParts = splitParts(updated.note)
-                catValueTv?.text = category.name + (subcategory?.let { "  ←  ${it.name}" } ?: "")
+                catValueTv?.text = category.name + (subcategory?.let { "  ›  ${it.name}" } ?: "")
                 updateCategoryIcon(subcategory?.let { TransactionCategoryRepo.categoryIconKey(act, it.id) } ?: category.iconKey)
             }
         }
@@ -721,8 +721,14 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
                 orientation = LinearLayout.VERTICAL
                 layoutDirection = View.LAYOUT_DIRECTION_RTL
             }
+            val partIconKey = TransactionCategoryRepo.categoryIconKey(
+                act, part.subcategoryId ?: part.categoryId
+            ) ?: "shapes"
+            row.addView(CategoryIconView(act, partIconKey), LinearLayout.LayoutParams(
+                dp(act, 18), dp(act, 18)
+            ).apply { marginStart = dp(act, 8) })
             detail.addView(txt(
-                part.categoryName + (part.subcategoryName?.let { "  ←  $it" } ?: ""),
+                part.categoryName + (part.subcategoryName?.let { "  ›  $it" } ?: ""),
                 PoolTypography.BODY, NC.WHITE, 500
             ))
             if (part.note.isNotBlank()) detail.addView(txt(part.note, PoolTypography.CAPTION, NC.MUTED, 400))
@@ -792,7 +798,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
             suggestionRowView = suggestionRow
             val description = txt(
                 "پیشنهاد دسته‌بندی: " + suggestion.categoryName +
-                    (suggestion.subcategoryName?.let { "  ←  $it" } ?: ""),
+                    (suggestion.subcategoryName?.let { "  ›  $it" } ?: ""),
                 PoolTypography.BODY, NC.WHITE, 500
             )
             suggestionRow.addView(description, LinearLayout.LayoutParams(0, -2, 1f))
