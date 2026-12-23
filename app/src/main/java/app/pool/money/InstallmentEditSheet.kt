@@ -87,7 +87,15 @@ internal fun MainActivity.showInstallmentEditSheet(
     val act=this
     val isNew = inst == null
     val initialDueTs = inst?.firstDueTs ?: (Jalali.todayStart() + 5L * 86400000L)
-    val initialDueText = Jalali.formatIso(initialDueTs).substringBefore(" ")
+    fun faDigits(value:String):String = value.map { ch ->
+        if(ch in '0'..'9') ('۰'.code + (ch-'0')).toChar() else ch
+    }.joinToString("")
+    fun faDateWithoutYear(ts:Long):String {
+        val d=Jalali.fromMillis(ts)
+        return faDigits("${d.jd} ${Jalali.monthName(d.jm)}")
+    }
+    fun faDateWithYear(ts:Long):String = faDigits(Jalali.formatShort(ts))
+    val initialDueText = faDateWithYear(initialDueTs)
     var dueTs=initialDueTs
     val dlg=Dialog(this)
     dlg.requestWindowFeature(Window.FEATURE_NO_TITLE)
@@ -141,12 +149,6 @@ internal fun MainActivity.showInstallmentEditSheet(
         isFocusableInTouchMode=true
         showSoftInputOnFocus=true
         setPadding(0,esDp(act,3),0,esDp(act,8))
-    }
-    fun faDateWithoutYear(ts:Long):String {
-        val d=Jalali.fromMillis(ts)
-        return "${d.jd} ${Jalali.monthName(d.jm)}".map { ch ->
-            if(ch in '0'..'9') ('۰'.code + (ch-'0')).toChar() else ch
-        }.joinToString("")
     }
     val currencyText=esText(act,"تومان",13f,muted).apply { gravity=Gravity.CENTER }
     val dateSeparator=esText(act,"·",13f,muted).apply { gravity=Gravity.CENTER }
@@ -210,7 +212,7 @@ internal fun MainActivity.showInstallmentEditSheet(
         summaryLabel.text=if(isNew) "آخرین قسط · تا "+Jalali.formatShort(lastDue) else "مانده"
         summaryValue.text=esNumericText(act,String.format("%,d",if(isNew) totalValue else remainingValue))
         paidRowCaption?.text="از "+total+" قسط"
-        editProgressLabel?.text="قسط "+(paid+1).coerceAtMost(total).toString()+" از "+total.toString()
+        editProgressLabel?.text=faDigits("قسط "+(paid+1).coerceAtMost(total).toString()+" از "+total.toString())
         updateMonths()
     }
     updateProgress()
@@ -348,7 +350,7 @@ internal fun MainActivity.showInstallmentEditSheet(
         setOnClickListener {
             act.showJalaliDatePicker(dueTs) { selected ->
                 dueTs=selected
-                text=Jalali.formatIso(selected).substringBefore(" ")
+                text=faDateWithYear(selected)
                 updateProgress()
             }
         }
@@ -456,7 +458,7 @@ internal fun MainActivity.showInstallmentEditSheet(
                 overdue -> "! معوق"
                 nextMonth -> {
                     val days=((ts-Jalali.todayStart())/86400000L).toInt().coerceAtLeast(0)
-                    if(days==0) "امروز" else "$days روز دیگه"
+                    if(days==0) "امروز" else faDigits("$days روز دیگه")
                 }
                 else -> "در انتظار"
             }
@@ -614,7 +616,7 @@ internal fun MainActivity.showInstallmentEditSheet(
                 marginStart=esDp(act,6)
                 marginEnd=esDp(act,6)
             })
-            val progress=esText(act,"قسط "+(paid+1).coerceAtMost(total).toString()+" از "+total.toString(),13f,muted)
+            val progress=esText(act,faDigits("قسط "+(paid+1).coerceAtMost(total).toString()+" از "+total.toString()),13f,muted)
             editProgressLabel=progress
             addView(progress)
         }
@@ -625,8 +627,8 @@ internal fun MainActivity.showInstallmentEditSheet(
         due.setOnClickListener {
             act.showJalaliDatePicker(dueTs) { selected ->
                 dueTs=selected
-                due.text=Jalali.formatIso(selected).substringBefore(" ")
-                dueMeta.text="سررسید "+Jalali.formatShort(selected)
+                due.text=faDateWithYear(selected)
+                dueMeta.text="سررسید "+faDateWithYear(selected)
                 dueDateText.text=faDateWithoutYear(selected)
                 updateProgress()
             }
