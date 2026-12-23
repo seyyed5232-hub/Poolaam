@@ -195,6 +195,7 @@ internal class ReportScreen(private val act: MainActivity) {
 
     private var accNameTv: TextView? = null
     private var filterDot: View? = null
+    private var reportSearchQuery: String = ""
     private var mainHolder: FrameLayout? = null
 
     private val periodOrder = arrayOf(ReportPeriod.DAY, ReportPeriod.WEEK, ReportPeriod.MONTH, ReportPeriod.YEAR)
@@ -260,6 +261,39 @@ internal class ReportScreen(private val act: MainActivity) {
         })
         header.addView(searchBtn, LinearLayout.LayoutParams(dp(act, 40), dp(act, 40)))
         c.addView(header, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        var reportSearchExpanded = false
+        val reportSearchInput = android.widget.EditText(act).apply {
+            hint = "جست‌وجوی تراکنش‌ها"
+            setHintTextColor(ReportTokens.muted)
+            setTextColor(ReportTokens.text)
+            textSize = PoolTypography.BODY
+            typeface = act.fontText(400)
+            setSingleLine(true)
+            background = roundBg(ReportTokens.card, 0, 12)
+            setPadding(dp(act, 14), dp(act, 10), dp(act, 14), dp(act, 10))
+            setText(reportSearchQuery)
+            visibility = View.GONE
+        }
+        c.addView(reportSearchInput, LinearLayout.LayoutParams(-1, dp(act, 44)).apply {
+            topMargin = dp(act, 10); bottomMargin = dp(act, 4)
+        })
+        searchBtn.setOnClickListener {
+            reportSearchExpanded = !reportSearchExpanded
+            reportSearchInput.visibility = if (reportSearchExpanded) View.VISIBLE else View.GONE
+            if (reportSearchExpanded) {
+                reportSearchInput.requestFocus()
+                val imm = act.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+                imm.showSoftInput(reportSearchInput, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+            }
+        }
+        reportSearchInput.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH ||
+                actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE) {
+                reportSearchQuery = reportSearchInput.text?.toString().orEmpty()
+                renderContent(false)
+                true
+            } else false
+        }
 
         // ===== ردیف عنوان =====
         val titleRow = LinearLayout(act).apply {
@@ -688,6 +722,23 @@ internal class ReportScreen(private val act: MainActivity) {
         btn.setTextColor(if (on) ReportTokens.text else ReportTokens.muted)
     }
 
+    private fun reportSearchMatches(tx: Tx): Boolean {
+        val q = reportSearchQuery.trim().lowercase()
+            .replace("ي", "ی").replace("ك", "ک")
+            .replace("۰", "0").replace("۱", "1").replace("۲", "2").replace("۳", "3")
+            .replace("۴", "4").replace("۵", "5").replace("۶", "6").replace("۷", "7")
+            .replace("۸", "8").replace("۹", "9")
+        if (q.isBlank()) return true
+        val account = accounts.firstOrNull { it.id == tx.accountId }?.name.orEmpty()
+        val kind = if (tx.type == "in") "درآمد واریز" else "هزینه برداشت"
+        val haystack = listOf(
+            tx.note, Money.fmt(tx.amount), tx.amount.toString(),
+            Jalali.formatShort(tx.ts), Jalali.formatTime(tx.ts), account, kind
+        ).joinToString(" ").lowercase()
+            .replace("ي", "ی").replace("ك", "ک")
+        return haystack.contains(q)
+    }
+
     private fun rebuildRowsAndHero() {
         sanitizeSelection()
         currentHeroLabel?.text = heroLabelText()
@@ -739,7 +790,7 @@ internal class ReportScreen(private val act: MainActivity) {
         if (selectedCat in d.categories.indices && ReportState.selectedRow < 0) {
             val selectedTransactions = d.rows.flatMap { reportRow ->
                 reportRow.transactions.getOrNull(selectedCat).orEmpty().map { selectedCat to it }
-            }
+            }.filter { reportSearchMatches(it.second) }
             if (selectedTransactions.isNotEmpty()) {
                 rowsCol.addView(TextView(act).apply {
                     text = "ریز هزینه‌های ${d.categories[selectedCat].name}"
@@ -759,7 +810,7 @@ internal class ReportScreen(private val act: MainActivity) {
                 reportRow.transactions.flatMapIndexed { categoryIndex, transactions ->
                     transactions.map { categoryIndex to it }
                 }
-            }
+            }.filter { reportSearchMatches(it.second) }
             if (allPeriodTx.isNotEmpty()) {
                 rowsCol.addView(TextView(act).apply {
                     text = "همه تراکنش‌ها"
