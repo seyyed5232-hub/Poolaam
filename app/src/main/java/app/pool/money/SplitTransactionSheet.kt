@@ -27,6 +27,7 @@ internal object SplitTransactionSheet {
         var amountText: String,
         var categoryId: Long? = null,
         var categoryName: String = "",
+        var categoryIconKey: String = "shapes",
         var subcategoryId: Long? = null,
         var subcategoryName: String? = null,
         var note: String = ""
@@ -44,6 +45,7 @@ internal object SplitTransactionSheet {
         val oldParts = TransactionCategoryRepo.splitPartsForTransaction(act, tx.id)
         val drafts = oldParts.map {
             Draft(it.amount.toString(), it.categoryId, it.categoryName,
+                TransactionCategoryRepo.categoryIconKey(act, it.categoryId) ?: "shapes",
                 it.subcategoryId, it.subcategoryName, it.note)
         }.toMutableList()
         if (drafts.isEmpty()) {
@@ -226,6 +228,7 @@ internal object SplitTransactionSheet {
                         TransactionCategorySheet.choose(act, if (tx.type == "in") "income" else "expense") { parent, child ->
                             draft.categoryId = parent.id
                             draft.categoryName = parent.name
+                            draft.categoryIconKey = parent.iconKey
                             draft.subcategoryId = child?.id
                             draft.subcategoryName = child?.name
                             render()
@@ -234,7 +237,7 @@ internal object SplitTransactionSheet {
                 }
                 category.addView(label(categoryText, 13f, Color.WHITE, 500),
                     LinearLayout.LayoutParams(0, -2, 1f))
-                category.addView(CategoryIconView(act, "shapes"), LinearLayout.LayoutParams(dp(act,22), dp(act,22)))
+                category.addView(CategoryIconView(act, draft.categoryIconKey), LinearLayout.LayoutParams(dp(act,22), dp(act,22)))
                 card.addView(category, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(act,8) })
                 body.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(act,8) })
             }
