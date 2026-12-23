@@ -191,6 +191,26 @@ internal object SplitTransactionSheet {
                 card.addView(amount, LinearLayout.LayoutParams(-1, dp(act,48)).apply {
                     topMargin = dp(act,9)
                 })
+                val note = EditText(act).apply {
+                    hint = "توضیح این بخش (اختیاری)"
+                    setText(draft.note)
+                    setTextColor(Color.WHITE); setHintTextColor(Color.parseColor(MUTED))
+                    textSize = 12f
+                    inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                    background = bg(Color.parseColor("#242424"), 9f)
+                    setPadding(dp(act,12), dp(act,8), dp(act,12), dp(act,8))
+                    layoutDirection = View.LAYOUT_DIRECTION_RTL
+                    addTextChangedListener(object : TextWatcher {
+                        override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                            draft.note = s?.toString().orEmpty()
+                        }
+                        override fun afterTextChanged(s: Editable?) {}
+                    })
+                }
+                card.addView(note, LinearLayout.LayoutParams(-1, dp(act,42)).apply {
+                    topMargin = dp(act,7)
+                })
 
                 val categoryText = draft.categoryName.ifBlank { "انتخاب دسته و زیردسته" } +
                     (draft.subcategoryName?.let { " / $it" } ?: "")
