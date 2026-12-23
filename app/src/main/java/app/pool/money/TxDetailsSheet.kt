@@ -464,10 +464,12 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
                     return@choose
                 }
                 val updated = Repo.txById(act, t.id) ?: t
-                dlg.dismissSmoothSheet {
-                    act.showTxDetailsSheet(updated, accName)
-                    act.refresh(false)
-                }
+                currentNote = updated.note
+                currentParts = splitParts(updated.note)
+                catValueTv?.text = category.name + (subcategory?.let { " / ${it.name}" } ?: "")
+                catIconView?.kind = catIconKind(category.name)
+                catIconView?.invalidate()
+                act.refresh(false)
             }
         }
         infoCard.addView(catRow)
