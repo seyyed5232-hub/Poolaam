@@ -160,6 +160,26 @@ internal object TransactionCategoryManagementSheet {
                     setOnClickListener { movingSubcategory = null; render() }
                 })
             } else {
+                val searchableGroups = ArrayList<Triple<View, String, List<Pair<View, String>>>>()
+                val emptyResult = label("موردی پیدا نشد", 13f, Color.parseColor(MUTED), 400).apply {
+                    gravity = Gravity.CENTER
+                    setPadding(0, dp(act,24), 0, dp(act,24))
+                    visibility = View.GONE
+                }
+                fun applySearch(value: String) {
+                    val q = value.trim()
+                    var anyVisible = false
+                    searchableGroups.forEach { (parentView, parentName, children) ->
+                        val parentMatches = q.isBlank() || parentName.contains(q, true)
+                        val childMatches = children.any { it.second.contains(q, true) }
+                        parentView.visibility = if (parentMatches || childMatches) View.VISIBLE else View.GONE
+                        if (parentView.visibility == View.VISIBLE) anyVisible = true
+                        children.forEach { (childView, childName) ->
+                            childView.visibility = if (parentMatches || childName.contains(q, true)) View.VISIBLE else View.GONE
+                        }
+                    }
+                    emptyResult.visibility = if (anyVisible) View.GONE else View.VISIBLE
+                }
                 val search = EditText(act).apply {
                     hint = "جست‌وجوی دسته و زیردسته"
                     setText(query)
@@ -171,19 +191,16 @@ internal object TransactionCategoryManagementSheet {
                     setPadding(dp(act,12), dp(act,9), dp(act,12), dp(act,9))
                     addTextChangedListener(object : TextWatcher {
                         override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-                        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { query = s?.toString().orEmpty() }
+                        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                            query = s?.toString().orEmpty()
+                            applySearch(query)
+                        }
                         override fun afterTextChanged(s: Editable?) {}
                     })
                 }
                 body.addView(search, LinearLayout.LayoutParams(-1, dp(act,44)).apply { bottomMargin = dp(act,12) })
 
-                val q = query.trim()
-                val parents = TransactionCategoryRepo.categories(act, kind)
-                val filteredParents = parents.filter { parent ->
-                    q.isBlank() || parent.name.contains(q, true) ||
-                        TransactionCategoryRepo.subcategories(act, parent.id).any { it.name.contains(q, true) }
-                }
-                filteredParents.forEach { parent ->
+                TransactionCategoryRepo.categories(act, kind).forEach { parent ->
                     val parentRow = LinearLayout(act).apply {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = Gravity.CENTER_VERTICAL
@@ -207,9 +224,8 @@ internal object TransactionCategoryManagementSheet {
                     }, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(act,5) })
                     body.addView(parentRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(act,5) })
 
-                    val children = TransactionCategoryRepo.subcategories(act, parent.id)
-                        .filter { q.isBlank() || parent.name.contains(q, true) || it.name.contains(q, true) }
-                    children.forEach { child ->
+                    val childRows = ArrayList<Pair<View, String>>()
+                    TransactionCategoryRepo.subcategories(act, parent.id).forEach { child ->
                         val row = LinearLayout(act).apply {
                             orientation = LinearLayout.HORIZONTAL
                             gravity = Gravity.CENTER_VERTICAL
@@ -233,13 +249,12 @@ internal object TransactionCategoryManagementSheet {
                             }
                         }, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(act,5) })
                         body.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(act,3) })
+                        childRows.add(row to child.name)
                     }
+                    searchableGroups.add(Triple(parentRow, parent.name, childRows))
                 }
-                if (filteredParents.isEmpty()) {
-                    body.addView(label("موردی پیدا نشد", 13f, Color.parseColor(MUTED), 400).apply {
-                        gravity = Gravity.CENTER; setPadding(0, dp(act,24), 0, dp(act,24))
-                    })
-                }
+                body.addView(emptyResult, LinearLayout.LayoutParams(-1, -2))
+                applySearch(query)
             }
 
             dlg.setContentView(root)
