@@ -785,7 +785,7 @@ object NavMessages {
         } catch (_: Throwable) { false }
         if (hasTestTools) {
             val v = pickVariant("me_tools", dayOfYear, listOf("ابزار تست در دسترس است", "ابزار تست فعاله", "ابزار تست هست"))
-            defs.add(MsgDef("me_tools", "info", 13, false, v, "ابزار تست", "بودجه ۰٪", false))
+            defs.add(MsgDef("me_tools", "info", 13, false, v, "ابزار تست", "ابزار", false))
         }
 
         return buildTab("me", "من", "me", "me", defs, dayOfYear, "من")
