@@ -45,7 +45,7 @@ internal object ManualTransactionSheet {
             act.txt(value, size, color, weight)
 
         fun render() {
-            val root = LinearLayout(act).apply {
+            val root = SwipeDismissSheetLayout(act).apply {
                 orientation = LinearLayout.VERTICAL
                 layoutDirection = View.LAYOUT_DIRECTION_RTL
                 background = GradientDrawable().apply {
@@ -54,6 +54,7 @@ internal object ManualTransactionSheet {
                 }
                 setPadding(dp(act,20), dp(act,12), dp(act,20), dp(act,30))
             }
+            root.onDismissRequest = { dlg.dismissSmoothSheet() }
             root.addView(FrameLayout(act).apply {
                 addView(View(act).apply {
                     background = bg(Color.parseColor("#444444"), 2f)
@@ -82,12 +83,20 @@ internal object ManualTransactionSheet {
                 orientation = LinearLayout.VERTICAL
                 layoutDirection = View.LAYOUT_DIRECTION_RTL
             }
-            val scroll = ScrollView(act).apply {
+            val scroll = object : ScrollView(act) {
+                override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                    val limit = (act.resources.displayMetrics.heightPixels * 0.62f).toInt()
+                    val available = View.MeasureSpec.getSize(heightMeasureSpec)
+                    val cap = if (View.MeasureSpec.getMode(heightMeasureSpec) == View.MeasureSpec.UNSPECIFIED) limit else minOf(limit, available)
+                    super.onMeasure(widthMeasureSpec, View.MeasureSpec.makeMeasureSpec(cap, View.MeasureSpec.AT_MOST))
+                }
+            }.apply {
                 isFillViewport = false
                 clipToPadding = false
                 addView(body)
             }
-            root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+            root.addView(scroll, LinearLayout.LayoutParams(-1, -2))
+            root.gestureExclusionView = scroll
 
             fun addChoice(text: String, selected: Boolean, textOffsetY: Int = 0, onClick: () -> Unit) {
                 val row = LinearLayout(act).apply {
@@ -126,7 +135,7 @@ internal object ManualTransactionSheet {
             when (stage) {
                 0 -> accounts.forEachIndexed { index, account ->
                     val detail = account.hint.takeLast(4).takeIf { it.isNotBlank() } ?: account.sender
-                    addChoice("${account.name} · $detail", index == accountIndex, textOffsetY = 3) {
+                    addChoice("${account.name} · $detail", index == accountIndex) {
                         accountIndex = index
                         stage = 1
                         render()
