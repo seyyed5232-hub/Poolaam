@@ -430,6 +430,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
 
     if (!isValidTransfer) {
         addDivider()
+        if (!hasSplit) {
         val savedCategory = TransactionCategoryRepo.selectionForTransaction(act, t.id)
         val initialCat = savedCategory?.displayName ?: (currentParts.getOrNull(1) ?: if (t.type == "in") "درآمد" else "سایر")
         val catRow = LinearLayout(this)
@@ -474,6 +475,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
             }
         }
         infoCard.addView(catRow)
+        }
 
         val itemsRaw = currentParts.getOrNull(2) ?: ""
         if (itemsRaw.isNotBlank()) {
