@@ -32,6 +32,15 @@ class ReportCalcTest {
     private fun shamsi(y: Int, m: Int, d: Int): Long = Jalali.toMillis(y, m, d)
 
     @Test
+    fun historical_daily_report_does_not_label_past_day_as_today() {
+        val now = shamsi(1405, 9, 26) + 3600_000L
+        val past = ReportCalc.buildReport(ReportPeriod.DAY, 1, null, emptyList(), now)
+        val current = ReportCalc.buildReport(ReportPeriod.DAY, 0, null, emptyList(), now)
+        assertEquals(past.rangeText, past.rows.single().label)
+        assertEquals("امروز", current.rows.single().label)
+    }
+
+    @Test
     fun report_totals_saturate_instead_of_wrapping_when_amounts_overflow() {
         val now = shamsi(1405, 9, 26) + 3600_000L
         val txs = listOf(
