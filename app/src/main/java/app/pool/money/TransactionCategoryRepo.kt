@@ -584,9 +584,12 @@ object TransactionCategoryRepo {
         val normalizedTitle = normalizeSuggestionText(title)
         if (normalizedTitle.isNotBlank()) {
             d.rawQuery(
-                "SELECT t.note,m.category_id,m.subcategory_id FROM tx t " +
-                    "JOIN tx_meta m ON m.tx_id=t.id WHERE t.id<>? AND t.status='saved' " +
-                    "AND t.type=? AND m.category_id IS NOT NULL " +
+                "SELECT t.note,m.category_id,m.subcategory_id,p.name,s.name FROM tx t " +
+                    "JOIN tx_meta m ON m.tx_id=t.id " +
+                    "JOIN tx_categories p ON p.id=m.category_id AND p.parent_id IS NULL AND p.archived=0 " +
+                    "LEFT JOIN tx_categories s ON s.id=m.subcategory_id AND s.parent_id=p.id AND s.archived=0 " +
+                    "WHERE t.id<>? AND t.status='saved' AND t.type=? AND m.category_id IS NOT NULL " +
+                    "AND (m.subcategory_id IS NULL OR s.id IS NOT NULL) " +
                     "AND NOT EXISTS(SELECT 1 FROM tx_split_parts sp WHERE sp.tx_id=t.id) " +
                     "ORDER BY t.ts DESC LIMIT 120",
                 arrayOf(tx.id.toString(), tx.type)
@@ -598,20 +601,10 @@ object TransactionCategoryRepo {
                     if (previousTitle == normalizedTitle) {
                         val categoryId = cur.getLong(1)
                         val subId = if (cur.isNull(2)) null else cur.getLong(2)
-                        val names = if (subId == null) {
-                            d.rawQuery("SELECT name FROM tx_categories WHERE id=?", arrayOf(categoryId.toString()))
-                                .use { row -> if (row.moveToFirst()) row.getString(0) to null else null }
-                        } else {
-                            d.rawQuery(
-                                "SELECT p.name,s.name FROM tx_categories p JOIN tx_categories s ON s.id=? AND s.parent_id=p.id WHERE p.id=?",
-                                arrayOf(subId.toString(), categoryId.toString())
-                            ).use { row ->
-                                if (row.moveToFirst()) row.getString(0) to row.getString(1) else null
-                            }
-                        }
-                        if (names != null) return CategorySuggestion(
-                            categoryId, names.first, subId, names.second, 0.96f,
-                            "بر اساس دسته‌بندی تراکنش مشابه"
+                        return CategorySuggestion(
+                            categoryId, cur.getString(3), subId,
+                            if (cur.isNull(4)) null else cur.getString(4),
+                            0.96f, "بر اساس دسته‌بندی تراکنش مشابه"
                         )
                     }
                 }
