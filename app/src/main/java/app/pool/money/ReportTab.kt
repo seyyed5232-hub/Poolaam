@@ -248,7 +248,17 @@ internal class ReportScreen(private val act: MainActivity) {
         filterBtn.addView(filterDot, FrameLayout.LayoutParams(dp(act, 6), dp(act, 6), Gravity.TOP or Gravity.LEFT).apply {
             leftMargin = dp(act, 8); topMargin = dp(act, 8)
         })
-        header.addView(filterBtn, LinearLayout.LayoutParams(dp(act, 40), dp(act, 40)))
+        val searchBtn = FrameLayout(act).apply {
+            background = roundBg(ReportTokens.card, 0, ReportTokens.filterBtnRadius)
+            addView(IconView(act).apply {
+                kind = "search"
+                color = Color.WHITE
+            }, FrameLayout.LayoutParams(dp(act, 20), dp(act, 20), Gravity.CENTER))
+        }
+        header.addView(filterBtn, LinearLayout.LayoutParams(dp(act, 40), dp(act, 40)).apply {
+            marginEnd = dp(act, 8)
+        })
+        header.addView(searchBtn, LinearLayout.LayoutParams(dp(act, 40), dp(act, 40)))
         c.addView(header, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
         // ===== ردیف عنوان =====
