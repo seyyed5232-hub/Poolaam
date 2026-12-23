@@ -920,6 +920,7 @@ internal class ReportScreen(private val act: MainActivity) {
         // not issue one database query for every visible allocation.
         val memoById = HashMap<Long, String>()
         val reportTxIds = allTx.map { it.second.id }.distinct()
+        val categorySelections = TransactionCategoryRepo.selectionsForTransactions(act, reportTxIds)
         val memoDb = Db.get(act).readableDatabase
         reportTxIds.chunked(800).forEach { batch ->
             if (batch.isNotEmpty()) {
@@ -953,8 +954,7 @@ internal class ReportScreen(private val act: MainActivity) {
             // title segment; ordinary transactions read the saved hierarchy metadata.
             val titleParts = rawTitle.split(" / ").map { it.trim() }.filter { it.isNotBlank() }
             val txTitle = titleParts.firstOrNull() ?: "تراکنش"
-            val savedSelection = if (titleParts.size <= 1)
-                TransactionCategoryRepo.selectionForTransaction(act, tx.id) else null
+            val savedSelection = if (titleParts.size <= 1) categorySelections[tx.id] else null
             val subcategory = titleParts.getOrNull(1) ?: savedSelection?.subcategoryName
             val splitNote = titleParts.drop(2).joinToString(" · ")
             val legacyNote = tx.note.split("·").getOrNull(2).orEmpty().trim()
