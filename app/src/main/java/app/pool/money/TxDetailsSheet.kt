@@ -298,7 +298,9 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
     var catValueTv: TextView? = null
     var catIconView: IconView? = null
 
-    if (!isValidTransfer) {
+    // Quick category shortcuts are intentionally hidden for split transactions:
+    // assigning a single category would clear their analytical allocations.
+    if (!isValidTransfer && !hasSplit) {
         val chipsRow = LinearLayout(this)
         chipsRow.orientation = LinearLayout.HORIZONTAL
         chipsRow.gravity = Gravity.CENTER_VERTICAL
@@ -320,10 +322,13 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
                 setPadding(dp(act, 12), dp(act, 6), dp(act, 12), dp(act, 6))
                 styleChip(this, currentCat == cat)
                 setOnClickListener {
-                    val newNote = replaceCategory(currentNote, title, cat)
-                    if (!Repo.updateNote(act, t.id, newNote)) return@setOnClickListener
-                    currentNote = newNote
-                    currentParts = splitParts(newNote)
+                    val kind = if (t.type == "in") "income" else "expense"
+                    val target = TransactionCategoryRepo.categories(act, kind).firstOrNull { it.name == cat }
+                        ?: return@setOnClickListener
+                    if (!TransactionCategoryRepo.assign(act, t.id, target.id)) return@setOnClickListener
+                    val updatedNote = Repo.txById(act, t.id)?.note ?: return@setOnClickListener
+                    currentNote = updatedNote
+                    currentParts = splitParts(updatedNote)
                     for ((cName, v) in chipMap) {
                         styleChip(v, cName == cat)
                         v.alpha = 0.78f
