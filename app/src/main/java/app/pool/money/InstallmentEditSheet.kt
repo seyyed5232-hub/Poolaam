@@ -88,6 +88,7 @@ internal fun MainActivity.showInstallmentEditSheet(
     val isNew = inst == null
     val initialDueTs = inst?.firstDueTs ?: (Jalali.todayStart() + 5L * 86400000L)
     val initialDueText = Jalali.formatIso(initialDueTs).substringBefore(" ")
+    var dueTs=initialDueTs
     val dlg=Dialog(this)
     dlg.requestWindowFeature(Window.FEATURE_NO_TITLE)
     val white=ReportTokens.text; val muted=ReportTokens.muted
@@ -197,7 +198,6 @@ internal fun MainActivity.showInstallmentEditSheet(
     val summaryLabel=esText(act,"",12f,muted).apply { typeface=act.fontText(400); gravity=Gravity.RIGHT }
     val summaryValue=esText(act,"",13f,white).apply { typeface=act.fontMono(); gravity=Gravity.LEFT }
     val summary=LinearLayout(act).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; gravity=Gravity.CENTER_VERTICAL; setPadding(esDp(act,4),esDp(act,12),esDp(act,4),esDp(act,12)); addView(summaryLabel,LinearLayout.LayoutParams(0,-2,1f)); addView(summaryValue,LinearLayout.LayoutParams(-2,-2)) }
-    var dueTs=initialDueTs
     var updateMonths: () -> Unit = {}
     fun updateProgress() {
         total=total.coerceIn(1,36); paid=paid.coerceIn(0,total)
