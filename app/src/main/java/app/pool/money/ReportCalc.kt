@@ -142,6 +142,9 @@ object ReportCalc {
         return if (t.isEmpty()) "تراکنش" else t
     }
 
+    internal fun reportAllocationTitleParts(rawTitle: String): List<String> =
+        rawTitle.split(" / ", limit = 3).map { it.trim() }
+
     fun buildCategories(
         currentTxs: List<Tx>,
         prevTxs: List<Tx>
@@ -244,11 +247,13 @@ object ReportCalc {
                 }
             }
             if (validParts == null) listOf(tx) else validParts.map { part ->
-                val title = buildList {
-                    add(titleOf(tx))
-                    part.subcategoryName?.takeIf { it.isNotBlank() }?.let { add(it) }
-                    part.note.takeIf { it.isNotBlank() }?.let { add(it) }
-                }.joinToString(" / ")
+                // Keep an empty subcategory slot when a part has a note but no
+                // subcategory, so report detail parsing never mistakes one for the other.
+                val title = listOf(
+                    titleOf(tx),
+                    part.subcategoryName.orEmpty(),
+                    part.note
+                ).joinToString(" / ")
                 tx.copy(amount = part.amount, note = "$title · ${part.categoryName} · ")
             }
         }
