@@ -3,9 +3,7 @@ package app.pool.money
 import android.content.Context
 import android.net.Uri
 import android.database.sqlite.SQLiteDatabase
-import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
-import java.io.DataInputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -13,16 +11,6 @@ import java.io.IOException
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Properties
-import java.util.zip.ZipEntry
-import java.util.zip.ZipInputStream
-import java.util.zip.ZipOutputStream
-import javax.crypto.Cipher
-import javax.crypto.CipherInputStream
-import javax.crypto.CipherOutputStream
-import javax.crypto.SecretKeyFactory
-import javax.crypto.spec.GCMParameterSpec
-import javax.crypto.spec.PBEKeySpec
-import javax.crypto.spec.SecretKeySpec
 
 /**
  * Password-protected, authenticated, full-database backups.
@@ -67,144 +55,56 @@ internal object DatabaseBackup {
 
     data class RestoreResult(val status: String, val oldInstallmentIds: Set<Long> = emptySet())
 
-    fun writeBackup(context: Context, uri: Uri, password: CharArray) {
-        requirePassword(password)
+    /** Writes a plain SQLite database file for transparent recovery. */
+    fun writeBackup(context: Context, uri: Uri) {
         val app = context.applicationContext
         ExtraDb.ensure(app)
         TransactionCategoryRepo.ensure(app)
-
         val snapshot = File(app.cacheDir, "poolaam_snapshot.tmp")
-        val archive = File(app.cacheDir, "poolaam_archive.tmp")
-        val verifyArchive = File(app.cacheDir, "poolaam_verify.tmp")
-        val verifyDb = File(app.cacheDir, "poolaam_verify.db")
+        val verify = File(app.cacheDir, "poolaam_verify.db")
         try {
             createConsistentSnapshot(app, snapshot)
             validateDatabase(snapshot)
-
-            val manifest = Properties().apply {
-                setProperty("formatVersion", FORMAT_VERSION.toString())
-                setProperty("databaseVersion", readDatabaseVersion(snapshot).toString())
-                setProperty("createdAt", System.currentTimeMillis().toString())
-                setProperty("databaseSha256", sha256(snapshot))
-                setProperty("tables", requiredColumns.keys.joinToString(","))
-            }
-            ZipOutputStream(BufferedOutputStream(FileOutputStream(archive))).use { zip ->
-                zip.putNextEntry(ZipEntry("manifest.properties"))
-                manifest.store(zip, "Poolaam encrypted backup")
-                zip.closeEntry()
-                zip.putNextEntry(ZipEntry(DATABASE_NAME))
-                FileInputStream(snapshot).use { it.copyTo(zip) }
-                zip.closeEntry()
-            }
-
-            val output = app.contentResolver.openOutputStream(uri, "wt")
-                ?: throw IOException("Cannot open backup destination")
-            output.use { raw ->
-                val salt = ByteArray(SALT_BYTES).also(SecureRandom()::nextBytes)
-                val iv = ByteArray(IV_BYTES).also(SecureRandom()::nextBytes)
-                raw.write(MAGIC.toByteArray(Charsets.US_ASCII))
-                raw.write(salt)
-                raw.write(iv)
-                val cipher = cipher(Cipher.ENCRYPT_MODE, password, salt, iv)
-                CipherOutputStream(BufferedOutputStream(raw), cipher).use { encrypted ->
-                    FileInputStream(archive).use { it.copyTo(encrypted) }
-                }
-            }
-
-            // Re-open the exact document the user selected. A successful write
-            // alone is not considered a valid backup.
+            val output = app.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("Cannot open backup destination")
+            output.use { target -> FileInputStream(snapshot).use { it.copyTo(target) }; target.flush() }
             app.contentResolver.openInputStream(uri)?.use { input ->
-                decryptToArchive(input, verifyArchive, password)
+                FileOutputStream(verify).use { target -> input.copyTo(target); target.fd.sync() }
             } ?: throw IOException("Cannot verify saved backup")
-            extractAndValidate(verifyArchive, verifyDb)
-            if (sha256(verifyDb) != sha256(snapshot)) throw IOException("Saved backup verification mismatch")
-        } finally {
-            snapshot.delete()
-            archive.delete()
-            verifyArchive.delete()
-            verifyDb.delete()
-            password.fill('\u0000')
-        }
+            validateDatabase(verify)
+            if (sha256(verify) != sha256(snapshot)) throw IOException("Saved backup verification mismatch")
+        } finally { snapshot.delete(); verify.delete() }
     }
 
-    fun stageRestore(context: Context, uri: Uri, password: CharArray): Boolean {
+    /** Accepts a plain SQLite file; no password or proprietary encryption is involved. */
+    fun stageRestore(context: Context, uri: Uri): Boolean {
         val app = context.applicationContext
         val sourceFile = File(app.cacheDir, "poolaam_restore_source.tmp")
-        val archive = File(app.cacheDir, "poolaam_restore_archive.tmp")
-        val extracted = File(app.cacheDir, "poolaam_restore_db.tmp")
         val prepared = File(app.cacheDir, PREPARED_NAME)
         val preparedMeta = File(app.cacheDir, "$PREPARED_NAME.meta")
         val preparedTmp = File(app.cacheDir, "$PREPARED_NAME.tmp")
         val metaTmp = File(app.cacheDir, "$PREPARED_NAME.meta.tmp")
         try {
-            val input = app.contentResolver.openInputStream(uri)
-                ?: throw IOException("Cannot open selected backup")
-            input.use { stream ->
-                FileOutputStream(sourceFile).use { target ->
-                    stream.copyTo(target)
-                    target.fd.sync()
-                }
+            val input = app.contentResolver.openInputStream(uri) ?: throw IOException("Cannot open selected backup")
+            input.use { stream -> FileOutputStream(sourceFile).use { target -> stream.copyTo(target); target.fd.sync() } }
+            if (!hasHeader(sourceFile, "SQLite format 3\u0000".toByteArray(Charsets.US_ASCII))) {
+                throw IOException("This is not an unencrypted SQLite backup file")
             }
-
-            val legacyUnencrypted = !hasHeader(sourceFile, MAGIC.toByteArray(Charsets.US_ASCII))
-            val manifest = if (legacyUnencrypted) {
-                if (!hasHeader(sourceFile, "SQLite format 3\u0000".toByteArray(Charsets.US_ASCII))) {
-                    throw IOException("Unsupported backup format")
-                }
-                sourceFile.copyTo(extracted, overwrite = true)
-                validateDatabase(extracted)
-                val version = readDatabaseVersion(extracted)
-                if (version !in 1..CURRENT_DB_VERSION) throw IOException("Unsupported legacy database version")
-                Properties().apply {
-                    setProperty("formatVersion", FORMAT_VERSION.toString())
-                    setProperty("databaseVersion", version.toString())
-                    setProperty("createdAt", "legacy-unencrypted")
-                    setProperty("databaseSha256", sha256(extracted))
-                    setProperty("tables", requiredColumns.keys.joinToString(","))
-                }
-            } else {
-                requirePassword(password)
-                FileInputStream(sourceFile).use { decryptToArchive(it, archive, password) }
-                extractAndValidate(archive, extracted)
-            }
-
-            val dbVersion = manifest.getProperty("databaseVersion")?.toIntOrNull()
-                ?: throw IOException("Backup database version is missing")
-            if (dbVersion > CURRENT_DB_VERSION) throw IOException("Backup was created by a newer app version")
-
-            FileInputStream(extracted).use { source ->
-                FileOutputStream(preparedTmp).use { target ->
-                    source.copyTo(target)
-                    target.fd.sync()
-                }
-            }
+            validateDatabase(sourceFile)
+            val dbVersion = readDatabaseVersion(sourceFile)
+            if (dbVersion !in 1..CURRENT_DB_VERSION) throw IOException("Unsupported database version")
+            FileInputStream(sourceFile).use { source -> FileOutputStream(preparedTmp).use { target -> source.copyTo(target); target.fd.sync() } }
             val metadata = Properties().apply {
                 setProperty("formatVersion", FORMAT_VERSION.toString())
                 setProperty("databaseVersion", dbVersion.toString())
                 setProperty("databaseSha256", sha256(preparedTmp))
             }
-            FileOutputStream(metaTmp).use { output ->
-                metadata.store(output, "Validated pending restore")
-                output.fd.sync()
-            }
+            FileOutputStream(metaTmp).use { output -> metadata.store(output, "Validated pending restore"); output.fd.sync() }
             validateDatabase(preparedTmp)
-
-            prepared.delete()
-            preparedMeta.delete()
+            prepared.delete(); preparedMeta.delete()
             if (!preparedTmp.renameTo(prepared)) throw IOException("Cannot stage restore database")
-            if (!metaTmp.renameTo(preparedMeta)) {
-                prepared.delete()
-                throw IOException("Cannot stage restore metadata")
-            }
-            return legacyUnencrypted
-        } finally {
-            sourceFile.delete()
-            archive.delete()
-            extracted.delete()
-            preparedTmp.delete()
-            metaTmp.delete()
-            password.fill('\u0000')
-        }
+            if (!metaTmp.renameTo(preparedMeta)) { prepared.delete(); throw IOException("Cannot stage restore metadata") }
+            return true
+        } finally { sourceFile.delete(); preparedTmp.delete(); metaTmp.delete() }
     }
 
     private fun hasHeader(file: File, header: ByteArray): Boolean {
@@ -418,77 +318,6 @@ internal object DatabaseBackup {
         } finally {
             database.endTransaction()
         }
-    }
-
-    private fun decryptToArchive(input: java.io.InputStream, archive: File, password: CharArray) {
-        val data = DataInputStream(BufferedInputStream(input))
-        val magic = ByteArray(MAGIC.length)
-        data.readFully(magic)
-        if (!magic.contentEquals(MAGIC.toByteArray(Charsets.US_ASCII))) {
-            throw IOException("Unsupported or unencrypted backup file")
-        }
-        val salt = ByteArray(SALT_BYTES)
-        data.readFully(salt)
-        val iv = ByteArray(IV_BYTES)
-        data.readFully(iv)
-        val cipher = cipher(Cipher.DECRYPT_MODE, password, salt, iv)
-        archive.delete()
-        try {
-            CipherInputStream(data, cipher).use { decrypted ->
-                FileOutputStream(archive).use { output ->
-                    decrypted.copyTo(output)
-                    output.fd.sync()
-                }
-            }
-        } catch (error: Exception) {
-            archive.delete()
-            throw IOException("Wrong password or damaged backup file", error)
-        }
-    }
-
-    private fun extractAndValidate(archive: File, databaseFile: File): Properties {
-        val manifest = Properties()
-        var databaseFound = false
-        var manifestFound = false
-        databaseFile.delete()
-        ZipInputStream(BufferedInputStream(FileInputStream(archive))).use { zip ->
-            while (true) {
-                val entry = zip.nextEntry ?: break
-                when (entry.name) {
-                    "manifest.properties" -> {
-                        if (manifestFound) throw IOException("Duplicate backup manifest")
-                        manifest.load(zip)
-                        manifestFound = true
-                    }
-                    DATABASE_NAME -> {
-                        if (databaseFound) throw IOException("Duplicate database in backup")
-                        FileOutputStream(databaseFile).use { output ->
-                            zip.copyTo(output)
-                            output.fd.sync()
-                        }
-                        databaseFound = true
-                    }
-                    else -> throw IOException("Unexpected entry in backup")
-                }
-                zip.closeEntry()
-            }
-        }
-        if (!manifestFound || !databaseFound) throw IOException("Backup contents are incomplete")
-        if (manifest.getProperty("formatVersion")?.toIntOrNull() != FORMAT_VERSION) {
-            throw IOException("Unsupported backup format")
-        }
-        val dbVersion = manifest.getProperty("databaseVersion")?.toIntOrNull()
-            ?: throw IOException("Missing database version")
-        if (dbVersion !in 1..CURRENT_DB_VERSION) throw IOException("Unsupported database version")
-        if (readDatabaseVersion(databaseFile) != dbVersion) throw IOException("Database version does not match manifest")
-        val declaredTables = manifest.getProperty("tables")?.split(",")?.toSet()
-            ?: throw IOException("Backup table manifest is missing")
-        if (declaredTables != requiredColumns.keys) throw IOException("Backup table manifest is incomplete")
-        val expectedHash = manifest.getProperty("databaseSha256")
-            ?: throw IOException("Missing database checksum")
-        if (sha256(databaseFile) != expectedHash) throw IOException("Database checksum mismatch")
-        validateDatabase(databaseFile)
-        return manifest
     }
 
     private fun validateDatabase(file: File): Boolean {
