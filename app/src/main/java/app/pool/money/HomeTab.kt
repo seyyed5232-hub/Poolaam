@@ -825,8 +825,20 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
 
                 row.addView(textCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
-                val accForDialog = rawAccounts.firstOrNull { it.id == tx.accountId }?.name ?: "حساب"
-                row.setOnClickListener { act.showTxDialog(tx, accForDialog) }
+                // Bind the row to its database identity, not the loop's Tx object.
+                // Re-read by that exact ID when tapped so a refreshed/shifted timeline
+                // can never open a neighboring transaction.
+                val rowTxId = tx.id
+                row.tag = rowTxId
+                row.isClickable = true
+                row.isFocusable = true
+                row.setOnClickListener { clickedRow ->
+                    val clickedId = clickedRow.tag as? Long ?: return@setOnClickListener
+                    val clickedTx = Repo.txById(act, clickedId) ?: return@setOnClickListener
+                    val clickedAccountName =
+                        rawAccounts.firstOrNull { it.id == clickedTx.accountId }?.name ?: "حساب"
+                    act.showTxDialog(clickedTx, clickedAccountName)
+                }
             }
             timelineCol.addView(row)
         }
