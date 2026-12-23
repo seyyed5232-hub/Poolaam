@@ -667,6 +667,39 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
         }
     })
 
+    if (hasSplit) {
+        val splitSummary = LinearLayout(act).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            background = roundBg(Color.parseColor("#171717"), 0, 14)
+            setPadding(dp(act,12), dp(act,11), dp(act,12), dp(act,11))
+        }
+        splitSummary.addView(txt("تقسیم‌بندی تراکنش", PoolTypography.CAPTION, NC.MUTED, 500))
+        existingSplitParts.forEachIndexed { index, part ->
+            val row = LinearLayout(act).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutDirection = View.LAYOUT_DIRECTION_RTL
+                setPadding(0, dp(act,8), 0, dp(act,5))
+            }
+            val detail = LinearLayout(act).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutDirection = View.LAYOUT_DIRECTION_RTL
+            }
+            detail.addView(txt(
+                part.categoryName + (part.subcategoryName?.let { " / $it" } ?: ""),
+                PoolTypography.BODY, NC.WHITE, 500
+            ))
+            if (part.note.isNotBlank()) detail.addView(txt(part.note, PoolTypography.CAPTION, NC.MUTED, 400))
+            row.addView(detail, LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(txt(Money.fmt(part.amount) + " تومان", PoolTypography.BODY, NC.WHITE, 500))
+            splitSummary.addView(row)
+        }
+        body.addView(splitSummary, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = dp(act,8); bottomMargin = dp(act,8)
+        })
+    }
+
     scroll.addView(body)
     root.addView(scroll, LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT,
