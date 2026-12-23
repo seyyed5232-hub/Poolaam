@@ -32,6 +32,11 @@ internal object ReportState {
     var compareOn: Boolean = false
 }
 
+private data class ReportTxMetadata(
+    val categorySelections: Map<Long, TransactionCategorySelection>,
+    val memoById: Map<Long, String>
+)
+
 private fun isMotionOff(c: Context): Boolean = try {
     Settings.Global.getFloat(c.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
 } catch (_: Throwable) { false }
@@ -730,6 +735,10 @@ internal class ReportScreen(private val act: MainActivity) {
                     layoutDirection = View.LAYOUT_DIRECTION_RTL
                     setPadding(dp(act,68), dp(act,18), 0, dp(act,4))
                 })
+                val selectedTxIds = detailRows.flatMap { (_, reportRow) ->
+                    reportRow.transactions.getOrNull(selectedCat).orEmpty().map { it.id }
+                }
+                val sharedMetadata = loadReportTxMetadata(selectedTxIds)
                 for ((index, reportRow) in detailRows) {
                     val dayTotal = reportRow.transactions.getOrNull(selectedCat).orEmpty()
                         .fold(0L) { total, tx -> saturatingAdd(total, tx.amount) }
@@ -741,7 +750,7 @@ internal class ReportScreen(private val act: MainActivity) {
                         layoutDirection = View.LAYOUT_DIRECTION_RTL
                         setPadding(dp(act,68), dp(act,12), 0, 0)
                     })
-                    rowsCol.addView(buildExpandedTx(index))
+                    rowsCol.addView(buildExpandedTx(index, sharedMetadata))
                 }
             }
         }
@@ -902,7 +911,28 @@ internal class ReportScreen(private val act: MainActivity) {
         }
     }
 
-    private fun buildExpandedTx(rowIndex: Int): View {
+    private fun loadReportTxMetadata(txIds: Collection<Long>): ReportTxMetadata {
+        val ids = txIds.filter { it > 0L }.distinct()
+        val categorySelections = TransactionCategoryRepo.selectionsForTransactions(act, ids)
+        val memoById = HashMap<Long, String>()
+        val memoDb = Db.get(act).readableDatabase
+        ids.chunked(800).forEach { batch ->
+            if (batch.isNotEmpty()) {
+                val placeholders = batch.joinToString(",") { "?" }
+                memoDb.rawQuery(
+                    "SELECT tx_id,memo FROM tx_meta WHERE tx_id IN ($placeholders)",
+                    batch.map { it.toString() }.toTypedArray()
+                ).use { cursor ->
+                    while (cursor.moveToNext()) {
+                        memoById[cursor.getLong(0)] = cursor.getString(1).orEmpty()
+                    }
+                }
+            }
+        }
+        return ReportTxMetadata(categorySelections, memoById)
+    }
+
+    private fun buildExpandedTx(rowIndex: Int, metadata: ReportTxMetadata? = null): View {
         val d = data
         val row = d.rows.getOrNull(rowIndex) ?: return View(act)
         val col = LinearLayout(act).apply {
@@ -916,25 +946,11 @@ internal class ReportScreen(private val act: MainActivity) {
         for (ci in catsToShow) for (tx in row.transactions.getOrNull(ci).orEmpty()) allTx.add(ci to tx)
         allTx.sortByDescending { it.second.amount }
 
-        // Load transaction explanations in batches so expanded report details do
-        // not issue one database query for every visible allocation.
-        val memoById = HashMap<Long, String>()
-        val reportTxIds = allTx.map { it.second.id }.distinct()
-        val categorySelections = TransactionCategoryRepo.selectionsForTransactions(act, reportTxIds)
-        val memoDb = Db.get(act).readableDatabase
-        reportTxIds.chunked(800).forEach { batch ->
-            if (batch.isNotEmpty()) {
-                val placeholders = batch.joinToString(",") { "?" }
-                memoDb.rawQuery(
-                    "SELECT tx_id,memo FROM tx_meta WHERE tx_id IN ($placeholders)",
-                    batch.map { it.toString() }.toTypedArray()
-                ).use { cursor ->
-                    while (cursor.moveToNext()) {
-                        memoById[cursor.getLong(0)] = cursor.getString(1).orEmpty()
-                    }
-                }
-            }
-        }
+        // Share one batched metadata read across all visible day rows when a
+        // category is selected, rather than repeating queries for every day.
+        val txMetadata = metadata ?: loadReportTxMetadata(allTx.map { it.second.id })
+        val memoById = txMetadata.memoById
+        val categorySelections = txMetadata.categorySelections
 
         if (allTx.isEmpty()) {
             col.addView(TextView(act).apply {
