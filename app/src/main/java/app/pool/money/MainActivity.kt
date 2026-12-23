@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.provider.Telephony
 import android.view.Gravity
 import android.view.View
 import android.view.animation.PathInterpolator
@@ -704,15 +705,58 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    private fun suggestedBalanceFromSms(sender: String): Long? {
+        if (checkSelfPermission(Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED) return null
+        return try {
+            contentResolver.query(
+                Telephony.Sms.Inbox.CONTENT_URI,
+                arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE),
+                "${Telephony.Sms.ADDRESS}=?",
+                arrayOf(sender),
+                "${Telephony.Sms.DATE} DESC"
+            )?.use { cursor ->
+                val bodyColumn = cursor.getColumnIndex(Telephony.Sms.BODY)
+                while (cursor.moveToNext()) {
+                    if (bodyColumn < 0) break
+                    val parsed = SmsParser.parse(cursor.getString(bodyColumn) ?: "")
+                    if (parsed?.balance != null) return@use parsed.balance
+                }
+                null
+            }
+        } catch (_: Exception) { null }
+    }
+
     internal fun nameBank(sender: String) {
         this.showNothingInput(
             "اسم این حساب",
             initial = sender,
             hint = "اسم حساب"
-        ) { s ->
-            val name = s.ifEmpty { sender }
-            Repo.addAccount(this, name, sender, "")
-            refresh()
+        ) { rawName ->
+            val name = rawName.trim().ifEmpty { sender }
+            val suggested = suggestedBalanceFromSms(sender)
+            this.showNothingInput(
+                "موجودی فعلی حساب",
+                message = if (suggested != null)
+                    "آخرین موجودی پیدا شده در پیامک‌های این فرستنده: ${Money.fmt(suggested)} تومان\nاگر با موجودی فعلی کارت فرق دارد، اصلاحش کن."
+                else "موجودی فعلی کارت را به تومان وارد کن. این مبلغ درآمد محسوب نمی‌شود.",
+                initial = suggested?.toString() ?: "0",
+                hint = "موجودی به تومان",
+                numeric = true,
+                positiveLabel = "ثبت حساب"
+            ) { rawBalance ->
+                val openingBalance = rawBalance.replace(",", "").replace("٬", "").trim().toLongOrNull()
+                if (openingBalance == null || openingBalance < 0L) {
+                    toast("موجودی معتبر و غیرمنفی وارد کن")
+                } else {
+                    val id = Repo.addAccount(
+                        this, name, sender, "", openingBalance, System.currentTimeMillis()
+                    )
+                    if (id > 0L) {
+                        toast("حساب با موجودی اولیه ثبت شد")
+                        refresh()
+                    } else toast("ثبت حساب انجام نشد؛ دوباره تلاش کن")
+                }
+            }
         }
     }
 
