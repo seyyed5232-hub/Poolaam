@@ -131,6 +131,57 @@ private class HeroDottedBgView(c: Context) : View(c) {
     }
 }
 
+private class PendingSwipeFrameLayout(c: Context) : FrameLayout(c) {
+    var onSwipe: ((Int) -> Unit)? = null
+    private val touchSlop = ViewConfiguration.get(c).scaledTouchSlop
+    private var downX = 0f
+    private var downY = 0f
+    private var horizontalSwipe = false
+
+    override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downX = ev.x
+                downY = ev.y
+                horizontalSwipe = false
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val dx = ev.x - downX
+                val dy = ev.y - downY
+                if (kotlin.math.abs(dx) > touchSlop && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.15f) {
+                    horizontalSwipe = true
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                    return true
+                }
+            }
+        }
+        return super.onInterceptTouchEvent(ev)
+    }
+
+    override fun onTouchEvent(ev: MotionEvent): Boolean {
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_UP -> {
+                if (horizontalSwipe) {
+                    val dx = ev.x - downX
+                    if (kotlin.math.abs(dx) >= dp(context, 44)) {
+                        // In RTL layouts, a left swipe advances to the next unread item.
+                        onSwipe?.invoke(if (dx < 0f) 1 else -1)
+                    }
+                }
+                horizontalSwipe = false
+                parent?.requestDisallowInterceptTouchEvent(false)
+                return true
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                horizontalSwipe = false
+                parent?.requestDisallowInterceptTouchEvent(false)
+                return true
+            }
+        }
+        return horizontalSwipe || super.onTouchEvent(ev)
+    }
+}
+
 private class CheckView(c: Context) : View(c) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = NC.MUTED
@@ -976,7 +1027,16 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             Repo.transferPeer(act, it, curPending.id)
         }
         val isTransfer = transferPeer != null
-        val stackWrap = FrameLayout(this)
+        val stackWrap = PendingSwipeFrameLayout(this).apply {
+            onSwipe = { direction ->
+                if (pendingOrder.size > 1) {
+                    smsCatState = null
+                    pendingIndex = (pendingIndex + direction + pendingOrder.size) % pendingOrder.size
+                    smsAnimateNext = true
+                    act.refresh(false)
+                }
+            }
+        }
         stackWrap.clipChildren = false
         stackWrap.clipToPadding = false
 
@@ -1071,14 +1131,14 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         chipsRow.layoutDirection = View.LAYOUT_DIRECTION_RTL
 
         if (!isTransfer) {
-            val cats = listOf("خوراکی", "حمل‌ونقل", "خانه")
+            val cats = listOf("خوراکی", "حمل‌ونقل")
             for (cat in cats) {
                 val selected = (smsCatState == cat)
                 val chip = txt(cat, PoolTypography.CAPTION, if (selected) Color.BLACK else NC.WHITE, 500).apply {
                     isSingleLine = true
                     gravity = Gravity.CENTER
                     background = if (selected) roundBg(NC.WHITE, 0, 10) else roundBg(Color.parseColor("#1a1a1a"), 0, 10)
-                    setPadding(dp(act, 12), dp(act, 6), dp(act, 12), dp(act, 6))
+                    setPadding(dp(act, 8), dp(act, 6), dp(act, 8), dp(act, 6))
                     setOnClickListener {
                         smsCatState = cat
                         act.refresh(false)
@@ -1090,25 +1150,6 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
                 ).apply { leftMargin = dp(act, 5) })
             }
         }
-
-        val laterBtn = txt("بعداً", PoolTypography.CAPTION, Color.parseColor("#aaaaaa"), 500).apply {
-            isSingleLine = true
-            gravity = Gravity.CENTER
-            background = roundBg(Color.parseColor("#1a1a1a"), 0, 12)
-            setPadding(dp(act, 14), dp(act, 7), dp(act, 14), dp(act, 7))
-            setOnClickListener {
-                if (pendingOrder.size > 1) {
-                    smsCatState = null
-                    pendingIndex = (pendingIndex + 1) % pendingOrder.size
-                }
-                smsAnimateNext = true
-                act.refresh(false)
-            }
-        }
-        chipsRow.addView(laterBtn, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { leftMargin = dp(act, 5) })
 
         val regBtn = txt(if (!isTransfer && smsCatState == null) "ثبت، بدون اعمال دسته‌بندی" else "ثبت", PoolTypography.CAPTION, Color.BLACK, 500).apply {
             isSingleLine = true
@@ -1138,8 +1179,9 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             }
         }
         chipsRow.addView(regBtn, LinearLayout.LayoutParams(
+            0,
             LinearLayout.LayoutParams.WRAP_CONTENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
+            1f
         ).apply { leftMargin = dp(act, 5) })
 
         smsCard.addView(chipsRow)
