@@ -460,4 +460,21 @@ class ReportCalcTest {
         assertReportReconciles(report)
     }
 
+
+    @Test
+    fun changing_transaction_category_preserves_legacy_purchase_details() {
+        assertEquals(
+            "خرید روزانه · خانه · نان، شیر و میوه",
+            replaceTransactionNoteCategory("خرید روزانه · خوراکی · نان، شیر و میوه", "خانه")
+        )
+        assertEquals(
+            "عنوان · درمان · ",
+            replaceTransactionNoteCategory("عنوان · خوراکی · ", "درمان")
+        )
+        assertEquals(
+            "تراکنش · خرید",
+            replaceTransactionNoteCategory("تراکنش", "خرید")
+        )
+    }
+
 }
