@@ -117,6 +117,20 @@ class ReportCalcTest {
     }
 
     @Test
+    fun week_ranges_start_on_saturday_and_previous_week_is_adjacent() {
+        val now = shamsi(1405, 9, 26) + 3_600_000L
+        val current = ReportCalc.periodRange(ReportPeriod.WEEK, 0, now)
+        val previous = ReportCalc.periodRange(ReportPeriod.WEEK, 1, now)
+
+        assertEquals("شنبه", Jalali.weekdayFa(current.first))
+        assertEquals("شنبه", Jalali.weekdayFa(previous.first))
+        assertEquals(current.first, previous.second)
+        assertEquals(7, ReportCalc.buildReport(
+            ReportPeriod.WEEK, 0, null, emptyList(), now
+        ).rows.size)
+    }
+
+    @Test
     fun week_window_crosses_month_boundary() {
         val now = shamsi(1405, 9, 2) + 3600_000L
         val r = ReportCalc.buildReport(ReportPeriod.WEEK, 0, null, emptyList(), now)
