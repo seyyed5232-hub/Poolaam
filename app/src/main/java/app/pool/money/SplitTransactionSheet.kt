@@ -101,7 +101,7 @@ internal object SplitTransactionSheet {
                 layoutDirection = View.LAYOUT_DIRECTION_RTL
             }
             scroll.addView(body)
-            root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+            root.addView(scroll, LinearLayout.LayoutParams(-1, dp(act,400)))
 
             val remainingLabel = label("", 13f, Color.WHITE, 600).apply {
                 gravity = Gravity.CENTER
@@ -113,7 +113,7 @@ internal object SplitTransactionSheet {
                 val remaining = tx.amount - currentSum()
                 remainingLabel.text = "باقی‌مانده: " + Money.fmt(remaining) + " تومان"
                 remainingLabel.setTextColor(Color.parseColor(
-                    if (remaining == 0L) "#62C995" else if (remaining < 0L) "#E56A6A" else Color.WHITE.let { "#FFFFFF" }
+                    if (remaining == 0L) "#62C995" else if (remaining < 0L) "#E56A6A" else "#FFFFFF"
                 ))
             }
 
