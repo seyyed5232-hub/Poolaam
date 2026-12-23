@@ -201,6 +201,8 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
     val act = this
     val transferPeer = t.groupId?.let { Repo.transferPeer(act, it, t.id) }
     val isValidTransfer = transferPeer != null
+    val existingSplitParts = if (!isValidTransfer) TransactionCategoryRepo.splitPartsForTransaction(act, t.id) else emptyList()
+    val hasSplit = existingSplitParts.isNotEmpty()
     val dlg = Dialog(this)
     dlg.requestWindowFeature(Window.FEATURE_NO_TITLE)
 
@@ -690,8 +692,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
         ))
     }
 
-    if (t.status == "saved" && !isValidTransfer &&
-        TransactionCategoryRepo.splitPartsForTransaction(act, t.id).isEmpty()) {
+    if (t.status == "saved" && !isValidTransfer && !hasSplit) {
         val suggestion = TransactionCategoryRepo.suggestCategory(act, t)
         if (suggestion != null && suggestion.categoryName != ReportCalc.categoryNameOf(t)) {
             val suggestionRow = LinearLayout(act).apply {
@@ -751,7 +752,7 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
     }
     // Transfers are represented by a linked pair and do not have an editable
     // expense/income category. Keep this action off their details sheet.
-    if (!isValidTransfer) {
+    if (!isValidTransfer && !hasSplit) {
         actionsRow.addView(editBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
             leftMargin = dp(act, 5)
         })
@@ -793,7 +794,6 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
     ).apply { bottomMargin = dp(act, if (t.status == "pending") 10 else 4) })
 
     if (t.status == "saved" && !isValidTransfer) {
-        val hasSplit = TransactionCategoryRepo.splitPartsForTransaction(act, t.id).isNotEmpty()
         root.addView(txt(
             if (hasSplit) "مدیریت تقسیم‌بندی" else "تقسیم تراکنش",
             PoolTypography.BODY, NC.WHITE, 500
