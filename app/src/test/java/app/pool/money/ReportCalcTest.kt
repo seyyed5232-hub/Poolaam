@@ -437,4 +437,27 @@ class ReportCalcTest {
         assertEquals(null, TransactionCategoryRepo.splitEvenly(1L, 2))
     }
 
+    @Test
+    fun previous_period_split_allocations_reconcile_by_category_and_time_slice() {
+        val now = shamsi(1405, 9, 26) + 3600_000L
+        val previous = ReportCalc.periodRange(ReportPeriod.MONTH, 1, now)
+        val split = tx(301, previous.first + 4 * 3600_000L, 100_000L, "خرید · خرید · ")
+        val report = ReportCalc.buildReport(
+            ReportPeriod.MONTH, 0, null, listOf(split), now,
+            splitParts = mapOf(
+                301L to listOf(
+                    ReportSplitPart(70_000L, "خوراکی", "میوه"),
+                    ReportSplitPart(30_000L, "خانه", "نظافت")
+                )
+            )
+        )
+        assertEquals(0L, report.total)
+        assertEquals(100_000L, report.prevTotal)
+        val foodIndex = report.categories.indexOfFirst { it.name == "خوراکی" }
+        val homeIndex = report.categories.indexOfFirst { it.name == "خانه" }
+        assertEquals(70_000L, report.prevCategoryTotals[foodIndex])
+        assertEquals(30_000L, report.prevCategoryTotals[homeIndex])
+        assertReportReconciles(report)
+    }
+
 }
