@@ -438,6 +438,8 @@ internal class ReportScreen(private val act: MainActivity) {
             setOffsetFromOutside(ReportState.offset, animate = false)
             onOffsetChanged = { newOff ->
                 if (newOff != ReportState.offset) {
+                    ReportState.selectedCategory = -1
+                    ReportState.selectedRow = -1
                     ReportState.offset = newOff.coerceIn(0, ReportCalc.maxOffset(ReportState.period))
                     renderContent(false)
                 }
@@ -468,6 +470,8 @@ internal class ReportScreen(private val act: MainActivity) {
         val next = (periodIndex(ReportState.period) + 1) % 4
         ReportState.period = periodOrder[next]
         ReportState.offset = 0
+        ReportState.selectedCategory = -1
+        ReportState.selectedRow = -1
         rollingWord?.setIndex(next, !motionOff)
         rulerRail?.let {
             it.periodIndex = next
