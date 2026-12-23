@@ -19,10 +19,12 @@ internal object ExcelExport {
         val name: String,
         val headers: List<String>,
         val sql: String,
-        val dateColumns: Set<Int> = emptySet()
+        val dateColumns: Set<Int> = emptySet(),
+        val filterColumn: Int? = null,
+        val hiddenColumn: Int? = null
     )
 
-    fun write(context: Context, uri: Uri) {
+    fun write(context: Context, uri: Uri, fromInclusive: Long? = null, toExclusive: Long? = null) {
         val app = context.applicationContext
         ExtraDb.ensure(app)
         TransactionCategoryRepo.ensure(app)
@@ -41,7 +43,8 @@ internal object ExcelExport {
                     "FROM tx t LEFT JOIN accounts a ON a.id=t.account_id " +
                     "LEFT JOIN tx_meta m ON m.tx_id=t.id LEFT JOIN tx_categories c ON c.id=m.category_id " +
                     "LEFT JOIN tx_categories sc ON sc.id=m.subcategory_id ORDER BY t.ts DESC,t.id DESC",
-                setOf(2)
+                setOf(2),
+                filterColumn = 2
             ),
             Sheet(
                 "دسته‌بندی‌ها",
@@ -52,9 +55,12 @@ internal object ExcelExport {
             Sheet(
                 "تفکیک تراکنش",
                 listOf("شناسه تراکنش", "مبلغ تومان", "دسته", "زیردسته", "توضیحات", "ترتیب"),
-                "SELECT s.tx_id,s.amount,c.name,COALESCE(sc.name,''),s.note,s.sort_order " +
+                "SELECT s.tx_id,s.amount,c.name,COALESCE(sc.name,''),s.note,s.sort_order,t.ts " +
                     "FROM tx_split_parts s JOIN tx_categories c ON c.id=s.category_id " +
-                    "LEFT JOIN tx_categories sc ON sc.id=s.subcategory_id ORDER BY s.tx_id,s.sort_order,s.id"
+                    "LEFT JOIN tx_categories sc ON sc.id=s.subcategory_id JOIN tx t ON t.id=s.tx_id " +
+                    "ORDER BY s.tx_id,s.sort_order,s.id",
+                filterColumn = 6,
+                hiddenColumn = 6
             ),
             Sheet(
                 "اقساط",
@@ -79,21 +85,24 @@ internal object ExcelExport {
                 listOf("شناسه", "شناسه قسط", "ارائه‌دهنده", "عنوان", "شماره قسط", "تعداد کل", "مبلغ", "تاریخ پرداخت", "تاریخ قدیمی"),
                 "SELECT id,installment_id,provider,title,installment_number,total_count,amount,paid_at,is_legacy " +
                     "FROM installment_payments ORDER BY paid_at,id",
-                setOf(7)
+                setOf(7),
+                filterColumn = 7
             ),
             Sheet(
                 "دفتر اشخاص",
                 listOf("شناسه", "شناسه شخص", "نام شخص", "نوع", "مبلغ اولیه", "مانده", "تاریخ ثبت", "سررسید", "یادداشت"),
                 "SELECT e.id,e.person_id,p.name,e.direction,e.original_amount,e.remaining_amount,e.created_at,e.due_at,e.note " +
                     "FROM person_entries e LEFT JOIN people p ON p.id=e.person_id ORDER BY e.created_at,e.id",
-                setOf(6, 7)
+                setOf(6, 7),
+                filterColumn = 6
             ),
             Sheet(
                 "تسویه اشخاص",
                 listOf("شناسه", "شناسه ثبت", "نام شخص", "نوع", "مبلغ تسویه", "تاریخ تسویه", "مانده پس از تسویه", "یادداشت"),
                 "SELECT id,entry_id,person_name,direction,amount,settled_at,remaining_after,note " +
                     "FROM person_settlements ORDER BY settled_at,id",
-                setOf(5)
+                setOf(5),
+                filterColumn = 5
             )
         )
 
@@ -114,8 +123,15 @@ internal object ExcelExport {
                 db.rawQuery(sheet.sql, null).use { cursor ->
                     var row = 2
                     while (cursor.moveToNext()) {
+                        val filterColumn = sheet.filterColumn
+                        if (filterColumn != null) {
+                            val timestamp = if (cursor.isNull(filterColumn)) null else cursor.getLong(filterColumn)
+                            if (timestamp == null || (fromInclusive != null && timestamp < fromInclusive) ||
+                                (toExclusive != null && timestamp >= toExclusive)) continue
+                        }
                         val values = ArrayList<Pair<String, Boolean>>(cursor.columnCount)
                         for (column in 0 until cursor.columnCount) {
+                            if (column == sheet.hiddenColumn) continue
                             val value = if (cursor.isNull(column)) "" else cursor.getString(column).orEmpty()
                             val dateValue = if (column in sheet.dateColumns && value.isNotBlank()) formatDate(value.toLongOrNull()) else value
                             val numeric = column !in sheet.dateColumns &&

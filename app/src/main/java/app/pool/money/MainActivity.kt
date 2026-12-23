@@ -30,6 +30,8 @@ class MainActivity : Activity() {
     private var bottomNav: BottomNavBar? = null
     private var lastRenderedTab: Int? = null
     private var backupOperationRunning = false
+    private var excelFromTs: Long? = null
+    private var excelToTsExclusive: Long? = null
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -164,7 +166,7 @@ class MainActivity : Activity() {
             }
             8103 -> {
                 try {
-                    ExcelExport.write(this, uri)
+                    ExcelExport.write(this, uri, excelFromTs, excelToTsExclusive)
                     toast("فایل اکسل با موفقیت ذخیره شد")
                 } catch (_: Exception) {
                     toast("ساخت فایل اکسل انجام نشد")
@@ -195,12 +197,51 @@ class MainActivity : Activity() {
     }
 
     internal fun chooseExcelDestination() {
-        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-            putExtra(Intent.EXTRA_TITLE, "Poolaam_Export.xlsx")
+        showNothingMultiInput(
+            "بازه تاریخ خروجی اکسل",
+            listOf(
+                DialogField("از تاریخ شمسی (اختیاری)"),
+                DialogField("تا تاریخ شمسی (اختیاری)")
+            )
+        ) { values ->
+            fun parseDate(raw: String): Long? {
+                val normalized = raw.trim().map { ch ->
+                    when (ch) {
+                        in '\\u06F0'..'\\u06F9' -> ('0'.code + ch.code - '\\u06F0'.code).toChar()
+                        in '\\u0660'..'\\u0669' -> ('0'.code + ch.code - '\\u0660'.code).toChar()
+                        else -> ch
+                    }
+                }.joinToString("")
+                val parts = normalized.split('/')
+                if (parts.size != 3) return null
+                val year = parts[0].toIntOrNull() ?: return null
+                val month = parts[1].toIntOrNull() ?: return null
+                val day = parts[2].toIntOrNull() ?: return null
+                return try { Jalali.toMillis(year, month, day) } catch (_: Exception) { null }
+            }
+            val fromText = values.getOrElse(0) { "" }.trim()
+            val toText = values.getOrElse(1) { "" }.trim()
+            val from = if (fromText.isBlank()) null else parseDate(fromText)
+            val toStart = if (toText.isBlank()) null else parseDate(toText)
+            if ((fromText.isNotBlank() && from == null) || (toText.isNotBlank() && toStart == null)) {
+                toast("تاریخ را به شکل سال/ماه/روز شمسی وارد کن؛ مثال: ۱۴۰۵/۰۹/۰۱")
+                return@showNothingMultiInput
+            }
+            if (from != null && toStart != null && from > toStart) {
+                toast("تاریخ شروع نباید بعد از تاریخ پایان باشد")
+                return@showNothingMultiInput
+            }
+            excelFromTs = from
+            excelToTsExclusive = toStart?.let { start ->
+                java.util.Calendar.getInstance().apply { timeInMillis = start; add(java.util.Calendar.DAY_OF_MONTH, 1) }.timeInMillis
+            }
+            val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                putExtra(Intent.EXTRA_TITLE, "Poolaam_Export.xlsx")
+            }
+            startActivityForResult(intent, 8103)
         }
-        startActivityForResult(intent, 8103)
     }
 
     override fun onResume() {
