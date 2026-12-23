@@ -89,6 +89,9 @@ internal fun transactionCategoryOrphanCleanupSql(): String =
 internal fun legacyCategoryNameFromNote(note: String): String? =
     note.split("·").getOrNull(1)?.trim()?.takeIf { it.isNotBlank() }
 
+internal fun shouldSeedDefaultTransactionCategories(existingCategoryCount: Int, seedMarkerApplied: Boolean): Boolean =
+    !seedMarkerApplied && existingCategoryCount == 0
+
 object TransactionCategoryRepo {
     private fun db(c: Context) = Db.get(c).writableDatabase
 
@@ -139,13 +142,19 @@ object TransactionCategoryRepo {
             ensureMetaColumn("category_id", "INTEGER")
             ensureMetaColumn("subcategory_id", "INTEGER")
 
-            val now = System.currentTimeMillis()
-            defaults.forEachIndexed { index, item ->
-                val exists = d.rawQuery(
-                    "SELECT 1 FROM tx_categories WHERE name=? COLLATE NOCASE AND parent_id IS NULL AND kind=? LIMIT 1",
-                    arrayOf(item.first, item.third)
-                ).use { it.moveToFirst() }
-                if (!exists) {
+            // Seed defaults only once. Re-seeding missing names on every ensure()
+            // resurrected a default category immediately after a user renamed it.
+            d.execSQL("CREATE TABLE IF NOT EXISTS tx_category_migrations (migration_key TEXT PRIMARY KEY)")
+            val defaultsSeeded = d.rawQuery(
+                "SELECT 1 FROM tx_category_migrations WHERE migration_key='default_categories_v1'",
+                null
+            ).use { it.moveToFirst() }
+            val existingCategoryCount = d.rawQuery("SELECT COUNT(*) FROM tx_categories", null).use {
+                if (it.moveToFirst()) it.getInt(0) else 0
+            }
+            if (shouldSeedDefaultTransactionCategories(existingCategoryCount, defaultsSeeded)) {
+                val now = System.currentTimeMillis()
+                defaults.forEachIndexed { index, item ->
                     val cv = ContentValues().apply {
                         put("name", item.first); put("icon_key", item.second)
                         put("kind", item.third); put("sort_order", index); put("created_at", now)
@@ -153,9 +162,11 @@ object TransactionCategoryRepo {
                     d.insertOrThrow("tx_categories", null, cv)
                 }
             }
+            if (!defaultsSeeded) {
+                d.execSQL("INSERT OR IGNORE INTO tx_category_migrations(migration_key) VALUES('default_categories_v1')")
+            }
 
             // One-time migration: preserve every existing note-based category.
-            d.execSQL("CREATE TABLE IF NOT EXISTS tx_category_migrations (migration_key TEXT PRIMARY KEY)")
             val migrated = d.rawQuery(
                 "SELECT 1 FROM tx_category_migrations WHERE migration_key='legacy_note_categories_v1'",
                 null
