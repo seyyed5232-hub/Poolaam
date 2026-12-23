@@ -298,11 +298,29 @@ internal object SplitTransactionSheet {
                 background = bg(Color.WHITE, 12f)
                 setPadding(0, dp(act,13), 0, dp(act,13))
                 setOnClickListener {
-                    val parts = drafts.map { draft ->
-                        val amount = parseAmount(draft.amountText)
-                        if (amount == null || draft.categoryId == null) null
+                    val resolvedAmounts = if (percentMode) {
+                        val bps = drafts.map { draft ->
+                            parsePercentBps(draft.amountText) ?: run {
+                                act.toast("درصد هر بخش را درست وارد کن")
+                                return@setOnClickListener
+                            }
+                        }
+                        TransactionCategoryRepo.splitByBasisPoints(tx.amount, bps) ?: run {
+                            act.toast("مجموع درصدها باید دقیقاً ۱۰۰٪ باشد")
+                            return@setOnClickListener
+                        }
+                    } else {
+                        drafts.map { draft ->
+                            parseAmount(draft.amountText) ?: run {
+                                act.toast("مبلغ همه بخش‌ها را وارد کن")
+                                return@setOnClickListener
+                            }
+                        }
+                    }
+                    val parts = drafts.mapIndexed { index, draft ->
+                        if (draft.categoryId == null) null
                         else TransactionCategoryRepo.NewSplitPart(
-                            amount, draft.categoryId!!, draft.subcategoryId, draft.note
+                            resolvedAmounts[index], draft.categoryId!!, draft.subcategoryId, draft.note
                         )
                     }
                     if (parts.any { it == null }) { act.toast("مبلغ و دسته‌بندی همه بخش‌ها را کامل کن"); return@setOnClickListener }
