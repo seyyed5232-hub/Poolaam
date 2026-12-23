@@ -351,7 +351,6 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
                     }
                     catValueTv?.text = cat
                     updateCategoryIcon(TransactionCategoryRepo.categoryIconKey(act, target.id) ?: "shapes")
-                    act.refresh(false)
                 }
             }
             chipMap[cat] = chip
@@ -483,7 +482,6 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
                 currentParts = splitParts(updated.note)
                 catValueTv?.text = category.name + (subcategory?.let { "  ←  ${it.name}" } ?: "")
                 updateCategoryIcon(subcategory?.let { TransactionCategoryRepo.categoryIconKey(act, it.id) } ?: category.iconKey)
-                act.refresh(false)
             }
         }
         infoCard.addView(catRow)
@@ -647,7 +645,6 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
         expandMemo(false)
         showConfirm(false)
         editHint.visibility = if (text.isNotBlank()) View.VISIBLE else View.GONE
-        act.refresh(false)
     }
 
     memoEdit.setOnFocusChangeListener { _, hasFocus ->
@@ -785,7 +782,6 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
                             ?: selected?.categoryIconKey ?: "shapes"
                         updateCategoryIcon(iconKey)
                         suggestionRowView?.visibility = View.GONE
-                        act.refresh(false)
                     }
                 }
             }
@@ -857,7 +853,6 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
                     val updated = Repo.txById(act, t.id) ?: t
                     dlg.dismissSmoothSheet {
                         act.showTxDetailsSheet(updated, accName)
-                        act.refresh(false)
                     }
                 }
             }
