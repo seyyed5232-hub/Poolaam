@@ -844,14 +844,14 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
     ).apply { bottomMargin = dp(act, if (t.status == "pending") 10 else 4) })
 
     if (t.status == "saved" && !isValidTransfer) {
-        root.addView(txt(
-            if (hasSplit) "مدیریت تقسیم‌بندی" else "تقسیم تراکنش",
-            PoolTypography.BODY, NC.WHITE, 500
-        ).apply {
-            isSingleLine = true
+        val splitAction = LinearLayout(act).apply {
+            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
             background = roundBg(Color.parseColor("#1A1A1A"), 0, 12)
-            setPadding(0, dp(act, 11), 0, dp(act, 11))
+            setPadding(0, dp(act,11), 0, dp(act,11))
+            isClickable = true
+            isFocusable = true
             setOnClickListener {
                 SplitTransactionSheet.show(act, t) {
                     val updated = Repo.txById(act, t.id) ?: t
@@ -861,7 +861,15 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
                     }
                 }
             }
-        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(act,8) })
+        }
+        splitAction.addView(txt(
+            if (hasSplit) "مدیریت تقسیم‌بندی" else "تقسیم تراکنش",
+            PoolTypography.BODY, NC.WHITE, 500
+        ))
+        splitAction.addView(SplitTransactionIconView(act), LinearLayout.LayoutParams(dp(act,18), dp(act,18)).apply {
+            marginStart = dp(act,8)
+        })
+        root.addView(splitAction, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(act,8) })
     }
 
     if (t.status == "pending") {
