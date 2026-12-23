@@ -13,11 +13,7 @@ import java.security.SecureRandom
 import java.util.Properties
 
 /**
- * Password-protected, authenticated, full-database backups.
- *
- * The backup is a versioned ZIP payload encrypted with PBKDF2-HMAC-SHA1
- * (310k rounds) + AES-256-GCM. The database is validated both before export
- * and after decrypting the completed destination file.
+ * Plain SQLite full-database backups. Files remain directly inspectable and recoverable.
  */
 internal object DatabaseBackup {
     private const val DATABASE_NAME = "pool.db"
@@ -419,23 +415,4 @@ internal object DatabaseBackup {
         return digest.digest().joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
     }
 
-    private fun cipher(mode: Int, password: CharArray, salt: ByteArray, iv: ByteArray): Cipher {
-        val spec = PBEKeySpec(password, salt, KDF_ITERATIONS, KEY_BITS)
-        val keyBytes = try {
-            SecretKeyFactory.getInstance("PBKDF2WithHmacSHA1").generateSecret(spec).encoded
-        } finally {
-            spec.clearPassword()
-        }
-        return try {
-            Cipher.getInstance("AES/GCM/NoPadding").apply {
-                init(mode, SecretKeySpec(keyBytes, "AES"), GCMParameterSpec(TAG_BITS, iv))
-            }
-        } finally {
-            keyBytes.fill(0)
-        }
-    }
 
-    private fun requirePassword(password: CharArray) {
-        if (password.size < 8) throw IllegalArgumentException("Backup password must contain at least 8 characters")
-    }
-}
