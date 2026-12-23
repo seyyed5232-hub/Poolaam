@@ -825,20 +825,29 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
 
                 row.addView(textCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
-                // Bind the row to its database identity, not the loop's Tx object.
-                // Re-read by that exact ID when tapped so a refreshed/shifted timeline
-                // can never open a neighboring transaction.
+                // Bind every visible part of this timeline item to the same transaction.
+                // This prevents a child view or touch target from falling through to
+                // an adjacent row after the timeline is rebuilt.
                 val rowTxId = tx.id
-                row.tag = rowTxId
-                row.isClickable = true
-                row.isFocusable = true
-                row.setOnClickListener { clickedRow ->
-                    val clickedId = clickedRow.tag as? Long ?: return@setOnClickListener
-                    val clickedTx = Repo.txById(act, clickedId) ?: return@setOnClickListener
-                    val clickedAccountName =
-                        rawAccounts.firstOrNull { it.id == clickedTx.accountId }?.name ?: "حساب"
-                    act.showTxDialog(clickedTx, clickedAccountName)
+                val openThisTransaction = {
+                    val clickedTx = Repo.txById(act, rowTxId)
+                    if (clickedTx != null) {
+                        val clickedAccountName =
+                            rawAccounts.firstOrNull { it.id == clickedTx.accountId }?.name ?: "حساب"
+                        act.showTxDialog(clickedTx, clickedAccountName)
+                    }
                 }
+                fun bindTransactionClickTarget(view: View) {
+                    view.isClickable = true
+                    view.isFocusable = true
+                    view.setOnClickListener { openThisTransaction() }
+                    if (view is android.view.ViewGroup) {
+                        for (childIndex in 0 until view.childCount) {
+                            bindTransactionClickTarget(view.getChildAt(childIndex))
+                        }
+                    }
+                }
+                bindTransactionClickTarget(row)
             }
             timelineCol.addView(row)
         }
