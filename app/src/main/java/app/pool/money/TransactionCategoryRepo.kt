@@ -180,6 +180,7 @@ object TransactionCategoryRepo {
         val out = ArrayList<TransactionCategory>()
         val where = ArrayList<String>()
         val args = ArrayList<String>()
+        where.add("parent_id IS NULL")
         if (kind != null) { where.add("kind=?"); args.add(kind) }
         if (!includeArchived) where.add("archived=0")
         val sql = "SELECT id,name,icon_key,kind,parent_id,sort_order FROM tx_categories" +
@@ -229,6 +230,14 @@ object TransactionCategoryRepo {
         ensure(c)
         val clean = name.trim()
         if (clean.isBlank() || clean.length > 36 || kind !in listOf("expense", "income")) return -1L
+        val duplicate = if (parentId == null) {
+            db(c).rawQuery("SELECT 1 FROM tx_categories WHERE name=? COLLATE NOCASE AND parent_id IS NULL AND kind=? AND archived=0",
+                arrayOf(clean, kind)).use { it.moveToFirst() }
+        } else {
+            db(c).rawQuery("SELECT 1 FROM tx_categories WHERE name=? COLLATE NOCASE AND parent_id=? AND archived=0",
+                arrayOf(clean, parentId.toString())).use { it.moveToFirst() }
+        }
+        if (duplicate) return -1L
         val cv = ContentValues().apply {
             put("name", clean); put("icon_key", iconKey.ifBlank { "shapes" })
             put("kind", kind); if (parentId == null) putNull("parent_id") else put("parent_id", parentId)
@@ -254,8 +263,15 @@ object TransactionCategoryRepo {
         val clean = name.trim()
         if (id <= 0L || clean.isBlank() || clean.length > 36 ||
             iconKey !in availableIconKeys) return false
+        val d = db(c)
+        val duplicate = d.rawQuery(
+            "SELECT 1 FROM tx_categories WHERE name=? COLLATE NOCASE AND parent_id IS NULL " +
+                "AND kind=(SELECT kind FROM tx_categories WHERE id=?) AND id<>? AND archived=0",
+            arrayOf(clean, id.toString(), id.toString())
+        ).use { it.moveToFirst() }
+        if (duplicate) return false
         val values = ContentValues().apply { put("name", clean); put("icon_key", iconKey) }
-        return db(c).update("tx_categories", values, "id=? AND archived=0",
+        return d.update("tx_categories", values, "id=? AND archived=0",
             arrayOf(id.toString())) == 1
     }
 
