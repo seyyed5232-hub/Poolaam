@@ -892,17 +892,6 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         leftMargin = dp(act, 8)
     })
 
-    val searchTile = FrameLayout(this).apply {
-        background = tileBg()
-        clipToOutline = true
-        setOnClickListener {
-            tab = 3
-            act.refresh(true)
-        }
-    }
-    val searchIc = IconView(this).apply { kind = "search"; color = NC.WHITE }
-    searchTile.addView(searchIc, FrameLayout.LayoutParams(dp(act, 22), dp(act, 22), Gravity.CENTER))
-    header.addView(searchTile, LinearLayout.LayoutParams(dp(act, 44), dp(act, 44)))
     pageCol.addView(header)
 
     val heroHost = FrameLayout(this)
