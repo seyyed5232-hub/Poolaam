@@ -244,8 +244,11 @@ object ReportCalc {
                 }
             }
             if (validParts == null) listOf(tx) else validParts.map { part ->
-                val title = if (part.subcategoryName.isNullOrBlank()) titleOf(tx)
-                    else "${titleOf(tx)} / ${part.subcategoryName}"
+                val title = buildList {
+                    add(titleOf(tx))
+                    part.subcategoryName?.takeIf { it.isNotBlank() }?.let { add(it) }
+                    part.note.takeIf { it.isNotBlank() }?.let { add(it) }
+                }.joinToString(" / ")
                 tx.copy(amount = part.amount, note = "$title · ${part.categoryName} · ")
             }
         }
