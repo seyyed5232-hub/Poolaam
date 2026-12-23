@@ -282,10 +282,6 @@ object TransactionCategoryRepo {
         if (duplicate) return false
         val parentId = d.rawQuery("SELECT parent_id FROM tx_categories WHERE id=? AND archived=0",
             arrayOf(id.toString())).use { cur -> if (cur.moveToFirst() && !cur.isNull(0)) cur.getLong(0) else null }
-        val parentName = parentId?.let { parent ->
-            d.rawQuery("SELECT name FROM tx_categories WHERE id=?", arrayOf(parent.toString()))
-                .use { if (it.moveToFirst()) it.getString(0) else "" }
-        }
         d.beginTransaction()
         try {
             val values = ContentValues().apply { put("name", clean); put("icon_key", iconKey) }
@@ -342,8 +338,6 @@ object TransactionCategoryRepo {
         if (duplicate) return false
         val newParentName = d.rawQuery("SELECT name FROM tx_categories WHERE id=?",
             arrayOf(newParentId.toString())).use { if (it.moveToFirst()) it.getString(0) else return false }
-        val subcategoryName = d.rawQuery("SELECT name FROM tx_categories WHERE id=?",
-            arrayOf(subcategoryId.toString())).use { if (it.moveToFirst()) it.getString(0) else return false }
         d.beginTransaction()
         try {
             if (d.update("tx_categories", ContentValues().apply { put("parent_id", newParentId) },
@@ -383,10 +377,6 @@ object TransactionCategoryRepo {
         if (!valid) return false
         val categoryName = d.rawQuery("SELECT name FROM tx_categories WHERE id=?", arrayOf(categoryId.toString()))
             .use { if (it.moveToFirst()) it.getString(0) else return false }
-        val subcategoryName = subcategoryId?.let { id ->
-            d.rawQuery("SELECT name FROM tx_categories WHERE id=?", arrayOf(id.toString()))
-                .use { if (it.moveToFirst()) it.getString(0) else null }
-        }
         val currentNote = d.rawQuery("SELECT note FROM tx WHERE id=?", arrayOf(txId.toString()))
             .use { if (it.moveToFirst()) it.getString(0).orEmpty() else return false }
         // Keep the legacy free-form detail segment intact. Category hierarchy
