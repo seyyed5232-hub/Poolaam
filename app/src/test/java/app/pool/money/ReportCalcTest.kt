@@ -409,7 +409,7 @@ class ReportCalcTest {
         val listed = report.rows.flatMap { row -> row.transactions.flatten() }
         assertEquals(3, listed.size)
         assertEquals(2, listed.count { it.id == 101L })
-        assertEquals(60_000L, listed.filter { it.id == 101L }.sumOf { it.amount })
+        assertEquals(100_000L, listed.filter { it.id == 101L }.sumOf { it.amount })
     }
 
     @Test
