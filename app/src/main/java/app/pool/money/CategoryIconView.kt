@@ -40,6 +40,27 @@ internal class CategoryIconView(context: Context, private val iconKey: String) :
             canvas.drawPath(p, stroke)
         }
         when (iconKey) {
+            "bread" -> { path(3f,10f,4f,7f,8f,5f,16f,5f,20f,8f,21f,11f,21f,19f,3f,19f,3f,10f); line(8f,8f,8f,11f); line(13f,7f,13f,10f) }
+            "tomato" -> { circle(12f,13f,8f); path(12f,5f,10f,2f,13f,4f,16f,2f,15f,6f); path(12f,6f,8f,5f,9f,8f,12f,6f,15f,8f,16f,5f,12f,6f) }
+            "sausage" -> { canvas.save(); canvas.rotate(-35f,12f,12f); rect(3f,8f,21f,16f); line(6f,8f,6f,16f); line(18f,8f,18f,16f); canvas.restore() }
+            "cookie" -> { circle(12f,12f,9f); circle(8f,8f,1f); circle(15f,7f,1f); circle(10f,15f,1f); circle(16f,15f,1f); circle(7f,12f,0.7f) }
+            "soda" -> { path(8f,3f,16f,3f,15f,6f,18f,10f,18f,21f,6f,21f,6f,10f,9f,6f,8f,3f); line(8f,12f,16f,12f); line(12f,7f,12f,10f) }
+            "bottle" -> { path(9f,3f,15f,3f,15f,7f,17f,9f,17f,21f,7f,21f,7f,9f,9f,7f,9f,3f); line(8f,13f,16f,13f) }
+            "apple" -> { path(12f,8f,8f,5f,4f,8f,4f,15f,8f,20f,12f,18f,16f,20f,20f,15f,20f,8f,16f,5f,12f,8f); path(12f,7f,12f,3f,16f,2f) }
+            "banana" -> { path(4f,5f,7f,7f,11f,14f,17f,16f,21f,15f,19f,19f,13f,20f,7f,14f,3f,8f,4f,5f); line(4f,5f,7f,4f) }
+            "carrot" -> { path(5f,8f,19f,19f,16f,22f,3f,10f,5f,8f); path(5f,8f,3f,4f,8f,6f); path(7f,10f,11f,13f); path(10f,13f,13f,16f) }
+            "fish" -> { path(3f,12f,8f,7f,16f,7f,21f,12f,16f,17f,8f,17f,3f,12f); path(3f,12f,1f,8f,1f,16f,3f,12f); circle(16f,10f,0.7f) }
+            "egg" -> { oval(5f,3f,19f,21f); circle(12f,13f,3f) }
+            "cheese" -> { path(3f,8f,20f,4f,20f,20f,3f,20f,3f,8f); circle(8f,13f,1.4f); circle(15f,10f,1f); circle(14f,17f,1.2f) }
+            "cake" -> { path(4f,11f,20f,11f,20f,20f,4f,20f,4f,11f); path(4f,11f,8f,8f,12f,11f,16f,8f,20f,11f); line(12f,8f,12f,4f); path(10f,4f,12f,2f,14f,4f) }
+            "ice-cream" -> { path(5f,10f,12f,22f,19f,10f,5f,10f); path(5f,10f,5f,7f,8f,4f,12f,5f,15f,3f,19f,7f,19f,10f); line(9f,14f,11f,17f) }
+            "burger" -> { path(3f,11f,5f,6f,12f,4f,19f,6f,21f,11f,3f,11f); line(3f,14f,21f,14f); path(4f,17f,20f,17f,19f,20f,5f,20f,4f,17f); line(7f,13f,9f,13f); line(14f,13f,17f,13f) }
+            "pizza" -> { path(3f,5f,21f,5f,12f,22f,3f,5f); circle(9f,9f,1.1f); circle(15f,9f,1.1f); circle(12f,15f,1.1f) }
+            "fries" -> { path(5f,9f,19f,9f,17f,21f,7f,21f,5f,9f); line(7f,9f,6f,3f); line(11f,9f,11f,2f); line(15f,9f,16f,3f); line(19f,9f,20f,4f) }
+            "milk" -> { path(8f,3f,16f,3f,18f,7f,18f,21f,6f,21f,6f,7f,8f,3f); line(7f,8f,17f,8f); path(9f,13f,12f,11f,15f,13f) }
+            "tea" -> { path(4f,9f,18f,9f,17f,19f,6f,19f,4f,9f); path(18f,11f,21f,11f,21f,16f,18f,16f); path(8f,6f,7f,3f,9f,2f); path(13f,6f,12f,3f,14f,2f) }
+            "basket" -> { path(4f,10f,20f,10f,18f,21f,6f,21f,4f,10f); path(7f,10f,12f,3f,17f,10f); line(9f,13f,9f,18f); line(15f,13f,15f,18f) }
+            "motorcycle" -> { circle(6f,17f,3f); circle(19f,17f,3f); path(6f,17f,10f,11f,15f,11f,19f,17f); line(10f,11f,8f,7f); line(8f,7f,13f,7f); line(15f,11f,17f,8f) }
             "utensils" -> { line(6f,3f,6f,10f); line(3.5f,3f,3.5f,7f); line(8.5f,3f,8.5f,7f); line(3.5f,7f,8.5f,7f); line(6f,10f,6f,21f); oval(14f,3f,20f,10f); line(17f,10f,17f,21f) }
             "coffee" -> { rect(4f,7f,18f,19f); path(18f,9f,21f,9f,21f,15f,18f,15f); line(7f,4f,7f,5f); line(11f,3f,11f,5f); line(15f,4f,15f,5f) }
             "sandwich" -> { path(3f,10f,12f,4f,21f,10f,19f,18f,5f,18f,3f,10f); line(5f,13f,19f,13f) }
