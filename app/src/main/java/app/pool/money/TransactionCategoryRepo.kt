@@ -216,6 +216,17 @@ object TransactionCategoryRepo {
         return db(c).insertWithOnConflict("tx_categories", null, cv, SQLiteDatabase.CONFLICT_IGNORE)
     }
 
+    private fun upsertTxMeta(d: android.database.sqlite.SQLiteDatabase, txId: Long, categoryId: Long?, subcategoryId: Long?) {
+        val values = ContentValues().apply {
+            if (categoryId == null) putNull("category_id") else put("category_id", categoryId)
+            if (subcategoryId == null) putNull("subcategory_id") else put("subcategory_id", subcategoryId)
+        }
+        if (d.update("tx_meta", values, "tx_id=?", arrayOf(txId.toString())) == 0) {
+            values.put("tx_id", txId)
+            d.insertOrThrow("tx_meta", null, values)
+        }
+    }
+
     @Synchronized
     fun assign(c: Context, txId: Long, categoryId: Long, subcategoryId: Long? = null): Boolean {
         ensure(c)
@@ -235,7 +246,7 @@ object TransactionCategoryRepo {
         d.beginTransaction()
         try {
             d.delete("tx_split_parts", "tx_id=?", arrayOf(txId.toString()))
-            d.insertWithOnConflict("tx_meta", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+            upsertTxMeta(d, txId, categoryId, subcategoryId)
             d.setTransactionSuccessful()
             return true
         } finally { d.endTransaction() }
@@ -281,8 +292,11 @@ object TransactionCategoryRepo {
                 }
                 d.insertOrThrow("tx_split_parts", null, cv)
             }
-            val meta = ContentValues().apply { put("tx_id", txId); putNull("category_id"); putNull("subcategory_id") }
-            d.insertWithOnConflict("tx_meta", null, meta, SQLiteDatabase.CONFLICT_REPLACE)
+            val meta = ContentValues().apply { putNull("category_id"); putNull("subcategory_id") }
+            if (d.update("tx_meta", meta, "tx_id=?", arrayOf(txId.toString())) == 0) {
+                meta.put("tx_id", txId)
+                d.insertOrThrow("tx_meta", null, meta)
+            }
             d.setTransactionSuccessful()
             return true
         } finally { d.endTransaction() }
