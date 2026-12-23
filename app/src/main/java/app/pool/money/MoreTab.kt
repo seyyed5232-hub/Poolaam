@@ -126,7 +126,34 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
                 setPadding(dp(act, 4), dp(act, 9), dp(act, 4), dp(act, 9))
                 isClickable = true
                 isFocusable = true
-                setOnClickListener { reorderAccount(account.id) }
+                setOnClickListener {
+                    val actions = listOf("تغییر نام حساب", "حذف حساب", "مرتب‌سازی", "انصراف")
+                    showNothingList("مدیریت حساب · ${account.name}", actions) { action ->
+                        when (action) {
+                            0 -> showNothingInput("تغییر نام حساب", initial = account.name, hint = "نام جدید") { raw ->
+                                val name = raw.trim()
+                                if (name.isBlank()) toast("نام حساب نمی‌تواند خالی باشد")
+                                else if (Repo.renameAccount(act, account.id, name)) {
+                                    toast("نام حساب تغییر کرد")
+                                    refresh(false)
+                                } else toast("تغییر نام حساب انجام نشد")
+                            }
+                            1 -> {
+                                if (Repo.deleteAccountIfEmpty(act, account.id)) {
+                                    toast("حساب حذف شد")
+                                    refresh(false)
+                                } else {
+                                    showNothingConfirm(
+                                        "امکان حذف حساب نیست",
+                                        message = "این حساب تراکنش دارد؛ برای حفظ سوابق مالی، حذف آن مجاز نیست.",
+                                        positive = "متوجه شدم"
+                                    ) {}
+                                }
+                            }
+                            2 -> reorderAccount(account.id)
+                        }
+                    }
+                }
             }
             item.addView(IconView(act).apply {
                 kind = if (account.sender == "manual") "wallet" else "bank"
