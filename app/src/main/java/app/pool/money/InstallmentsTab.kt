@@ -186,8 +186,8 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         }, FrameLayout.LayoutParams(iDp(act, 22f), iDp(act, 22f), Gravity.CENTER))
     }
     top.addView(add, LinearLayout.LayoutParams(iDp(act, 46f), iDp(act, 46f)).apply { marginEnd = iDp(act, 8f) })
-    top.addView(search, LinearLayout.LayoutParams(iDp(act, 46f), iDp(act, 46f)).apply { marginEnd = iDp(act, 8f) })
-    top.addView(history, LinearLayout.LayoutParams(iDp(act, 46f), iDp(act, 46f)))
+    top.addView(history, LinearLayout.LayoutParams(iDp(act, 46f), iDp(act, 46f)).apply { marginEnd = iDp(act, 8f) })
+    top.addView(search, LinearLayout.LayoutParams(iDp(act, 46f), iDp(act, 46f)))
     history.setOnClickListener {
         act.installmentsHistoryOpen = true
         act.installmentsHistoryFilter = "همه"
