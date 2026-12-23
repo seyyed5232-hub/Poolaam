@@ -2,6 +2,8 @@ package app.pool.money
 
 enum class ReportPeriod { DAY, WEEK, MONTH, YEAR }
 
+enum class ReportFlow(val transactionType: String) { EXPENSE("out"), INCOME("in") }
+
 data class ReportCategory(
     val name: String,
     val color: Int,
@@ -25,6 +27,7 @@ data class ReportData(
     val period: ReportPeriod,
     val offset: Int,
     val accountId: Long?,
+    val flow: ReportFlow,
     val rangeText: String,
     val heroLabel: String,
     val heroPeriodWord: String,
