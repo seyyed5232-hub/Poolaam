@@ -165,7 +165,7 @@ internal fun MainActivity.showInstallmentEditSheet(
                 marginStart=esDp(act,6); marginEnd=esDp(act,6)
             })
         }
-        addView(currencyText,LinearLayout.LayoutParams(-2,-1))
+        if(isNew) addView(currencyText,LinearLayout.LayoutParams(-2,-1))
     }
     val amountInputArea=LinearLayout(act).apply {
         orientation=LinearLayout.VERTICAL
@@ -187,7 +187,7 @@ internal fun MainActivity.showInstallmentEditSheet(
     // The metadata row remains LTR so its visual order is date · separator · تومان,
     // leaving تومان directly beside the amount exactly like the new-installment composition.
     amountRow.addView(amountInputArea,LinearLayout.LayoutParams(-2,esDp(act,if(isNew) 64 else 78)))
-    amountRow.addView(currencyMetaRow,LinearLayout.LayoutParams(-2,esDp(act,if(isNew) 64 else 78)))
+    if(isNew) amountRow.addView(currencyMetaRow,LinearLayout.LayoutParams(-2,esDp(act,64)))
     // Match actual text baselines rather than relying on bottom gravity or visual offsets.
     amountRow.addOnLayoutChangeListener { _,_,_,_,_,_,_,_,_ ->
         if (amount.baseline >= 0) {
