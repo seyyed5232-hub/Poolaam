@@ -166,7 +166,7 @@ internal object TransactionCategoryManagementSheet {
                     setTextColor(Color.WHITE)
                     setHintTextColor(Color.parseColor(MUTED))
                     textSize = 13f
-                    singleLine = true
+                    isSingleLine = true
                     background = bg(Color.parseColor(CARD))
                     setPadding(dp(act,12), dp(act,9), dp(act,12), dp(act,9))
                     addTextChangedListener(object : TextWatcher {
