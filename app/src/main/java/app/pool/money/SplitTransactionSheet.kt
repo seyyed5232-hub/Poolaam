@@ -132,11 +132,20 @@ internal object SplitTransactionSheet {
             }
 
             fun updateRemaining() {
-                val remaining = tx.amount - currentSum()
-                remainingLabel.text = "باقی‌مانده: " + Money.fmt(remaining) + " تومان"
-                remainingLabel.setTextColor(Color.parseColor(
-                    if (remaining == 0L) "#62C995" else if (remaining < 0L) "#E56A6A" else "#FFFFFF"
-                ))
+                if (!percentMode) {
+                    val remaining = tx.amount - currentSum()
+                    remainingLabel.text = "باقی‌مانده: " + Money.fmt(remaining) + " تومان"
+                    remainingLabel.setTextColor(Color.parseColor(
+                        if (remaining == 0L) "#62C995" else if (remaining < 0L) "#E56A6A" else "#FFFFFF"
+                    ))
+                } else {
+                    val entered = drafts.map { parsePercentBps(it.amountText) ?: 0 }.sum()
+                    val remaining = 10000 - entered
+                    remainingLabel.text = "درصد باقی‌مانده: " + formatPercent(remaining.coerceAtLeast(0)) + "%"
+                    remainingLabel.setTextColor(Color.parseColor(
+                        if (remaining == 0) "#62C995" else if (remaining < 0) "#E56A6A" else "#FFFFFF"
+                    ))
+                }
             }
 
             drafts.forEachIndexed { index, draft ->
