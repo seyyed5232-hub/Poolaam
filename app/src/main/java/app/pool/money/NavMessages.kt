@@ -273,6 +273,8 @@ object NavMessages {
         val insts = ExtraDb.insts(ctx)
         val validInsts = insts.filter { isInstallmentScheduleValid(it) && it.paidCount < it.totalCount }
         val todayValidTransferGroups = Repo.validTransferGroupIdsForTransactions(ctx, todayTxs)
+        // Match the home timeline: one logical row per valid transfer group.
+        val todayDisplayTxs = timelineTransferRows(todayTxs, todayValidTransferGroups)
         val overdueCount = validInsts.fold(0L) { total, inst ->
             saturatingAdd(total, overdueInstallmentCount(
                 inst.firstDueTs, inst.intervalDays,
@@ -324,7 +326,7 @@ object NavMessages {
             val amt = compactToman(incomeToday.amount)
             val v = if (isSalary) pickVariant("home_salary", dayOfYear, listOf("حقوق $amt واریز شد", "$amt حقوق واریز شد"))
             else pickVariant("home_income", dayOfYear, listOf("$amt واریز شد", "$amt به حسابت اومد"))
-            val nToday = faNumS(todayTxs.size)
+            val nToday = faNumS(todayDisplayTxs.size)
             defs.add(
                 MsgDef(
                     if (isSalary) "home_salary" else "home_income",
@@ -335,9 +337,9 @@ object NavMessages {
             )
         }
 
-        if (todayTxs.isNotEmpty()) {
+        if (todayDisplayTxs.isNotEmpty()) {
             val nToday = faNumS(todayTxs.size)
-            val first = todayTxs.minByOrNull { it.ts }
+            val first = todayDisplayTxs.minByOrNull { it.ts }
             if (first != null && todayTxs.size == 1) {
                 val v = pickVariant("home_first_tx", dayOfYear, listOf("اولین تراکنش امروزته", "اولین تراکنش امروز ثبت شد"))
                 defs.add(MsgDef("home_first_tx", "tx", 7, false, v, "اولین تراکنش", "$nToday امروز", false))
@@ -375,7 +377,7 @@ object NavMessages {
                 }
             }
 
-            val last = todayTxs.maxByOrNull { it.ts }
+            val last = todayDisplayTxs.maxByOrNull { it.ts }
             if (last != null) {
                 val tName = shortName(last.note.split("·").firstOrNull()?.trim().orEmpty().ifEmpty { "تراکنش" })
                 val amt = compactToman(last.amount)
