@@ -12,7 +12,13 @@ import android.view.WindowManager
 import android.widget.EditText
 import android.widget.LinearLayout
 
-data class DialogField(val hint: String, val initial: String = "", val numeric: Boolean = false, val password: Boolean = false)
+data class DialogField(
+    val hint: String,
+    val initial: String = "",
+    val numeric: Boolean = false,
+    val password: Boolean = false,
+    val jalaliDatePicker: Boolean = false
+)
 
 private fun dialogBg(c: Context): GradientDrawable {
     val g = GradientDrawable()
@@ -246,6 +252,20 @@ fun Context.showNothingMultiInput(
     val edits = ArrayList<EditText>()
     for ((idx, f) in fieldList.withIndex()) {
         val et = makeField(ctx, f.hint, f.initial, f.numeric, false, f.password)
+        if (f.jalaliDatePicker && ctx is MainActivity) {
+            et.inputType = InputType.TYPE_NULL
+            et.isFocusable = false
+            et.isFocusableInTouchMode = false
+            et.showSoftInputOnFocus = false
+            et.isClickable = true
+            et.contentDescription = "انتخاب تاریخ با تقویم شمسی"
+            et.setOnClickListener {
+                val initialTs = System.currentTimeMillis()
+                ctx.showJalaliDatePicker(initialTs) { selected ->
+                    et.setText(Jalali.formatIso(selected).substringBefore(" "))
+                }
+            }
+        }
         fields.addView(et, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
