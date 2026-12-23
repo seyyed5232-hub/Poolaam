@@ -101,15 +101,7 @@ internal object TransactionCategoryManagementSheet {
                 body.addView(label("آیکون", 12f, Color.parseColor(MUTED), 500).apply {
                     setPadding(0, 0, 0, dp(act,8))
                 })
-                val iconSearch = EditText(act).apply {
-                    hint = "جستجوی آیکون‌ها"
-                    setTextColor(Color.WHITE); setHintTextColor(Color.parseColor(MUTED))
-                    textSize = 12f; inputType = InputType.TYPE_CLASS_TEXT
-                    background = bg(Color.parseColor(CARD), 10f)
-                    setPadding(dp(act,12), dp(act,9), dp(act,12), dp(act,9))
-                    layoutDirection = View.LAYOUT_DIRECTION_RTL
-                }
-                body.addView(iconSearch, LinearLayout.LayoutParams(-1, dp(act,42)).apply { bottomMargin = dp(act,9) })
+                // Reuse the category name field as the icon suggestion query.
                 val iconGrid = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_LTR }
                 body.addView(iconGrid, LinearLayout.LayoutParams(-1, -2))
                 fun renderIconGrid(query: String) {
@@ -120,23 +112,26 @@ internal object TransactionCategoryManagementSheet {
                             val cell = FrameLayout(act).apply {
                                 background = bg(Color.parseColor(if (selectedIcon == key) "#343434" else CARD), 9f)
                                 isClickable = true; isFocusable = true
-                                alpha = 0.65f; translationY = dp(act,3).toFloat()
+                                alpha = 0.82f
                                 setOnClickListener { selectedIcon = key; render() }
                                 addView(CategoryIconView(act, key), FrameLayout.LayoutParams(dp(act,22), dp(act,22), Gravity.CENTER))
                             }
                             row.addView(cell, LinearLayout.LayoutParams(0, dp(act,42), 1f).apply { leftMargin = dp(act,3); rightMargin = dp(act,3); bottomMargin = dp(act,6) })
-                            cell.animate().alpha(1f).translationY(0f).setDuration(150L).start()
+                            cell.animate().alpha(1f).setDuration(110L).start()
                         }
                         repeat(6 - group.size) { row.addView(View(act), LinearLayout.LayoutParams(0, dp(act,42), 1f)) }
                         iconGrid.addView(row)
                     }
                 }
-                iconSearch.addTextChangedListener(object : TextWatcher {
+                name.addTextChangedListener(object : TextWatcher {
                     override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-                    override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { renderIconGrid(s?.toString().orEmpty()) }
+                    override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                        draftName = s?.toString().orEmpty()
+                        renderIconGrid(draftName)
+                    }
                     override fun afterTextChanged(s: Editable?) {}
                 })
-                renderIconGrid("")
+                renderIconGrid(draftName)
                 body.addView(label("ذخیره", 14f, Color.BLACK, 600).apply {
                     gravity = Gravity.CENTER
                     background = bg(Color.WHITE)
