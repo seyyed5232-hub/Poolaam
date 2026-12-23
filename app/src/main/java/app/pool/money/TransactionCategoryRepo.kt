@@ -57,6 +57,27 @@ internal fun replaceTransactionNoteCategory(note: String, categoryName: String):
 internal fun isValidCategoryIconKey(iconKey: String): Boolean =
     iconKey in TransactionCategoryRepo.availableIconKeys
 
+internal fun transactionCategorySchemaStatements(): List<String> = listOf(
+    "CREATE TABLE IF NOT EXISTS tx_categories (" +
+        "id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL COLLATE NOCASE, " +
+        "icon_key TEXT NOT NULL DEFAULT 'shapes', kind TEXT NOT NULL DEFAULT 'expense', " +
+        "parent_id INTEGER, sort_order INTEGER NOT NULL DEFAULT 0, " +
+        "archived INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL DEFAULT 0, " +
+        "UNIQUE(name,parent_id,kind))",
+    "CREATE TABLE IF NOT EXISTS tx_split_parts (" +
+        "id INTEGER PRIMARY KEY AUTOINCREMENT, tx_id INTEGER NOT NULL, " +
+        "amount INTEGER NOT NULL CHECK(amount>0), category_id INTEGER NOT NULL, " +
+        "subcategory_id INTEGER, note TEXT NOT NULL DEFAULT '', sort_order INTEGER NOT NULL DEFAULT 0)",
+    "CREATE INDEX IF NOT EXISTS tx_split_tx ON tx_split_parts(tx_id,sort_order,id)",
+    "CREATE INDEX IF NOT EXISTS tx_category_parent ON tx_categories(parent_id,sort_order,id)"
+)
+
+internal fun transactionCategoryOrphanCleanupSql(): String =
+    "DELETE FROM tx_split_parts WHERE tx_id NOT IN (SELECT id FROM tx)"
+
+internal fun legacyCategoryNameFromNote(note: String): String? =
+    note.split("·").getOrNull(1)?.trim()?.takeIf { it.isNotBlank() }
+
 object TransactionCategoryRepo {
     private fun db(c: Context) = Db.get(c).writableDatabase
 
@@ -95,22 +116,7 @@ object TransactionCategoryRepo {
         val d = db(c)
         d.beginTransaction()
         try {
-            d.execSQL(
-                "CREATE TABLE IF NOT EXISTS tx_categories (" +
-                    "id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL COLLATE NOCASE, " +
-                    "icon_key TEXT NOT NULL DEFAULT 'shapes', kind TEXT NOT NULL DEFAULT 'expense', " +
-                    "parent_id INTEGER, sort_order INTEGER NOT NULL DEFAULT 0, " +
-                    "archived INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL DEFAULT 0, " +
-                    "UNIQUE(name,parent_id,kind))"
-            )
-            d.execSQL(
-                "CREATE TABLE IF NOT EXISTS tx_split_parts (" +
-                    "id INTEGER PRIMARY KEY AUTOINCREMENT, tx_id INTEGER NOT NULL, " +
-                    "amount INTEGER NOT NULL CHECK(amount>0), category_id INTEGER NOT NULL, " +
-                    "subcategory_id INTEGER, note TEXT NOT NULL DEFAULT '', sort_order INTEGER NOT NULL DEFAULT 0)"
-            )
-            d.execSQL("CREATE INDEX IF NOT EXISTS tx_split_tx ON tx_split_parts(tx_id,sort_order,id)")
-            d.execSQL("CREATE INDEX IF NOT EXISTS tx_category_parent ON tx_categories(parent_id,sort_order,id)")
+            transactionCategorySchemaStatements().forEach(d::execSQL)
             fun ensureMetaColumn(name: String, declaration: String) {
                 val exists = d.rawQuery("PRAGMA table_info(tx_meta)", null).use { cur ->
                     var found = false
@@ -148,9 +154,8 @@ object TransactionCategoryRepo {
                 d.rawQuery("SELECT id,note,type FROM tx ORDER BY id", null).use { cur ->
                     while (cur.moveToNext()) {
                         val note = cur.getString(1).orEmpty()
-                        val parts = note.split("·").map { it.trim() }
-                        val name = parts.getOrNull(1).orEmpty()
-                        if (name.isNotBlank()) legacy.add(cur.getLong(0) to (name + "|" + cur.getString(2)))
+                        val name = legacyCategoryNameFromNote(note)
+                        if (name != null) legacy.add(cur.getLong(0) to (name + "|" + cur.getString(2)))
                     }
                 }
                 legacy.forEach { (txId, encoded) ->
@@ -166,7 +171,7 @@ object TransactionCategoryRepo {
                 }
                 d.execSQL("INSERT OR IGNORE INTO tx_category_migrations(migration_key) VALUES('legacy_note_categories_v1')")
             }
-            d.execSQL("DELETE FROM tx_split_parts WHERE tx_id NOT IN (SELECT id FROM tx)")
+            d.execSQL(transactionCategoryOrphanCleanupSql())
             d.setTransactionSuccessful()
         } finally {
             d.endTransaction()
