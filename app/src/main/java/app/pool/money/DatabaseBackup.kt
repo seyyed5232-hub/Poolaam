@@ -3,7 +3,6 @@ package app.pool.money
 import android.content.Context
 import android.net.Uri
 import android.database.sqlite.SQLiteDatabase
-import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -14,11 +13,16 @@ import java.util.Properties
 /**
  * Plain SQLite full-database backups. Files remain directly inspectable and recoverable.
  */
+internal fun restoreTargetMatchesExpectedHash(
+    targetIsValid: Boolean,
+    expectedHash: String?,
+    actualHash: String?
+): Boolean = targetIsValid && !expectedHash.isNullOrBlank() && expectedHash == actualHash
+
 internal object DatabaseBackup {
     private const val DATABASE_NAME = "pool.db"
     private const val PENDING_NAME = "poolaam_restore.pending"
     private const val PREPARED_NAME = "poolaam_restore.prepared"
-    private const val MAGIC = "POOLBK02"
     private const val FORMAT_VERSION = 2
     private const val CURRENT_DB_VERSION = 4
     private const val PREFS = "poolaam_backup_restore"
@@ -177,11 +181,16 @@ internal object DatabaseBackup {
                 pendingMeta.delete()
                 if (prefs.getString("restore_status", null) == "in_progress") {
                     val previousIds = prefs.getString("restore_old_ids", "").orEmpty()
-                    if (target.isFile && runCatching { validateDatabase(target) }.isSuccess) {
+                    val targetValid = target.isFile && runCatching { validateDatabase(target) }.isSuccess
+                    val expectedHash = prefs.getString("restore_expected_hash", null)
+                    val actualHash = if (target.isFile) runCatching { sha256(target) }.getOrNull() else null
+                    if (restoreTargetMatchesExpectedHash(targetValid, expectedHash, actualHash)) {
                         prefs.edit().putString("restore_status", "success")
                             .putString("restore_old_ids", previousIds).commit()
                     } else {
-                        prefs.edit().putString("restore_status", "failed").commit()
+                        prefs.edit().putString("restore_status", "failed")
+                            .remove("restore_old_ids")
+                            .remove("restore_expected_hash").commit()
                     }
                 }
                 return
@@ -222,8 +231,10 @@ internal object DatabaseBackup {
                 prefs.getString("restore_old_ids", "").orEmpty()
                     .split(",").mapNotNull { it.toLongOrNull() }.filter { it > 0L }.toSet()
             } else runCatching { readInstallmentIds(target) }.getOrDefault(emptySet())
-            prefs.edit().putString("restore_status", "in_progress")
-                .putString("restore_old_ids", oldIds.joinToString(",")).commit()
+            val stateSaved = prefs.edit().putString("restore_status", "in_progress")
+                .putString("restore_old_ids", oldIds.joinToString(","))
+                .putString("restore_expected_hash", expectedHash).commit()
+            if (!stateSaved) throw IOException("Cannot persist restore recovery state")
             target.parentFile?.let {
                 if (!it.exists() && !it.mkdirs()) throw IOException("Cannot create database directory")
             }
@@ -268,6 +279,7 @@ internal object DatabaseBackup {
             prefs.edit()
                 .putString("restore_status", "failed")
                 .remove("restore_old_ids")
+                .remove("restore_expected_hash")
                 .commit()
         } finally {
             // Never leave an orphan rollback as the only copy without attempting recovery.
@@ -280,7 +292,7 @@ internal object DatabaseBackup {
         val status = prefs.getString("restore_status", null) ?: return null
         val ids = prefs.getString("restore_old_ids", "").orEmpty()
             .split(",").mapNotNull { it.toLongOrNull() }.filter { it > 0L }.toSet()
-        prefs.edit().remove("restore_status").remove("restore_old_ids").apply()
+        prefs.edit().remove("restore_status").remove("restore_old_ids").remove("restore_expected_hash").apply()
         return RestoreResult(status, ids)
     }
 
