@@ -265,9 +265,10 @@ object TransactionCategoryRepo {
             iconKey !in availableIconKeys) return false
         val d = db(c)
         val duplicate = d.rawQuery(
-            "SELECT 1 FROM tx_categories WHERE name=? COLLATE NOCASE AND parent_id IS NULL " +
+            "SELECT 1 FROM tx_categories WHERE name=? COLLATE NOCASE " +
+                "AND parent_id IS (SELECT parent_id FROM tx_categories WHERE id=?) " +
                 "AND kind=(SELECT kind FROM tx_categories WHERE id=?) AND id<>? AND archived=0",
-            arrayOf(clean, id.toString(), id.toString())
+            arrayOf(clean, id.toString(), id.toString(), id.toString())
         ).use { it.moveToFirst() }
         if (duplicate) return false
         val values = ContentValues().apply { put("name", clean); put("icon_key", iconKey) }
@@ -298,6 +299,12 @@ object TransactionCategoryRepo {
             arrayOf(newParentId.toString(), subcategoryId.toString())
         ).use { it.moveToFirst() }
         if (!valid) return false
+        val duplicate = d.rawQuery(
+            "SELECT 1 FROM tx_categories child JOIN tx_categories other ON other.parent_id=? " +
+                "WHERE child.id=? AND other.id<>child.id AND other.name=child.name COLLATE NOCASE AND other.archived=0",
+            arrayOf(newParentId.toString(), subcategoryId.toString())
+        ).use { it.moveToFirst() }
+        if (duplicate) return false
         return d.update("tx_categories", ContentValues().apply { put("parent_id", newParentId) },
             "id=?", arrayOf(subcategoryId.toString())) == 1
     }
