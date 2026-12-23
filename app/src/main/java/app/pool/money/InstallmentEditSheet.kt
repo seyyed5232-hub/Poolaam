@@ -130,7 +130,7 @@ internal fun MainActivity.showInstallmentEditSheet(
     header.addView(headerText,LinearLayout.LayoutParams(-1,-2))
     body.addView(header)
 
-    val amountRow=LinearLayout(act).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_RTL; gravity=Gravity.RIGHT or Gravity.CENTER_VERTICAL; setPadding(0,esDp(act,18),0,0) }
+    val amountRow=LinearLayout(act).apply { orientation=LinearLayout.HORIZONTAL; layoutDirection=View.LAYOUT_DIRECTION_LTR; gravity=Gravity.RIGHT or Gravity.CENTER_VERTICAL; setPadding(0,esDp(act,18),0,0) }
     val amount=EditText(this).apply {
         setText(inst?.instAmount?.toString() ?: "")
         setTextColor(white)
@@ -155,14 +155,14 @@ internal fun MainActivity.showInstallmentEditSheet(
     val dueDateText=esText(act,faDateWithoutYear(dueTs),13f,muted).apply { gravity=Gravity.CENTER }
     val currencyMetaRow=LinearLayout(act).apply {
         orientation=LinearLayout.HORIZONTAL
-        layoutDirection=View.LAYOUT_DIRECTION_RTL
+        layoutDirection=View.LAYOUT_DIRECTION_LTR
         gravity=Gravity.CENTER_VERTICAL
-        // Keep the date directly beside تومان, rather than at the far edge of the amount row.
-        addView(currencyText,LinearLayout.LayoutParams(-2,-1))
+        // LTR child order is explicit: date · تومان, so تومان is nearest to the amount.
+        addView(dueDateText,LinearLayout.LayoutParams(-2,-1))
         addView(dateSeparator,LinearLayout.LayoutParams(-2,-1).apply {
             marginStart=esDp(act,6); marginEnd=esDp(act,6)
         })
-        addView(dueDateText,LinearLayout.LayoutParams(-2,-1))
+        addView(currencyText,LinearLayout.LayoutParams(-2,-1))
     }
     val amountInputArea=LinearLayout(act).apply {
         orientation=LinearLayout.VERTICAL
@@ -180,8 +180,9 @@ internal fun MainActivity.showInstallmentEditSheet(
     amount.minWidth=esDp(act,88)
     amountInputArea.minimumWidth=esDp(act,88)
     amountInputArea.addView(amount,LinearLayout.LayoutParams(-2,0,1f))
-    amountRow.addView(amountInputArea,LinearLayout.LayoutParams(-2,esDp(act,if(isNew) 64 else 78)))
+    // LTR parent with right alignment: amount is the rightmost item, followed by تومان · date.
     amountRow.addView(currencyMetaRow,LinearLayout.LayoutParams(-2,esDp(act,if(isNew) 64 else 78)))
+    amountRow.addView(amountInputArea,LinearLayout.LayoutParams(-2,esDp(act,if(isNew) 64 else 78)))
     // Match actual text baselines rather than relying on bottom gravity or visual offsets.
     amountRow.addOnLayoutChangeListener { _,_,_,_,_,_,_,_,_ ->
         if (amount.baseline >= 0) {
