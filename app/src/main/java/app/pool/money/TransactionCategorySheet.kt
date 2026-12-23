@@ -44,9 +44,9 @@ internal object TransactionCategorySheet {
         fun label(value: String, size: Float, color: Int = Color.WHITE, weight: Int = 400) =
             act.txt(value, size, color, weight)
         fun finish(parent: TransactionCategory, child: TransactionCategory?) {
-            dlg.dismiss() 
+            dlg.dismiss()
             try {
-                    onPicked(parent, child)
+                onPicked(parent, child)
             } catch (t: Throwable) {
                 android.util.Log.e("CATEGORY_PICKER", "Applying selected category failed", t)
                 val frame = t.stackTrace.firstOrNull { it.className.startsWith("app.pool.money.") }
@@ -66,7 +66,7 @@ internal object TransactionCategorySheet {
                 }
                 setPadding(dp(act,20), dp(act,12), dp(act,20), dp(act,28))
             }
-            root.onDismissRequest = { dlg.dismissSmoothSheet() }
+            root.onDismissRequest = { dlg.dismiss() }
             root.addView(FrameLayout(act).apply {
                 addView(View(act).apply { background = bg(Color.parseColor("#444444"), 2f) },
                     FrameLayout.LayoutParams(dp(act,32), dp(act,3), Gravity.CENTER))
