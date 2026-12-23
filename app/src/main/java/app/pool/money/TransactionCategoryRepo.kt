@@ -345,10 +345,10 @@ object TransactionCategoryRepo {
         if (clean.isBlank() || clean.length > 36 || clean.contains("·") ||
             kind !in listOf("expense", "income") || !isValidCategoryIconKey(safeIconKey)) return -1L
         val duplicate = if (parentId == null) {
-            db(c).rawQuery("SELECT 1 FROM tx_categories WHERE name=? COLLATE NOCASE AND parent_id IS NULL AND kind=? AND archived=0",
+            db(c).rawQuery("SELECT 1 FROM tx_categories WHERE name=? COLLATE NOCASE AND parent_id IS NULL AND kind=?",
                 arrayOf(clean, kind)).use { it.moveToFirst() }
         } else {
-            db(c).rawQuery("SELECT 1 FROM tx_categories WHERE name=? COLLATE NOCASE AND parent_id=? AND archived=0",
+            db(c).rawQuery("SELECT 1 FROM tx_categories WHERE name=? COLLATE NOCASE AND parent_id=?",
                 arrayOf(clean, parentId.toString())).use { it.moveToFirst() }
         }
         if (duplicate) return -1L
@@ -437,7 +437,7 @@ object TransactionCategoryRepo {
         if (!valid) return false
         val duplicate = d.rawQuery(
             "SELECT 1 FROM tx_categories child JOIN tx_categories other ON other.parent_id=? " +
-                "WHERE child.id=? AND other.id<>child.id AND other.name=child.name COLLATE NOCASE AND other.archived=0",
+                "WHERE child.id=? AND other.id<>child.id AND other.name=child.name COLLATE NOCASE",
             arrayOf(newParentId.toString(), subcategoryId.toString())
         ).use { it.moveToFirst() }
         if (duplicate) return false
