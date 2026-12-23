@@ -35,7 +35,7 @@ object Notifier {
         val k = code(id)
         val open = PendingIntent.getActivity(c, k, openIntent(c, id), flags)
         val b = Notification.Builder(c, CH)
-            .setSmallIcon(android.R.drawable.stat_notify_more)
+            .setSmallIcon(R.drawable.ic_stat_poolaam)
             .setContentTitle(title)
             .setContentText(body)
             .setContentIntent(open)
