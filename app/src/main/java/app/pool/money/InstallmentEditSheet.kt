@@ -781,7 +781,7 @@ internal fun MainActivity.showInstallmentEditSheet(
     }
     save.text = if(isNew) "ثبت قسط" else "ذخیره تغییرات"
     delete.visibility = if(isNew) View.GONE else View.VISIBLE
-    footer.addView(save,LinearLayout.LayoutParams(0,esDp(act,54),1.5f).apply { marginEnd=esDp(act,6) })
+    footer.addView(save,LinearLayout.LayoutParams(0,esDp(act,54),1f).apply { marginEnd=esDp(act,6) })
     footer.addView(delete,LinearLayout.LayoutParams(0,esDp(act,54),1f).apply { marginStart=esDp(act,6) })
     root.addView(footer)
 
