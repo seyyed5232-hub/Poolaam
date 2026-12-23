@@ -175,7 +175,7 @@ internal object SplitTransactionSheet {
                     setText(draft.amountText)
                     setTextColor(Color.WHITE); setHintTextColor(Color.parseColor(MUTED))
                     textSize = 14f
-                    inputType = InputType.TYPE_CLASS_NUMBER
+                    inputType = if (percentMode) InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL else InputType.TYPE_CLASS_NUMBER
                     background = bg(Color.parseColor("#242424"), 9f)
                     setPadding(dp(act,12), dp(act,9), dp(act,12), dp(act,9))
                     layoutDirection = View.LAYOUT_DIRECTION_RTL
