@@ -271,8 +271,8 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
             })
         }
     }
-    permissionSwitchRow("تنظیمات محدودشده اندروید", "وضعیت این گزینه فقط از تنظیمات خود اندروید قابل مشاهده و تغییر است", "lock", false) {
-        toast("این گزینه را در صفحه اطلاعات برنامه و از منوی تنظیمات محدودشده تغییر بده")
+    row("تنظیمات محدودشده اندروید", "lock", "برای فعال‌سازی، از تنظیمات اندروید اقدام کن") {
+        toast("از صفحه اطلاعات برنامه، منوی تنظیمات محدودشده را باز کن")
         startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
             data = Uri.parse("package:$packageName")
         })
