@@ -112,17 +112,18 @@ object TransactionCategoryRepo {
             ensureMetaColumn("category_id", "INTEGER")
             ensureMetaColumn("subcategory_id", "INTEGER")
 
-            val count = d.rawQuery("SELECT COUNT(*) FROM tx_categories WHERE parent_id IS NULL", null).use {
-                if (it.moveToFirst()) it.getInt(0) else 0
-            }
-            if (count == 0) {
-                val now = System.currentTimeMillis()
-                defaults.forEachIndexed { index, item ->
+            val now = System.currentTimeMillis()
+            defaults.forEachIndexed { index, item ->
+                val exists = d.rawQuery(
+                    "SELECT 1 FROM tx_categories WHERE name=? COLLATE NOCASE AND parent_id IS NULL AND kind=? LIMIT 1",
+                    arrayOf(item.first, item.third)
+                ).use { it.moveToFirst() }
+                if (!exists) {
                     val cv = ContentValues().apply {
                         put("name", item.first); put("icon_key", item.second)
                         put("kind", item.third); put("sort_order", index); put("created_at", now)
                     }
-                    d.insertWithOnConflict("tx_categories", null, cv, SQLiteDatabase.CONFLICT_IGNORE)
+                    d.insertOrThrow("tx_categories", null, cv)
                 }
             }
 
