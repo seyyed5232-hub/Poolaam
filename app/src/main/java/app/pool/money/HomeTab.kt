@@ -895,9 +895,9 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
                 // can route taps inconsistently when today's rows are rebuilt.
                 fun clearNestedClickTargets(view: View) {
                     if (view !== row) {
+                        view.setOnClickListener(null)
                         view.isClickable = false
                         view.isFocusable = false
-                        view.setOnClickListener(null)
                     }
                     if (view is android.view.ViewGroup) {
                         for (childIndex in 0 until view.childCount) {
