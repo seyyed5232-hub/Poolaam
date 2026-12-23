@@ -429,7 +429,8 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
 
     if (!isValidTransfer) {
         addDivider()
-        val initialCat = currentParts.getOrNull(1) ?: if (t.type == "in") "درآمد" else "سایر"
+        val savedCategory = TransactionCategoryRepo.selectionForTransaction(act, t.id)
+        val initialCat = savedCategory?.displayName ?: (currentParts.getOrNull(1) ?: if (t.type == "in") "درآمد" else "سایر")
         val catRow = LinearLayout(this)
         catRow.orientation = LinearLayout.HORIZONTAL
         catRow.gravity = Gravity.CENTER_VERTICAL
@@ -454,6 +455,21 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
         catValueTv = tv
         catIconView = ic
         catRow.addView(valueWrap)
+        catRow.isClickable = true
+        catRow.isFocusable = true
+        catRow.setOnClickListener {
+            TransactionCategorySheet.choose(act, if (t.type == "in") "income" else "expense") { category, subcategory ->
+                if (!TransactionCategoryRepo.assign(act, t.id, category.id, subcategory?.id)) {
+                    act.toast("ذخیره دسته‌بندی انجام نشد")
+                    return@choose
+                }
+                val updated = Repo.txById(act, t.id) ?: t
+                dlg.dismissSmoothSheet {
+                    act.showTxDetailsSheet(updated, accName)
+                    act.refresh(false)
+                }
+            }
+        }
         infoCard.addView(catRow)
 
         val itemsRaw = currentParts.getOrNull(2) ?: ""
@@ -768,33 +784,6 @@ internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
     actionsRow.orientation = LinearLayout.HORIZONTAL
     actionsRow.gravity = Gravity.CENTER_VERTICAL
     actionsRow.layoutDirection = View.LAYOUT_DIRECTION_RTL
-
-    val editBtn = txt("ویرایش دسته", PoolTypography.BODY, NC.WHITE, 500).apply {
-        isSingleLine = true
-        gravity = Gravity.CENTER
-        background = roundBg(Color.parseColor("#1A1A1A"), 0, 12)
-        setPadding(0, dp(act, 11), 0, dp(act, 11))
-        setOnClickListener {
-            TransactionCategorySheet.choose(act, if (t.type == "in") "income" else "expense") { category, subcategory ->
-                if (!TransactionCategoryRepo.assign(act, t.id, category.id, subcategory?.id)) {
-                    act.toast("ذخیره دسته‌بندی انجام نشد")
-                    return@choose
-                }
-                val updated = Repo.txById(act, t.id) ?: t
-                dlg.dismissSmoothSheet {
-                    act.showTxDetailsSheet(updated, accName)
-                    act.refresh(false)
-                }
-            }
-        }
-    }
-    // Transfers are represented by a linked pair and do not have an editable
-    // expense/income category. Keep this action off their details sheet.
-    if (!isValidTransfer && !hasSplit) {
-        actionsRow.addView(editBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-            leftMargin = dp(act, 5)
-        })
-    }
 
     val delBtn = txt("حذف تراکنش", PoolTypography.BODY, NC.RED, 500).apply {
         isSingleLine = true
