@@ -1,0 +1,203 @@
+package app.pool.money
+
+import android.app.Dialog
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
+import android.text.InputType
+import android.view.Gravity
+import android.view.View
+import android.view.Window
+import android.view.WindowManager
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+
+internal object TransactionCategorySheet {
+    private const val BG = "#121212"
+    private const val CARD = "#1A1A1A"
+    private const val MUTED = "#858585"
+    private const val WHITE = "#FFFFFF"
+    private const val DIVIDER = "#262626"
+
+    fun choose(
+        act: MainActivity,
+        kind: String,
+        onPicked: (TransactionCategory, TransactionCategory?) -> Unit
+    ) {
+        TransactionCategoryRepo.ensure(act)
+        val dlg = Dialog(act)
+        dlg.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        var createParent: TransactionCategory? = null
+        var createMode = false
+        var selectedIcon = "shapes"
+        var selectedParent: TransactionCategory? = null
+
+        fun bg(color: Int, radius: Float = 12f) = GradientDrawable().apply {
+            setColor(color); cornerRadius = dp(act, radius)
+        }
+        fun label(value: String, size: Float, color: Int = Color.WHITE, weight: Int = 400) =
+            act.txt(value, size, color, weight)
+        fun finish(parent: TransactionCategory, child: TransactionCategory?) {
+            dlg.dismissSmoothSheet { onPicked(parent, child) }
+        }
+
+        fun render() {
+            val root = SwipeDismissSheetLayout(act).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutDirection = View.LAYOUT_DIRECTION_RTL
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor(BG))
+                    cornerRadii = floatArrayOf(dp(act,24f),dp(act,24f),dp(act,24f),dp(act,24f),0f,0f,0f,0f)
+                }
+                setPadding(dp(act,20), dp(act,12), dp(act,20), dp(act,28))
+            }
+            root.onDismissRequest = { dlg.dismissSmoothSheet() }
+            root.addView(FrameLayout(act).apply {
+                addView(View(act).apply { background = bg(Color.parseColor("#444444"), 2f) },
+                    FrameLayout.LayoutParams(dp(act,32), dp(act,3), Gravity.CENTER))
+            }, LinearLayout.LayoutParams(-1, dp(act,14)))
+
+            val title = when {
+                createMode && createParent != null -> "افزودن زیردسته"
+                createMode -> "افزودن دسته‌بندی"
+                selectedParent != null -> "انتخاب زیردسته"
+                else -> "انتخاب دسته‌بندی"
+            }
+            root.addView(label(title, 17f, Color.WHITE, 600).apply {
+                gravity = Gravity.CENTER
+                setPadding(0, dp(act,7), 0, dp(act,14))
+            })
+
+            val scroll = ScrollView(act).apply { isFillViewport = false }
+            val body = LinearLayout(act).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutDirection = View.LAYOUT_DIRECTION_RTL
+            }
+            scroll.addView(body)
+            root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+
+            fun line() = View(act).apply { setBackgroundColor(Color.parseColor(DIVIDER)) }
+            fun actionRow(text: String, iconKey: String, onClick: () -> Unit) {
+                val row = LinearLayout(act).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    layoutDirection = View.LAYOUT_DIRECTION_RTL
+                    setPadding(dp(act,10), dp(act,9), dp(act,10), dp(act,9))
+                    background = bg(Color.parseColor(CARD), 12f)
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener { onClick() }
+                }
+                row.addView(label(text, 14f, Color.WHITE, 500), LinearLayout.LayoutParams(0, -2, 1f))
+                val iconBox = FrameLayout(act).apply {
+                    background = bg(Color.parseColor("#292929"), 9f)
+                    addView(CategoryIconView(act, iconKey), FrameLayout.LayoutParams(dp(act,22), dp(act,22), Gravity.CENTER))
+                }
+                row.addView(iconBox, LinearLayout.LayoutParams(dp(act,40), dp(act,40)))
+                body.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(act,7) })
+            }
+
+            if (createMode) {
+                val name = EditText(act).apply {
+                    hint = if (createParent == null) "نام دسته‌بندی" else "نام زیردسته"
+                    setTextColor(Color.WHITE); setHintTextColor(Color.parseColor(MUTED))
+                    textSize = 14f; inputType = InputType.TYPE_CLASS_TEXT
+                    background = bg(Color.parseColor(CARD), 12f)
+                    setPadding(dp(act,14), dp(act,12), dp(act,14), dp(act,12))
+                    layoutDirection = View.LAYOUT_DIRECTION_RTL
+                }
+                body.addView(name, LinearLayout.LayoutParams(-1, dp(act,50)).apply { bottomMargin = dp(act,12) })
+                body.addView(label("انتخاب آیکون", 12f, Color.parseColor(MUTED), 500).apply {
+                    setPadding(0, 0, 0, dp(act,9))
+                })
+                val keys = TransactionCategoryRepo.availableIconKeys
+                keys.chunked(6).forEach { group ->
+                    val row = LinearLayout(act).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        layoutDirection = View.LAYOUT_DIRECTION_LTR
+                    }
+                    group.forEach { key ->
+                        val cell = FrameLayout(act).apply {
+                            background = bg(Color.parseColor(if (selectedIcon == key) "#343434" else CARD), 9f)
+                            isClickable = true
+                            isFocusable = true
+                            setOnClickListener { selectedIcon = key; render() }
+                            addView(CategoryIconView(act, key), FrameLayout.LayoutParams(dp(act,22), dp(act,22), Gravity.CENTER))
+                        }
+                        row.addView(cell, LinearLayout.LayoutParams(0, dp(act,44), 1f).apply {
+                            leftMargin = dp(act,3); rightMargin = dp(act,3); bottomMargin = dp(act,6)
+                        })
+                    }
+                    repeat(6 - group.size) { row.addView(View(act), LinearLayout.LayoutParams(0, dp(act,44), 1f)) }
+                    body.addView(row)
+                }
+                val save = label("ذخیره", 14f, Color.BLACK, 600).apply {
+                    gravity = Gravity.CENTER
+                    background = bg(Color.WHITE, 12f)
+                    setPadding(0, dp(act,13), 0, dp(act,13))
+                    setOnClickListener {
+                        val value = name.text.toString().trim()
+                        if (value.isBlank()) { act.toast("نام را وارد کن"); return@setOnClickListener }
+                        val id = if (createParent == null)
+                            TransactionCategoryRepo.addCategory(act, value, selectedIcon, kind)
+                        else TransactionCategoryRepo.addSubcategory(act, createParent!!.id, value, selectedIcon)
+                        if (id <= 0L) { act.toast("این نام قبلاً استفاده شده یا ذخیره نشد"); return@setOnClickListener }
+                        if (createParent == null) {
+                            val parent = TransactionCategoryRepo.categories(act, kind).firstOrNull { it.id == id }
+                            if (parent != null) finish(parent, null) else render()
+                        } else {
+                            val parent = createParent!!
+                            val child = TransactionCategoryRepo.subcategories(act, parent.id).firstOrNull { it.id == id }
+                            if (child != null) finish(parent, child) else render()
+                        }
+                    }
+                }
+                body.addView(save, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(act,12) })
+                val cancel = label("بازگشت", 13f, Color.parseColor(MUTED), 500).apply {
+                    gravity = Gravity.CENTER; setPadding(0, dp(act,12), 0, dp(act,5))
+                    setOnClickListener { createMode = false; render() }
+                }
+                body.addView(cancel)
+            } else if (selectedParent != null) {
+                val parent = selectedParent!!
+                actionRow("بدون زیردسته", parent.iconKey) { finish(parent, null) }
+                TransactionCategoryRepo.subcategories(act, parent.id).forEach { child ->
+                    actionRow(child.name, child.iconKey) { finish(parent, child) }
+                }
+                actionRow("افزودن زیردسته", "plus") {
+                    createParent = parent; createMode = true; selectedIcon = "shapes"; render()
+                }
+                label("انتخاب دسته دیگر", 12f, Color.parseColor(MUTED), 500).apply {
+                    gravity = Gravity.CENTER; setPadding(0, dp(act,13), 0, dp(act,8))
+                    setOnClickListener { selectedParent = null; render() }
+                }.also { body.addView(it, LinearLayout.LayoutParams(-1, -2)) }
+            } else {
+                TransactionCategoryRepo.categories(act, kind).forEach { category ->
+                    actionRow(category.name, category.iconKey) {
+                        val children = TransactionCategoryRepo.subcategories(act, category.id)
+                        if (children.isEmpty()) finish(category, null)
+                        else { selectedParent = category; render() }
+                    }
+                }
+                actionRow("افزودن دسته‌بندی", "plus") {
+                    createParent = null; createMode = true; selectedIcon = "shapes"; render()
+                }
+            }
+
+            dlg.setContentView(root)
+            dlg.window?.apply {
+                setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+                setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
+                setGravity(Gravity.BOTTOM)
+                addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                attributes = attributes.apply { dimAmount = 0.65f }
+            }
+        }
+
+        render()
+        dlg.showSmoothSheet()
+    }
+}
