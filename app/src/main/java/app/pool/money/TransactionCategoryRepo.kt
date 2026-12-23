@@ -381,7 +381,7 @@ object TransactionCategoryRepo {
         val duplicate = d.rawQuery(
             "SELECT 1 FROM tx_categories WHERE name=? COLLATE NOCASE " +
                 "AND parent_id IS (SELECT parent_id FROM tx_categories WHERE id=?) " +
-                "AND kind=(SELECT kind FROM tx_categories WHERE id=?) AND id<>? AND archived=0",
+                "AND kind=(SELECT kind FROM tx_categories WHERE id=?) AND id<>?",
             arrayOf(clean, id.toString(), id.toString(), id.toString())
         ).use { it.moveToFirst() }
         if (duplicate) return false
