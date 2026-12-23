@@ -289,8 +289,8 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
             if (choice == 0) chooseBackupDestination() else chooseBackupSource()
         }
     }
-    row("خروجی اکسل", "download", "در حال آماده‌سازی") {
-        toast("این قابلیت هنوز پیاده‌سازی نشده است")
+    row("خروجی اکسل", "download", "خروجی اطلاعات مالی در فایل Excel با امکان تعیین بازه تاریخ") {
+        chooseExcelDestination()
     }
 
     sectionTitle("امنیت")
