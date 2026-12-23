@@ -403,7 +403,7 @@ internal fun MainActivity.buildInstallmentHistory(c: LinearLayout) {
             addView(sortButton, FrameLayout.LayoutParams(-1, -1))
             addView(sortIndicator, FrameLayout.LayoutParams(
                 historyDp(this@buildInstallmentHistory, 7f), historyDp(this@buildInstallmentHistory, 7f),
-                Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                Gravity.TOP or Gravity.RIGHT
             ).apply { topMargin = -historyDp(this@buildInstallmentHistory, 4f) })
         }
         addView(sortContainer, LinearLayout.LayoutParams(historyDp(this@buildInstallmentHistory, 36f), historyDp(this@buildInstallmentHistory, 32f)))
