@@ -516,46 +516,6 @@ internal class ReportScreen(private val act: MainActivity) {
             layoutDirection = View.LAYOUT_DIRECTION_RTL
         }
 
-        val flowSwitch = LinearLayout(act).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-            gravity = Gravity.CENTER
-            setPadding(0, dp(act, 8), 0, dp(act, 2))
-        }
-        fun addFlowOption(flow: ReportFlow, label: String) {
-            val selected = ReportState.flow == flow
-            val option = TextView(act).apply {
-                text = label
-                gravity = Gravity.CENTER
-                textSize = ReportTokens.chipSize
-                typeface = act.fontText(if (selected) 600 else 400)
-                setTextColor(if (selected) ReportTokens.text else ReportTokens.muted)
-                background = roundBg(
-                    if (selected) Color.parseColor("#292929") else ReportTokens.chip,
-                    if (selected) ReportTokens.red else 0,
-                    10
-                )
-                setPadding(dp(act, 18), dp(act, 8), dp(act, 18), dp(act, 8))
-                setOnClickListener {
-                    if (ReportState.flow != flow) {
-                        ReportState.flow = flow
-                        ReportState.selectedCategory = -1
-                        ReportState.selectedRow = -1
-                        renderContent(true)
-                    }
-                }
-            }
-            flowSwitch.addView(option, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                marginStart = dp(act, 4)
-                marginEnd = dp(act, 4)
-            })
-        }
-        addFlowOption(ReportFlow.EXPENSE, "مخارج")
-        addFlowOption(ReportFlow.INCOME, "درآمدها")
-        content.addView(flowSwitch, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(act, 8) })
-
         val heroLbl = TextView(act).apply {
             setTextColor(ReportTokens.muted)
             textSize = ReportTokens.heroLabelSize
@@ -574,7 +534,51 @@ internal class ReportScreen(private val act: MainActivity) {
             gravity = Gravity.RIGHT
             setPadding(0, dp(act, 2), 0, dp(act, 2))
         }
-        content.addView(heroNum, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+
+        // Compact two-way flow selector sits beside the amount, not as a full-width row.
+        val flowSwitch = LinearLayout(act).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            gravity = Gravity.CENTER
+            background = roundBg(ReportTokens.chip, 0, 10)
+            setPadding(dp(act, 3), dp(act, 3), dp(act, 3), dp(act, 3))
+        }
+        fun addFlowOption(flow: ReportFlow, label: String) {
+            val selected = ReportState.flow == flow
+            val option = TextView(act).apply {
+                text = label
+                gravity = Gravity.CENTER
+                textSize = 10.5f
+                typeface = act.fontText(if (selected) 600 else 400)
+                setTextColor(if (selected) ReportTokens.text else ReportTokens.muted)
+                background = if (selected) roundBg(Color.parseColor("#292929"), ReportTokens.red, 7) else null
+                setPadding(dp(act, 5), 0, dp(act, 5), 0)
+                setOnClickListener {
+                    if (ReportState.flow != flow) {
+                        ReportState.flow = flow
+                        ReportState.selectedCategory = -1
+                        ReportState.selectedRow = -1
+                        renderContent(true)
+                    }
+                }
+            }
+            flowSwitch.addView(option, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(act, 25)
+            ))
+        }
+        addFlowOption(ReportFlow.EXPENSE, "خرج")
+        addFlowOption(ReportFlow.INCOME, "درآمد")
+
+        val heroRow = LinearLayout(act).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        heroRow.addView(heroNum, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        heroRow.addView(flowSwitch, LinearLayout.LayoutParams(dp(act, 76), dp(act, 56)).apply {
+            marginStart = dp(act, 8)
+        })
+        content.addView(heroRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
         val heroSub = TextView(act).apply {
             setTextColor(ReportTokens.muted)
