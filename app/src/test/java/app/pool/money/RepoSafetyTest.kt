@@ -263,6 +263,41 @@ class RepoSafetyTest {
     }
 
     @Test
+    fun opening_balance_is_a_separate_time_anchor_and_does_not_count_old_sms_history() {
+        val oldExpense = tx(1, 10, 100, "out", 50_000, status = "saved")
+        val oldIncome = tx(2, 10, 200, "in", 20_000, status = "saved")
+        val afterOpening = tx(3, 10, 1_200, "out", 7_000, status = "saved")
+        assertEquals(93_000L, accountBalanceFromTransactions(
+            listOf(oldExpense, oldIncome, afterOpening), openingBalance = 100_000L, openingBalanceTs = 1_000L
+        ))
+    }
+
+    @Test
+    fun newer_sms_balance_snapshot_supersedes_opening_balance() {
+        val smsAnchor = tx(2, 10, 1_500L, "out", 1_000L, status = "saved").copy(balance = 80_000L)
+        val afterSms = tx(3, 10, 1_600L, "out", 5_000L, status = "saved")
+        assertEquals(75_000L, accountBalanceFromTransactions(
+            listOf(smsAnchor, afterSms), openingBalance = 100_000L, openingBalanceTs = 1_000L
+        ))
+    }
+
+    @Test
+    fun opening_balance_migration_adds_only_missing_columns_and_preserves_existing_schema() {
+        assertEquals(
+            listOf(
+                "ALTER TABLE accounts ADD COLUMN opening_balance INTEGER",
+                "ALTER TABLE accounts ADD COLUMN opening_balance_ts INTEGER"
+            ),
+            accountOpeningBalanceMigrationStatements(4, setOf("id", "name", "sender", "hint"))
+        )
+        assertEquals(
+            listOf("ALTER TABLE accounts ADD COLUMN opening_balance_ts INTEGER"),
+            accountOpeningBalanceMigrationStatements(4, setOf("id", "name", "sender", "hint", "opening_balance"))
+        )
+        assertTrue(accountOpeningBalanceMigrationStatements(5, emptySet()).isEmpty())
+    }
+
+    @Test
     fun account_balance_saturates_when_saved_transactions_exceed_long_range() {
         val first = tx(1, 10, 100, "in", Long.MAX_VALUE - 5L, status = "saved")
         val second = tx(2, 10, 200, "in", 10L, status = "saved")
