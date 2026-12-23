@@ -91,11 +91,12 @@ internal object SplitTransactionSheet {
             val fraction = bps % 100
             return if (fraction == 0) faNumS(whole) else faNumS(whole) + "." + faNumS(fraction).padStart(2, '۰')
         }
-        fun currentSum(): Long {
+        fun currentSum(): Long? {
             var sum = 0L
             drafts.forEach { draft ->
                 val value = parseAmount(draft.amountText) ?: return@forEach
-                if (Long.MAX_VALUE - sum >= value) sum += value else return Long.MAX_VALUE
+                if (Long.MAX_VALUE - sum < value) return null
+                sum += value
             }
             return sum
         }
@@ -146,11 +147,17 @@ internal object SplitTransactionSheet {
 
             fun updateRemaining() {
                 if (!percentMode) {
-                    val remaining = tx.amount - currentSum()
-                    remainingLabel.text = "باقی‌مانده: " + Money.fmt(remaining) + " تومان"
-                    remainingLabel.setTextColor(Color.parseColor(
-                        if (remaining == 0L) "#62C995" else if (remaining < 0L) "#E56A6A" else "#FFFFFF"
-                    ))
+                    val sum = currentSum()
+                    if (sum == null) {
+                        remainingLabel.text = "مجموع مبالغ بیش از حد مجاز است"
+                        remainingLabel.setTextColor(Color.parseColor("#E56A6A"))
+                    } else {
+                        val remaining = tx.amount - sum
+                        remainingLabel.text = "باقی‌مانده: " + Money.fmt(remaining) + " تومان"
+                        remainingLabel.setTextColor(Color.parseColor(
+                            if (remaining == 0L) "#62C995" else if (remaining < 0L) "#E56A6A" else "#FFFFFF"
+                        ))
+                    }
                 } else {
                     val entered = drafts.map { parsePercentBps(it.amountText) ?: 0 }.sum()
                     val remaining = 10000 - entered
@@ -272,9 +279,10 @@ internal object SplitTransactionSheet {
                     if (percentMode != isPercent) {
                         if (isPercent) {
                             val amounts = drafts.map { parseAmount(it.amountText) ?: 0L }
-                            var sum = 0L
-                            amounts.forEach { if (Long.MAX_VALUE - sum >= it) sum += it }
-                            if (sum != tx.amount) { act.toast("ابتدا مجموع مبالغ را برابر مبلغ کل کن"); return@setOnClickListener }
+                            if (!isValidSplitAmountTotal(tx.amount, amounts)) {
+                                act.toast("ابتدا همه مبالغ را مثبت و مجموع را برابر مبلغ کل کن")
+                                return@setOnClickListener
+                            }
                             var used = 0
                             amounts.dropLast(1).forEachIndexed { index, amount ->
                                 val bp = BigDecimal.valueOf(amount).multiply(BigDecimal(10000))
