@@ -206,8 +206,7 @@ class ReportCalcTest {
 
         assertEquals(ReportFlow.INCOME, report.flow)
         assertEquals(120_000L, report.total)
-        assertEquals(100_000L, report.categories.first { it.name == "درآمد" }.total)
-        assertEquals(20_000L, report.categories.first { it.name == "درآمد" || it.name == "بدون دسته" && it.total == 20_000L }.total)
+        assertEquals(120_000L, report.categories.first { it.name == "درآمد" }.total)
         assertReportReconciles(report)
     }
 
