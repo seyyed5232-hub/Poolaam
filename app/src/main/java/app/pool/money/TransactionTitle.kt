@@ -14,7 +14,7 @@ internal fun transactionDefaultTitle(
     if (isValidTransfer) return "انتقال بین حساب‌ها"
     if (tx.raw == "manual") return if (tx.type == "in") "درآمد دستی" else "هزینه دستی"
 
-    val raw = tx.raw.lowercase()
+    val raw = tx.raw
         .replace('ي', 'ی')
         .replace('ك', 'ک')
         .replace('\u200c', ' ')
