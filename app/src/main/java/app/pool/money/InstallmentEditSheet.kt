@@ -149,7 +149,6 @@ internal fun MainActivity.showInstallmentEditSheet(
         orientation=LinearLayout.VERTICAL
         gravity=Gravity.CENTER_VERTICAL
         // Width is content-driven so the currency label can sit directly beside the value.
-        if(!isNew) addView(View(act).apply { setBackgroundColor(Color.rgb(82,82,82)) },LinearLayout.LayoutParams(-1,esDp(act,1)))
         isClickable=true
         setOnClickListener {
             amount.requestFocus()
