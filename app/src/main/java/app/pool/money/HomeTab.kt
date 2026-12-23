@@ -1480,6 +1480,10 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
             timeC.alpha = smooth.coerceIn(0f, 1f)
             timeC.scaleX = 0.97f + 0.03f * frac
             timeC.scaleY = 0.97f + 0.03f * frac
+            // The two account timelines overlap during the rail transition.
+            // Keep the visually dominant timeline above the fading one so its
+            // transaction rows receive taps; transparent views still intercept touch.
+            if (frac < 0.5f) timeF.bringToFront() else timeC.bringToFront()
         }
     }
 
