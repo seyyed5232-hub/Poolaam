@@ -77,7 +77,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         handleIntent(intent)
-        if (tab == 0) refresh(false) else updateNav(false)
+        if (tab == 0 || tab >= 3) refresh(false) else updateNav(false)
     }
 
     private fun handleIntent(i: Intent?) {
