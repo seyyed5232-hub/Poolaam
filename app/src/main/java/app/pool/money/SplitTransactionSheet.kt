@@ -219,7 +219,8 @@ internal object SplitTransactionSheet {
                     (draft.subcategoryName?.let { " / $it" } ?: "")
                 lateinit var categoryLabel: TextView
                 lateinit var categoryIcon: CategoryIconView
-                val category = LinearLayout(act).apply {
+                lateinit var categoryRow: LinearLayout
+                categoryRow = LinearLayout(act).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
                     layoutDirection = View.LAYOUT_DIRECTION_RTL
@@ -235,17 +236,17 @@ internal object SplitTransactionSheet {
                             draft.subcategoryId = child?.id
                             draft.subcategoryName = child?.name
                             categoryLabel.text = parent.name + (child?.let { " / ${it.name}" } ?: "")
-                            category.removeView(categoryIcon)
+                            categoryRow.removeView(categoryIcon)
                             categoryIcon = CategoryIconView(act, parent.iconKey)
-                            category.addView(categoryIcon, LinearLayout.LayoutParams(dp(act,22), dp(act,22)))
+                            categoryRow.addView(categoryIcon, LinearLayout.LayoutParams(dp(act,22), dp(act,22)))
                         }
                     }
                 }
                 categoryLabel = label(categoryText, 13f, Color.WHITE, 500)
-                category.addView(categoryLabel, LinearLayout.LayoutParams(0, -2, 1f))
+                categoryRow.addView(categoryLabel, LinearLayout.LayoutParams(0, -2, 1f))
                 categoryIcon = CategoryIconView(act, draft.categoryIconKey)
-                category.addView(categoryIcon, LinearLayout.LayoutParams(dp(act,22), dp(act,22)))
-                card.addView(category, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(act,8) })
+                categoryRow.addView(categoryIcon, LinearLayout.LayoutParams(dp(act,22), dp(act,22)))
+                card.addView(categoryRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(act,8) })
                 body.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(act,8) })
             }
 
