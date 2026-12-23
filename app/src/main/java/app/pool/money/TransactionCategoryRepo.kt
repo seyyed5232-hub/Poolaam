@@ -54,6 +54,9 @@ internal fun replaceTransactionNoteCategory(note: String, categoryName: String):
     return parts.joinToString(" · ")
 }
 
+internal fun isValidCategoryIconKey(iconKey: String): Boolean =
+    iconKey in TransactionCategoryRepo.availableIconKeys
+
 object TransactionCategoryRepo {
     private fun db(c: Context) = Db.get(c).writableDatabase
 
@@ -238,7 +241,8 @@ object TransactionCategoryRepo {
     private fun addCategoryRow(c: Context, name: String, iconKey: String, kind: String, parentId: Long?): Long {
         ensure(c)
         val clean = name.trim()
-        if (clean.isBlank() || clean.length > 36 || clean.contains("·") || kind !in listOf("expense", "income")) return -1L
+        if (clean.isBlank() || clean.length > 36 || clean.contains("·") ||
+            kind !in listOf("expense", "income") || !isValidCategoryIconKey(iconKey)) return -1L
         val duplicate = if (parentId == null) {
             db(c).rawQuery("SELECT 1 FROM tx_categories WHERE name=? COLLATE NOCASE AND parent_id IS NULL AND kind=? AND archived=0",
                 arrayOf(clean, kind)).use { it.moveToFirst() }
@@ -365,6 +369,12 @@ object TransactionCategoryRepo {
     fun assign(c: Context, txId: Long, categoryId: Long, subcategoryId: Long? = null): Boolean {
         ensure(c)
         val d = db(c)
+        // Never let a single-category assignment implicitly destroy explicit split allocations.
+        val hasSplit = d.rawQuery(
+            "SELECT 1 FROM tx_split_parts WHERE tx_id=? LIMIT 1",
+            arrayOf(txId.toString())
+        ).use { it.moveToFirst() }
+        if (hasSplit) return false
         val txType = d.rawQuery("SELECT type FROM tx WHERE id=?", arrayOf(txId.toString()))
             .use { if (it.moveToFirst()) it.getString(0) else null } ?: return false
         val expectedKind = if (txType == "in") "income" else "expense"
@@ -384,7 +394,6 @@ object TransactionCategoryRepo {
         val updatedNote = replaceTransactionNoteCategory(currentNote, categoryName)
         d.beginTransaction()
         try {
-            d.delete("tx_split_parts", "tx_id=?", arrayOf(txId.toString()))
             upsertTxMeta(d, txId, categoryId, subcategoryId)
             d.update("tx", ContentValues().apply { put("note", updatedNote) }, "id=?", arrayOf(txId.toString()))
             d.setTransactionSuccessful()
