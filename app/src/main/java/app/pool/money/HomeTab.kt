@@ -654,9 +654,10 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
 
     fun catOf(t: Tx): String {
         val parts = t.note.split("·").map { it.trim() }
-        if (parts.size >= 2) {
-            val cat = parts[1]
-            val itemsRaw = if (parts.size >= 3) parts[2] else ""
+        val savedSelection = TransactionCategoryRepo.selectionForTransaction(this, t.id)
+        val cat = savedSelection?.displayName ?: parts.getOrNull(1).orEmpty()
+        if (cat.isNotBlank()) {
+            val itemsRaw = parts.getOrNull(2).orEmpty()
             val itemsFmt = if (itemsRaw.isNotBlank()) {
                 val arr = itemsRaw.split(Regex("[،,]|\\s+و\\s+")).map { it.trim() }.filter { it.isNotEmpty() }
                 if (arr.size > 2) "${arr.take(2).joinToString("، ")} و ${arr.size - 2} مورد دیگه"
