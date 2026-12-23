@@ -344,7 +344,7 @@ internal fun MainActivity.showInstallmentEditSheet(
     val paidRow=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; addView(label("تعداد اقساط پرداخت‌شده","check"),LinearLayout.LayoutParams(0,-2,1f)); addView(stepper(paidVal,{paid=(paid-1).coerceAtLeast(0);paidVal.text=paid.toString();updateProgress()},{paid=(paid+1).coerceAtMost(total);paidVal.text=paid.toString();updateProgress()})); setPadding(0,esDp(act,10),0,esDp(act,10)) }
 
     val due=esText(act,initialDueText,14f,white).apply {
-        typeface=act.fontMono()
+        typeface=act.fontText(400)
         gravity=Gravity.LEFT or Gravity.CENTER_VERTICAL
         isClickable=true
         setOnClickListener {
