@@ -701,8 +701,35 @@ private fun MainActivity.showPersonEntryForm(claim: Boolean, entry: ExtraDb.Pers
         debt.setTextColor(if(!isClaim) Color.BLACK else LEDGER_MUTED)
         claimView.setTextColor(if(isClaim) Color.BLACK else LEDGER_MUTED)
     }
-    debt.setOnClickListener { isClaim=false; paintSwitch(); personPrompt?.text="به کی بدهکاری؟"; saveButton?.text="ثبت بدهی" }
-    claimView.setOnClickListener { isClaim=true; paintSwitch(); personPrompt?.text="کی بدهکاره؟"; saveButton?.text="ثبت طلب" }
+    fun selectPersonDirection(nextClaim: Boolean) {
+        if (isClaim == nextClaim) return
+        isClaim = nextClaim
+        paintSwitch()
+        val ease = android.view.animation.PathInterpolator(0.18f, 0.88f, 0.24f, 1f)
+        listOf(debt, claimView).forEach { button ->
+            button.animate().cancel()
+            button.alpha = 1f
+            button.scaleX = 1f
+            button.scaleY = 1f
+        }
+        val selected = if (isClaim) claimView else debt
+        selected.alpha = 0.78f
+        selected.scaleX = 0.98f
+        selected.scaleY = 0.98f
+        selected.animate().alpha(1f).scaleX(1f).scaleY(1f)
+            .setDuration(380L).setInterpolator(ease).start()
+        personPrompt?.let { prompt ->
+            prompt.animate().cancel()
+            prompt.text = if (isClaim) "کی بدهکاره؟" else "به کی بدهکاری؟"
+            prompt.alpha = 0f
+            prompt.translationY = ledgerDp(ctx, 4f).toFloat()
+            prompt.animate().alpha(1f).translationY(0f)
+                .setDuration(440L).setInterpolator(ease).start()
+        }
+        saveButton?.text = if (isClaim) "ثبت طلب" else "ثبت بدهی"
+    }
+    debt.setOnClickListener { selectPersonDirection(false) }
+    claimView.setOnClickListener { selectPersonDirection(true) }
     switch.addView(debt,LinearLayout.LayoutParams(0,ledgerDp(ctx,42f),1f))
     switch.addView(claimView,LinearLayout.LayoutParams(0,ledgerDp(ctx,42f),1f))
 
