@@ -883,6 +883,25 @@ internal class ReportScreen(private val act: MainActivity) {
         for (ci in catsToShow) for (tx in row.transactions.getOrNull(ci).orEmpty()) allTx.add(ci to tx)
         allTx.sortByDescending { it.second.amount }
 
+        // Load transaction explanations in batches so expanded report details do
+        // not issue one database query for every visible allocation.
+        val memoById = HashMap<Long, String>()
+        val reportTxIds = allTx.map { it.second.id }.distinct()
+        val memoDb = Db.get(act).readableDatabase
+        reportTxIds.chunked(800).forEach { batch ->
+            if (batch.isNotEmpty()) {
+                val placeholders = batch.joinToString(",") { "?" }
+                memoDb.rawQuery(
+                    "SELECT tx_id,memo FROM tx_meta WHERE tx_id IN ($placeholders)",
+                    batch.map { it.toString() }.toTypedArray()
+                ).use { cursor ->
+                    while (cursor.moveToNext()) {
+                        memoById[cursor.getLong(0)] = cursor.getString(1).orEmpty()
+                    }
+                }
+            }
+        }
+
         if (allTx.isEmpty()) {
             col.addView(TextView(act).apply {
                 text = "تراکنشی نیست"
@@ -906,7 +925,7 @@ internal class ReportScreen(private val act: MainActivity) {
             val subcategory = titleParts.getOrNull(1) ?: savedSelection?.subcategoryName
             val splitNote = titleParts.drop(2).joinToString(" · ")
             val legacyNote = tx.note.split("·").getOrNull(2).orEmpty().trim()
-            val detailText = listOf(subcategory, splitNote.ifBlank { legacyNote })
+            val detailText = listOf(subcategory, splitNote.ifBlank { legacyNote }, memoById[tx.id])
                 .filter { !it.isNullOrBlank() }.distinct().joinToString(" · ")
 
             val txWrap = LinearLayout(act).apply {
