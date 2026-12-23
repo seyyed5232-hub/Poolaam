@@ -126,7 +126,7 @@ class InstallmentReminderReceiver : BroadcastReceiver() {
         if (id < 0L || dueTs <= 0L || kind !in 0..2) return
         val inst = ExtraDb.insts(c).firstOrNull { it.id == id } ?: return
         // Editing or paying advances the due date, invalidating all older alarms.
-        if (!isInstallmentScheduleValid(inst) || inst.firstDueTs != dueTs || inst.paidCount >= inst.totalCount) return
+        if (!isInstallmentScheduleValid(inst) || !inst.active || inst.firstDueTs != dueTs || inst.paidCount >= inst.totalCount) return
         val enabled = when (kind) {
             0 -> inst.remindBefore
             1 -> inst.remindDue
