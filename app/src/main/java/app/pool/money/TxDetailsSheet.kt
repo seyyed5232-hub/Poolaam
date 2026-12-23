@@ -198,6 +198,7 @@ private class SwipeSheetLayout(c: Context) : LinearLayout(c) {
 }
 
 internal fun MainActivity.showTxDetailsSheet(t: Tx, accName: String) {
+    TransactionCategoryRepo.ensure(this)
     val act = this
     val transferPeer = t.groupId?.let { Repo.transferPeer(act, it, t.id) }
     val isValidTransfer = transferPeer != null
