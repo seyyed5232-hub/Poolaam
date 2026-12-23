@@ -34,7 +34,8 @@ internal object ReportState {
 
 private data class ReportTxMetadata(
     val categorySelections: Map<Long, TransactionCategorySelection>,
-    val memoById: Map<Long, String>
+    val memoById: Map<Long, String>,
+    val categoryIconKeys: Map<String, String>
 )
 
 private fun isMotionOff(c: Context): Boolean = try {
@@ -42,6 +43,10 @@ private fun isMotionOff(c: Context): Boolean = try {
 } catch (_: Throwable) { false }
 
 private fun fmtNum(n: Long): String = String.format(Locale.US, "%,d", n)
+
+private fun reportCategoryIconMapKey(parent: String?, child: String?): String =
+    "${parent.orEmpty().trim().lowercase(Locale.ROOT)}\u0000${child.orEmpty().trim().lowercase(Locale.ROOT)}"
+
 
 private fun faDigit(n: Long): String {
     val s = n.toString()
@@ -755,6 +760,26 @@ internal class ReportScreen(private val act: MainActivity) {
             }
         }
 
+        if (selectedCat !in d.categories.indices && ReportState.selectedRow < 0) {
+            val allPeriodTx = d.rows.flatMap { reportRow ->
+                reportRow.transactions.flatMapIndexed { categoryIndex, transactions ->
+                    transactions.map { categoryIndex to it }
+                }
+            }
+            if (allPeriodTx.isNotEmpty()) {
+                rowsCol.addView(TextView(act).apply {
+                    text = "همه تراکنش‌ها"
+                    setTextColor(ReportTokens.text)
+                    textSize = ReportTokens.txTitleSize
+                    typeface = act.fontText(500)
+                    layoutDirection = View.LAYOUT_DIRECTION_RTL
+                    setPadding(dp(act,68), dp(act,18), 0, dp(act,4))
+                })
+                val sharedMetadata = loadReportTxMetadata(allPeriodTx.map { it.second.id })
+                rowsCol.addView(buildExpandedTx(-1, sharedMetadata, allPeriodTx))
+            }
+        }
+
         if (!motionOff) {
             rowsCol.post {
                 for ((origIdx, holder) in holderByIdx) {
@@ -929,12 +954,24 @@ internal class ReportScreen(private val act: MainActivity) {
                 }
             }
         }
-        return ReportTxMetadata(categorySelections, memoById)
+        val categoryIconKeys = HashMap<String, String>()
+        TransactionCategoryRepo.categories(act, includeArchived = true).forEach { parent ->
+            categoryIconKeys[reportCategoryIconMapKey(parent.name, null)] = parent.iconKey
+            TransactionCategoryRepo.subcategories(act, parent.id, includeArchived = true).forEach { child ->
+                categoryIconKeys[reportCategoryIconMapKey(parent.name, child.name)] = child.iconKey
+            }
+        }
+        return ReportTxMetadata(categorySelections, memoById, categoryIconKeys)
     }
 
-    private fun buildExpandedTx(rowIndex: Int, metadata: ReportTxMetadata? = null): View {
+    private fun buildExpandedTx(
+        rowIndex: Int,
+        metadata: ReportTxMetadata? = null,
+        transactionsOverride: List<Pair<Int, Tx>>? = null
+    ): View {
         val d = data
-        val row = d.rows.getOrNull(rowIndex) ?: return View(act)
+        val row = d.rows.getOrNull(rowIndex)
+        if (row == null && transactionsOverride == null) return View(act)
         val col = LinearLayout(act).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
@@ -943,8 +980,13 @@ internal class ReportScreen(private val act: MainActivity) {
         val catsToShow = if (catFilter >= 0 && catFilter < d.categories.size) listOf(catFilter)
         else d.categories.indices.toList()
         val allTx = ArrayList<Pair<Int, Tx>>()
-        for (ci in catsToShow) for (tx in row.transactions.getOrNull(ci).orEmpty()) allTx.add(ci to tx)
-        allTx.sortByDescending { it.second.amount }
+        if (transactionsOverride != null) {
+            allTx.addAll(transactionsOverride)
+        } else {
+            for (ci in catsToShow) for (tx in row!!.transactions.getOrNull(ci).orEmpty()) allTx.add(ci to tx)
+        }
+        if (ReportState.sortByAmount) allTx.sortByDescending { it.second.amount }
+        else allTx.sortByDescending { it.second.ts }
 
         // Share one batched metadata read across all visible day rows when a
         // category is selected, rather than repeating queries for every day.
@@ -979,9 +1021,16 @@ internal class ReportScreen(private val act: MainActivity) {
             val legacyNote = tx.note.split("·").getOrNull(2).orEmpty().trim()
             val categoryLabel = if (catFilter < 0 || d.categories[ci].isOther)
                 ReportCalc.categoryNameOf(tx) else null
+            val allocationCategoryName = if (titleParts.size > 1)
+                ReportCalc.categoryNameOf(tx) else categoryLabel
+            val splitIconKey = if (titleParts.size > 1) {
+                txMetadata.categoryIconKeys[reportCategoryIconMapKey(allocationCategoryName, subcategory)]
+                    ?: txMetadata.categoryIconKeys[reportCategoryIconMapKey(allocationCategoryName, null)]
+                    ?: "shapes"
+            } else null
             val categoryHierarchy = when {
                 !categoryLabel.isNullOrBlank() && !subcategory.isNullOrBlank() ->
-                    "$categoryLabel  ←  $subcategory"
+                    "$categoryLabel  ›  $subcategory"
                 !categoryLabel.isNullOrBlank() -> categoryLabel
                 else -> subcategory
             }
@@ -991,15 +1040,21 @@ internal class ReportScreen(private val act: MainActivity) {
             val txWrap = LinearLayout(act).apply {
                 orientation = LinearLayout.VERTICAL
                 layoutDirection = View.LAYOUT_DIRECTION_RTL
-                setPadding(dp(act, 68), dp(act, 10), 0, 0)
+                setPadding(dp(act, 68), dp(act, 12), 0, 0)
             }
             val txRow = LinearLayout(act).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 layoutDirection = View.LAYOUT_DIRECTION_RTL
             }
-            txRow.addView(View(act).apply { background = roundBg(d.categories[ci].color, 0, 0) },
-                LinearLayout.LayoutParams(dp(act, 6), dp(act, 6)).apply { marginStart = dp(act, 8) })
+            if (splitIconKey != null) {
+                txRow.addView(CategoryIconView(act, splitIconKey), LinearLayout.LayoutParams(
+                    dp(act, 18), dp(act, 18)
+                ).apply { marginStart = dp(act, 8) })
+            } else {
+                txRow.addView(View(act).apply { background = roundBg(d.categories[ci].color, 0, 0) },
+                    LinearLayout.LayoutParams(dp(act, 6), dp(act, 6)).apply { marginStart = dp(act, 8) })
+            }
             txRow.addView(TextView(act).apply {
                 text = txTitle
                 setTextColor(Color.parseColor("#B4B4B4"))
