@@ -141,7 +141,7 @@ internal object SplitTransactionSheet {
                 } else {
                     val entered = drafts.map { parsePercentBps(it.amountText) ?: 0 }.sum()
                     val remaining = 10000 - entered
-                    remainingLabel.text = "درصد باقی‌مانده: " + formatPercent(remaining.coerceAtLeast(0)) + "%"
+                    remainingLabel.text = "درصد باقی‌مانده: " + (if (remaining < 0) "-" + formatPercent(-remaining) else formatPercent(remaining)) + "%"
                     remainingLabel.setTextColor(Color.parseColor(
                         if (remaining == 0) "#62C995" else if (remaining < 0) "#E56A6A" else "#FFFFFF"
                     ))
@@ -171,7 +171,7 @@ internal object SplitTransactionSheet {
                 card.addView(top)
 
                 val amount = EditText(act).apply {
-                    hint = "مبلغ این بخش"
+                    hint = if (percentMode) "درصد این بخش" else "مبلغ این بخش (تومان)"
                     setText(draft.amountText)
                     setTextColor(Color.WHITE); setHintTextColor(Color.parseColor(MUTED))
                     textSize = 14f
