@@ -47,6 +47,13 @@ data class ReportSplitPart(
     val note: String = ""
 )
 
+internal fun replaceTransactionNoteCategory(note: String, categoryName: String): String {
+    val parts = note.split("·").toMutableList()
+    while (parts.size < 2) parts.add("")
+    parts[1] = categoryName
+    return parts.joinToString(" · ")
+}
+
 object TransactionCategoryRepo {
     private fun db(c: Context) = Db.get(c).writableDatabase
 
@@ -283,26 +290,21 @@ object TransactionCategoryRepo {
         try {
             val values = ContentValues().apply { put("name", clean); put("icon_key", iconKey) }
             if (d.update("tx_categories", values, "id=? AND archived=0", arrayOf(id.toString())) != 1) return false
-            val affected = ArrayList<Triple<Long, String, String?>>()
-            val sql = if (parentId == null) {
-                "SELECT t.id,t.note,s.name FROM tx t JOIN tx_meta m ON m.tx_id=t.id " +
-                    "LEFT JOIN tx_categories s ON s.id=m.subcategory_id WHERE m.category_id=?"
-            } else {
-                "SELECT t.id,t.note,p.name FROM tx t JOIN tx_meta m ON m.tx_id=t.id " +
-                    "LEFT JOIN tx_categories p ON p.id=m.category_id WHERE m.subcategory_id=?"
-            }
-            d.rawQuery(sql, arrayOf(id.toString())).use { cur ->
-                while (cur.moveToNext()) affected.add(
-                    Triple(cur.getLong(0), cur.getString(1).orEmpty(), if (cur.isNull(2)) null else cur.getString(2))
-                )
-            }
-            affected.forEach { (txId, note, otherName) ->
-                val title = note.split("·").firstOrNull()?.trim().orEmpty().ifBlank { "تراکنش" }
-                val categoryName = if (parentId == null) clean else parentName.orEmpty()
-                val subcategoryName = if (parentId == null) otherName else clean
-                d.update("tx", ContentValues().apply {
-                    put("note", "$title · $categoryName · ${subcategoryName.orEmpty()}")
-                }, "id=?", arrayOf(txId.toString()))
+            // Only a parent rename changes the category label embedded in legacy notes.
+            // Preserve all remaining segments, including user-entered purchase details.
+            if (parentId == null) {
+                val affected = ArrayList<Pair<Long, String>>()
+                d.rawQuery(
+                    "SELECT t.id,t.note FROM tx t JOIN tx_meta m ON m.tx_id=t.id WHERE m.category_id=?",
+                    arrayOf(id.toString())
+                ).use { cur ->
+                    while (cur.moveToNext()) affected.add(cur.getLong(0) to cur.getString(1).orEmpty())
+                }
+                affected.forEach { (txId, note) ->
+                    d.update("tx", ContentValues().apply {
+                        put("note", replaceTransactionNoteCategory(note, clean))
+                    }, "id=?", arrayOf(txId.toString()))
+                }
             }
             d.setTransactionSuccessful()
             return true
@@ -356,9 +358,8 @@ object TransactionCategoryRepo {
                 arrayOf(subcategoryId.toString())
             ).use { cur -> while (cur.moveToNext()) affected.add(cur.getLong(0) to cur.getString(1).orEmpty()) }
             affected.forEach { (txId, note) ->
-                val title = note.split("·").firstOrNull()?.trim().orEmpty().ifBlank { "تراکنش" }
                 d.update("tx", ContentValues().apply {
-                    put("note", "$title · $newParentName · $subcategoryName")
+                    put("note", replaceTransactionNoteCategory(note, newParentName))
                 }, "id=?", arrayOf(txId.toString()))
             }
             d.setTransactionSuccessful()
@@ -388,8 +389,9 @@ object TransactionCategoryRepo {
         }
         val currentNote = d.rawQuery("SELECT note FROM tx WHERE id=?", arrayOf(txId.toString()))
             .use { if (it.moveToFirst()) it.getString(0).orEmpty() else return false }
-        val title = currentNote.split("·").firstOrNull()?.trim().orEmpty().ifBlank { "تراکنش" }
-        val updatedNote = "$title · $categoryName · ${subcategoryName.orEmpty()}"
+        // Keep the legacy free-form detail segment intact. Category hierarchy
+        // is stored in tx_meta; the third note segment is existing purchase detail.
+        val updatedNote = replaceTransactionNoteCategory(currentNote, categoryName)
         d.beginTransaction()
         try {
             d.delete("tx_split_parts", "tx_id=?", arrayOf(txId.toString()))
