@@ -479,7 +479,7 @@ private fun MainActivity.personEntryCard(e: ExtraDb.PersonEntry, isClaim: Boolea
     return card
 }
 
-private fun MainActivity.showPersonEntryDetail(id: Long) {
+internal fun MainActivity.showPersonEntryDetail(id: Long) {
     val e=ExtraDb.personEntries(this).firstOrNull { it.id==id } ?: return
     val claim=e.direction=="claim"
     val dlg=Dialog(this)
