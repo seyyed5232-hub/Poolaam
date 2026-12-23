@@ -378,6 +378,39 @@ object Repo {
     }
 
     @Synchronized
+    fun transactionTitles(c: Context, ids: Collection<Long>): Map<Long, String> {
+        if (ids.isEmpty()) return emptyMap()
+        ExtraDb.ensure(c)
+        val out = LinkedHashMap<Long, String>()
+        ids.filter { it > 0L }.distinct().chunked(800).forEach { batch ->
+            val placeholders = batch.joinToString(",") { "?" }
+            w(c).rawQuery("SELECT tx_id,title FROM tx_meta WHERE tx_id IN ($placeholders) AND TRIM(title)<>''", batch.map { it.toString() }.toTypedArray()).use { cur ->
+                while (cur.moveToNext()) {
+                    val value = cur.getString(1)?.trim().orEmpty()
+                    if (value.isNotEmpty()) out[cur.getLong(0)] = value
+                }
+            }
+        }
+        return out
+    }
+
+    @Synchronized
+    fun setTransactionTitle(c: Context, id: Long, title: String): Boolean {
+        val clean = title.trim()
+        if (id <= 0L || clean.length > 80) return false
+        ExtraDb.ensure(c)
+        val d = w(c)
+        d.beginTransaction()
+        try {
+            val exists = d.rawQuery("SELECT 1 FROM tx WHERE id=?", arrayOf(id.toString())).use { it.moveToFirst() }
+            if (!exists) return false
+            val changed = d.update("tx_meta", ContentValues().apply { put("title", clean) }, "tx_id=?", arrayOf(id.toString()))
+            if (changed == 0) d.insertOrThrow("tx_meta", null, ContentValues().apply { put("tx_id", id); put("title", clean) })
+            d.setTransactionSuccessful()
+            return true
+        } finally { d.endTransaction() }
+    }
+    @Synchronized
     fun latestSavedTx(c: Context): Tx? =
         w(c).rawQuery(
             "SELECT $TCOLS FROM tx WHERE status='saved' ORDER BY ts DESC,id DESC LIMIT 1",
