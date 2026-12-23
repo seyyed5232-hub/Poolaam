@@ -211,7 +211,8 @@ internal object TransactionCategorySheet {
                     createParent = null; createMode = true; selectedIcon = "shapes"; draftName = ""; render()
                 }
                 actionRow("مدیریت دسته‌ها", "shapes") {
-                    dlg.dismissSmoothSheet { TransactionCategoryManagementSheet.show(act, kind) }
+                    dlg.dismiss()
+                    TransactionCategoryManagementSheet.show(act, kind)
                 }
             }
 
@@ -220,6 +221,7 @@ internal object TransactionCategorySheet {
                 setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
                 setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
                 setGravity(Gravity.BOTTOM)
+                setWindowAnimations(0)
                 addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
                 attributes = attributes.apply { dimAmount = 0.65f }
             }
