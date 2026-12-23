@@ -323,12 +323,18 @@ private class DotPatternBgView(c: Context) : View(c) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; alpha = 20 }
     private val sp = dpf(c, 9f)
     private val r = dpf(c, 0.5f).coerceAtLeast(0.5f)
+    private var fadeStart = 0L
     private var phase = 0f
     private var animating = false
     private var visible = true
 
     init {
         animating = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
+        if (animating) postInvalidateOnAnimation()
+    }
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        fadeStart = SystemClock.uptimeMillis()
         if (animating) postInvalidateOnAnimation()
     }
     override fun onVisibilityChanged(changedView: View, visibility: Int) {
@@ -342,6 +348,8 @@ private class DotPatternBgView(c: Context) : View(c) {
         super.onDraw(canvas)
         val w = width.toFloat(); val h = height.toFloat()
         if (w <= 0 || h <= 0) return
+        val fade = if (animating) ((SystemClock.uptimeMillis() - fadeStart) / 1500f).coerceIn(0f, 1f) else 1f
+        val brightness = 26f + 34f * (1f - fade)
         val shift = (phase * sp) % sp
         var y = sp / 2f
         while (y < h) {
@@ -349,7 +357,7 @@ private class DotPatternBgView(c: Context) : View(c) {
             while (x < w + sp) {
                 val fx = (x / w).coerceIn(0f, 1f)
                 val a = ((1f - fx) / 0.65f).coerceIn(0f, 1f)
-                val ra = 26 * a
+                val ra = brightness * a
                 if (ra > 1f) { p.alpha = ra.toInt().coerceIn(0, 255); canvas.drawCircle(x, y, r, p) }
                 x += sp
             }
