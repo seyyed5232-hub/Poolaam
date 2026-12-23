@@ -98,8 +98,9 @@ jobs:
       - name: Prepare launcher artwork
         run: |
           mkdir -p app/src/main/res/drawable-nodpi
-          python3 -m pip install --user Pillow
-          python3 - <<'PY'
+          python3 -m venv "$RUNNER_TEMP/icon-venv"
+          "$RUNNER_TEMP/icon-venv/bin/pip" install Pillow
+          "$RUNNER_TEMP/icon-venv/bin/python" - <<'PY'
           from PIL import Image
           from pathlib import Path
           root = Path("app/src/main/res/drawable-nodpi")
