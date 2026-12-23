@@ -665,7 +665,7 @@ object TransactionCategoryRepo {
             db(c).rawQuery(
                 "SELECT p.tx_id,p.amount,c.name,s.name,p.note FROM tx_split_parts p " +
                     "JOIN tx_categories c ON c.id=p.category_id " +
-                    "LEFT JOIN tx_categories s ON s.id=p.subcategory_id " +
+                    "LEFT JOIN tx_categories s ON s.id=p.subcategory_id AND s.parent_id=c.id " +
                     "WHERE p.tx_id IN ($marks) ORDER BY p.tx_id,p.sort_order,p.id",
                 batch.map { it.toString() }.toTypedArray()
             ).use { cur ->
@@ -684,7 +684,7 @@ object TransactionCategoryRepo {
         db(c).rawQuery(
             "SELECT p.id,p.tx_id,p.amount,p.category_id,c.name,p.subcategory_id,s.name,p.note,p.sort_order " +
                 "FROM tx_split_parts p JOIN tx_categories c ON c.id=p.category_id " +
-                "LEFT JOIN tx_categories s ON s.id=p.subcategory_id WHERE p.tx_id=? ORDER BY p.sort_order,p.id",
+                "LEFT JOIN tx_categories s ON s.id=p.subcategory_id AND s.parent_id=c.id WHERE p.tx_id=? ORDER BY p.sort_order,p.id",
             arrayOf(txId.toString())
         ).use { cur ->
             while (cur.moveToNext()) out.add(TransactionSplitPart(
