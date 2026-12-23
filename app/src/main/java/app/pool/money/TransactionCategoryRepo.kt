@@ -40,6 +40,18 @@ data class ReportSplitPart(
 object TransactionCategoryRepo {
     private fun db(c: Context) = Db.get(c).writableDatabase
 
+    /** Semantic icon catalogue; UI renders these using the app's monochrome icon treatment. */
+    val availableIconKeys: List<String> = listOf(
+        "utensils", "coffee", "sandwich", "car-front", "bus", "train-front", "plane", "bike",
+        "fuel", "house", "sofa", "lamp", "washing-machine", "lightbulb", "receipt", "wifi",
+        "shopping-bag", "shopping-cart", "shirt", "footprints", "watch", "gift", "heart-pulse",
+        "pill", "stethoscope", "dumbbell", "gamepad-2", "ticket", "music", "book-open",
+        "graduation-cap", "laptop", "smartphone", "briefcase-business", "wallet", "banknote",
+        "coins", "credit-card", "hand-coins", "chart-no-axes-combined", "baby", "paw-print",
+        "scissors", "wrench", "hammer", "sprout", "flower-2", "sun", "cloud", "umbrella",
+        "map-pin", "globe", "calendar-days", "clock", "package", "boxes", "shapes", "ellipsis"
+    )
+
     private val defaults = listOf(
         Triple("خوراکی", "utensils", "expense"),
         Triple("حمل‌ونقل", "car-front", "expense"),
@@ -225,6 +237,44 @@ object TransactionCategoryRepo {
             values.put("tx_id", txId)
             d.insertOrThrow("tx_meta", null, values)
         }
+    }
+
+    @Synchronized
+    fun updateCategory(c: Context, id: Long, name: String, iconKey: String): Boolean {
+        ensure(c)
+        val clean = name.trim()
+        if (id <= 0L || clean.isBlank() || clean.length > 36 ||
+            iconKey !in availableIconKeys) return false
+        val values = ContentValues().apply { put("name", clean); put("icon_key", iconKey) }
+        return db(c).update("tx_categories", values, "id=? AND archived=0",
+            arrayOf(id.toString())) == 1
+    }
+
+    @Synchronized
+    fun archiveCategory(c: Context, id: Long): Boolean {
+        ensure(c)
+        val d = db(c)
+        val hasChildren = d.rawQuery("SELECT 1 FROM tx_categories WHERE parent_id=? AND archived=0 LIMIT 1",
+            arrayOf(id.toString())).use { it.moveToFirst() }
+        if (hasChildren) return false
+        val values = ContentValues().apply { put("archived", 1) }
+        return d.update("tx_categories", values, "id=? AND archived=0",
+            arrayOf(id.toString())) == 1
+    }
+
+    @Synchronized
+    fun moveSubcategory(c: Context, subcategoryId: Long, newParentId: Long): Boolean {
+        ensure(c)
+        val d = db(c)
+        val valid = d.rawQuery(
+            "SELECT 1 FROM tx_categories child JOIN tx_categories parent ON parent.id=? " +
+                "WHERE child.id=? AND child.parent_id IS NOT NULL AND parent.parent_id IS NULL " +
+                "AND child.kind=parent.kind AND child.archived=0 AND parent.archived=0",
+            arrayOf(newParentId.toString(), subcategoryId.toString())
+        ).use { it.moveToFirst() }
+        if (!valid) return false
+        return d.update("tx_categories", ContentValues().apply { put("parent_id", newParentId) },
+            "id=?", arrayOf(subcategoryId.toString())) == 1
     }
 
     @Synchronized
