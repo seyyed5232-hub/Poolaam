@@ -257,16 +257,38 @@ object Repo {
 
     private fun w(c: Context): SQLiteDatabase = Db.get(c).writableDatabase
 
+    internal fun txSearchSqlNormalize(expression: String): String {
+        var normalized = "LOWER($expression)"
+        val replacements = listOf(
+            "ي" to "ی", "ك" to "ک",
+            "٠" to "0", "١" to "1", "٢" to "2", "٣" to "3", "٤" to "4",
+            "٥" to "5", "٦" to "6", "٧" to "7", "٨" to "8", "٩" to "9",
+            "۰" to "0", "۱" to "1", "۲" to "2", "۳" to "3", "۴" to "4",
+            "۵" to "5", "۶" to "6", "۷" to "7", "۸" to "8", "۹" to "9"
+        )
+        replacements.forEach { (from, to) ->
+            normalized = "REPLACE($normalized, '$from', '$to')"
+        }
+        return "REPLACE(REPLACE(REPLACE($normalized, ' ', ''), char(8204), ''), char(8205), '')"
+    }
+
     private fun txSearchExpression(): String =
-        "REPLACE(REPLACE(REPLACE(REPLACE(LOWER(" +
+        txSearchSqlNormalize(
             "COALESCE(a.name,'') || ' ' || COALESCE(t.note,'') || ' ' || " +
-            "COALESCE(t.raw,'') || ' ' || CAST(t.amount AS TEXT)" +
-            "), 'ي','ی'), 'ك','ک'), ' ', ''), char(8204), '')"
+                "COALESCE(t.raw,'') || ' ' || CAST(t.amount AS TEXT)"
+        )
 
     internal fun txSearchPattern(query: String): String =
         "%" + query.trim().lowercase()
             .replace("ي", "ی").replace("ك", "ک")
-            .replace(" ", "").replace("\u200c", "").replace(",", "").replace("٬", "")
+            .replace("٠", "0").replace("١", "1").replace("٢", "2").replace("٣", "3")
+            .replace("٤", "4").replace("٥", "5").replace("٦", "6").replace("٧", "7")
+            .replace("٨", "8").replace("٩", "9")
+            .replace("۰", "0").replace("۱", "1").replace("۲", "2").replace("۳", "3")
+            .replace("۴", "4").replace("۵", "5").replace("۶", "6").replace("۷", "7")
+            .replace("۸", "8").replace("۹", "9")
+            .replace(" ", "").replace("\u200c", "").replace("\u200d", "")
+            .replace(",", "").replace("٬", "")
             .replace("\\", "\\\\")
             .replace("%", "\\%").replace("_", "\\_") + "%"
 
@@ -292,11 +314,10 @@ object Repo {
                 FROM tx_meta m LEFT JOIN tx_categories p ON p.id=m.category_id
                 LEFT JOIN tx_categories s ON s.id=m.subcategory_id WHERE m.tx_id=t.id),'') ||
                 ' ' || COALESCE((SELECT GROUP_CONCAT(COALESCE(p.name,'') || ' ' ||
-                COALESCE(s.name,'') || ' ' || COALESCE(x.note,''),' ')
+                COALESCE(s.name,'') || ' ' || COALESCE(x.note,'') || ' ' || CAST(x.amount AS TEXT),' ')
                 FROM tx_split_parts x LEFT JOIN tx_categories p ON p.id=x.category_id
                 LEFT JOIN tx_categories s ON s.id=x.subcategory_id WHERE x.tx_id=t.id),'')"""
-            val normalized = "REPLACE(REPLACE(REPLACE(REPLACE(LOWER(" + metadata +
-                "), 'ي','ی'), 'ك','ک'), ' ', ''), char(8204), '')"
+            val normalized = txSearchSqlNormalize(metadata)
             where = "(" + txSearchExpression() + " || ' ' || " + normalized + ") LIKE ? ESCAPE '\\'"
             args = arrayOf(txSearchPattern(query))
         }
