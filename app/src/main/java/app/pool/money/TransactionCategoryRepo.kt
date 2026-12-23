@@ -224,6 +224,33 @@ object TransactionCategoryRepo {
     }
 
     @Synchronized
+    fun selectionsForTransactions(c: Context, txIds: Collection<Long>): Map<Long, TransactionCategorySelection> {
+        val ids = txIds.filter { it > 0L }.distinct()
+        if (ids.isEmpty()) return emptyMap()
+        val out = LinkedHashMap<Long, TransactionCategorySelection>()
+        for (batch in ids.chunked(800)) {
+            val marks = batch.joinToString(",") { "?" }
+            db(c).rawQuery(
+                "SELECT m.tx_id,p.id,p.name,p.icon_key,m.subcategory_id,s.name " +
+                    "FROM tx_meta m JOIN tx_categories p ON p.id=m.category_id " +
+                    "LEFT JOIN tx_categories s ON s.id=m.subcategory_id AND s.parent_id=p.id " +
+                    "WHERE m.tx_id IN ($marks)",
+                batch.map { it.toString() }.toTypedArray()
+            ).use { cur ->
+                while (cur.moveToNext()) {
+                    val txId = cur.getLong(0)
+                    out[txId] = TransactionCategorySelection(
+                        cur.getLong(1), cur.getString(2), cur.getString(3),
+                        if (cur.isNull(4) || cur.isNull(5)) null else cur.getLong(4),
+                        if (cur.isNull(5)) null else cur.getString(5)
+                    )
+                }
+            }
+        }
+        return out
+    }
+
+    @Synchronized
     fun selectionForTransaction(c: Context, txId: Long): TransactionCategorySelection? {
         return db(c).rawQuery(
             "SELECT p.id,p.name,p.icon_key,m.subcategory_id,s.name " +
