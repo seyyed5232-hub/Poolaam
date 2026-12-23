@@ -954,11 +954,12 @@ internal class ReportScreen(private val act: MainActivity) {
             val rawTitle = tx.note.substringBefore("·").trim()
             // Split report projections carry their subcategory and part note in the
             // title segment; ordinary transactions read the saved hierarchy metadata.
-            val titleParts = rawTitle.split(" / ").map { it.trim() }.filter { it.isNotBlank() }
-            val txTitle = titleParts.firstOrNull() ?: "تراکنش"
+            val titleParts = ReportCalc.reportAllocationTitleParts(rawTitle)
+            val txTitle = titleParts.firstOrNull()?.takeIf { it.isNotBlank() } ?: "تراکنش"
             val savedSelection = if (titleParts.size <= 1) categorySelections[tx.id] else null
-            val subcategory = titleParts.getOrNull(1) ?: savedSelection?.subcategoryName
-            val splitNote = titleParts.drop(2).joinToString(" · ")
+            val subcategory = titleParts.getOrNull(1)?.takeIf { it.isNotBlank() }
+                ?: savedSelection?.subcategoryName
+            val splitNote = titleParts.getOrNull(2).orEmpty()
             val legacyNote = tx.note.split("·").getOrNull(2).orEmpty().trim()
             val detailText = listOf(subcategory, splitNote.ifBlank { legacyNote }, memoById[tx.id])
                 .filter { !it.isNullOrBlank() }.distinct().joinToString(" · ")
