@@ -38,8 +38,17 @@ private fun ledgerStart(ts: Long): Long = Calendar.getInstance().apply {
     set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
 }.timeInMillis
 
+private fun ledgerDayNumber(ts: Long): Long {
+    val local = Calendar.getInstance().apply { timeInMillis = ts }
+    val utcDate = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC"), Locale.US).apply {
+        clear()
+        set(local.get(Calendar.YEAR), local.get(Calendar.MONTH), local.get(Calendar.DAY_OF_MONTH), 0, 0, 0)
+    }
+    return utcDate.timeInMillis / 86400000L
+}
+
 private fun ledgerDays(a: Long, b: Long): Int =
-    ((ledgerStart(b) - ledgerStart(a)) / 86400000L).toInt()
+    (ledgerDayNumber(b) - ledgerDayNumber(a)).coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong()).toInt()
 
 private fun ledgerFa(value: Int): String = value.toString().map {
     if (it in '0'..'9') ('۰' + (it - '0')) else it
@@ -106,58 +115,93 @@ private fun MainActivity.ledgerMoney(value: Long, size: Float, color: Int = Colo
         layoutDirection = View.LAYOUT_DIRECTION_LTR
     }
 
-private class LedgerRuler(context: android.content.Context, private val due: Set<Int>) : View(context) {
+private class LedgerRuler(context: android.content.Context, private val due: Map<Int, Int>) : View(context) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     override fun onDraw(canvas: Canvas) {
         val slot = width.toFloat() / 38f
         for (i in 0 until 38) {
             val day = i - 7
+            val count = due[day] ?: 0
             val h = when {
-                due.contains(day) -> ledgerDp(context, 34f).toFloat()
+                count > 0 -> ledgerDp(context, 34f).toFloat()
                 day == 0 -> ledgerDp(context, 30f).toFloat()
                 day % 7 == 0 -> ledgerDp(context, 16f).toFloat()
                 else -> ledgerDp(context, 9f).toFloat()
             }
             p.color = when {
-                due.contains(day) -> 0xFFE11D2A.toInt()
+                count > 0 -> 0xFFE11D2A.toInt()
                 day == 0 -> Color.WHITE
                 day % 7 == 0 -> 0xFF555555.toInt()
                 else -> 0xFF2A2A2A.toInt()
             }
             val x = width - (i + .5f) * slot
-            canvas.drawRoundRect(x - ledgerDp(context, 1f), (height-h)/2f,
-                x + ledgerDp(context, 1f), (height+h)/2f, ledgerDp(context, 2f).toFloat(),
+            val halfWidth = ledgerDp(context, if (count > 1) (1f + (count - 1).coerceAtMost(4) * .55f) else 1f)
+            canvas.drawRoundRect(x - halfWidth, (height-h)/2f,
+                x + halfWidth, (height+h)/2f, ledgerDp(context, 2f).toFloat(),
                 ledgerDp(context, 2f).toFloat(), p)
         }
     }
 }
 
-private class LedgerTimeline(context: android.content.Context, private val created: Long, private val due: Long?) : View(context) {
+/** A real date axis: registration on the right, due date when present, and actual settlements. */
+private class LedgerTimeline(
+    context: android.content.Context,
+    private val created: Long,
+    private val due: Long?,
+    private val settlements: List<ExtraDb.PersonSettlement>
+) : View(context) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     override fun onDraw(canvas: Canvas) {
-        val w = width.toFloat(); val h = height.toFloat(); val r = h / 2f
-        p.color = 0xFF242424.toInt()
-        canvas.drawRoundRect(0f, 0f, w, h, r, r, p)
-        val dueTs = due ?: return
-        val span = (ledgerStart(dueTs) - ledgerStart(created)).coerceAtLeast(86400000L)
-        val today = ledgerStart(System.currentTimeMillis())
-        if (today <= ledgerStart(dueTs)) {
-            val ratio = ((today-ledgerStart(created)).toFloat()/span).coerceIn(0f,1f)
-            p.color = 0xFFEEEEEE.toInt()
-            canvas.drawRoundRect(0f,0f,w*ratio,h,r,r,p)
-        } else {
-            val late = ledgerDays(dueTs,today).coerceAtLeast(1)
-            val total = ledgerDays(created,dueTs).coerceAtLeast(1)
-            val white = w * (1f - (late.toFloat()/(total+late)).coerceIn(.08f,.42f))
-            p.color = 0xFFEEEEEE.toInt()
-            canvas.drawRoundRect(0f,0f,white,h,r,r,p)
-            canvas.save()
-            canvas.clipRect(white,0f,w,h)
-            p.color = 0xFFFF4752.toInt()
-            p.strokeWidth = ledgerDp(context,2f).toFloat()
-            var x = white-h
-            while (x < w+h) { canvas.drawLine(x,h,x+h,0f,p); x += ledgerDp(context,6f) }
-            canvas.restore()
+        if (width <= 0 || height <= 0) return
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val center = h / 2f
+        val today = ledgerDayNumber(System.currentTimeMillis())
+        val start = ledgerDayNumber(created)
+        val dueDay = due?.let { ledgerDayNumber(it) }
+        val lastSettlement = settlements.maxOfOrNull { ledgerDayNumber(it.settledAt) }
+        val end = maxOf(start + 1L, today, dueDay ?: today, lastSettlement ?: today)
+        val span = (end - start).coerceAtLeast(1L).toFloat()
+        fun xFor(day: Long): Float =
+            w - ((day - start).coerceIn(0L, end - start).toFloat() / span) * w
+
+        val trackHeight = ledgerDp(context, 5f).toFloat()
+        val track = android.graphics.RectF(0f, center-trackHeight/2f, w, center+trackHeight/2f)
+        p.color = 0xFF292929.toInt()
+        canvas.drawRoundRect(track, trackHeight/2f, trackHeight/2f, p)
+
+        val todayX = xFor(today)
+        val dueIsPast = dueDay != null && dueDay < today
+        val whiteStart = if (dueIsPast) xFor(dueDay!!) else todayX
+        p.color = 0xFFBDBDBD.toInt()
+        canvas.drawRoundRect(
+            android.graphics.RectF(whiteStart, track.top, w, track.bottom),
+            trackHeight/2f, trackHeight/2f, p
+        )
+
+        if (dueDay != null && dueIsPast) {
+            val dueX = xFor(dueDay)
+            p.color = LEDGER_RED
+            canvas.drawRect(todayX, track.top, dueX, track.bottom, p)
+        }
+
+        if (dueDay != null) {
+            val dueX = xFor(dueDay)
+            p.color = LEDGER_RED
+            p.strokeWidth = ledgerDp(context, 2f).toFloat()
+            canvas.drawLine(dueX, center-ledgerDp(context, 5f), dueX, center+ledgerDp(context, 5f), p)
+        }
+
+        p.color = Color.WHITE
+        p.strokeWidth = ledgerDp(context, 1.5f).toFloat()
+        canvas.drawLine(todayX, center-ledgerDp(context, 5f), todayX, center+ledgerDp(context, 5f), p)
+
+        settlements.map { ledgerDayNumber(it.settledAt) }.distinct().forEach { day ->
+            val x = xFor(day)
+            p.color = 0xFF111111.toInt()
+            canvas.drawCircle(x, center, ledgerDp(context, 4f).toFloat(), p)
+            p.color = Color.WHITE
+            canvas.drawCircle(x, center, ledgerDp(context, 2.5f).toFloat(), p)
         }
     }
 }
@@ -293,7 +337,8 @@ internal fun MainActivity.buildDebtClaimSection(target: LinearLayout, isClaim: B
     val total = open.fold(0L) { a,e -> saturatingAdd(a,e.remainingAmount) }
     val people = open.map { it.personId }.distinct().size
     val today = ledgerStart(System.currentTimeMillis())
-    val dueDays = open.mapNotNull { e -> e.dueAt?.let { ledgerDays(today,it) }?.takeIf { it in -7..30 } }.toSet()
+    val dueDays = open.mapNotNull { e -> e.dueAt?.let { ledgerDays(today,it) }?.takeIf { it in -7..30 } }
+        .groupingBy { it }.eachCount()
 
     val heroBlock = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL
@@ -307,7 +352,7 @@ internal fun MainActivity.buildDebtClaimSection(target: LinearLayout, isClaim: B
     heroBlock.addView(ledgerText("تومان · " + ledgerFa(people) + " نفر " + if (isClaim) "بدهکارت" else "طلبکارت", PoolTypography.BODY,LEDGER_MUTED))
     target.addView(heroBlock)
 
-    target.addView(ledgerText("سررسیدهای ۳۰ روز آینده", PoolTypography.CAPTION,LEDGER_MUTED).apply {
+    target.addView(ledgerText("سررسیدها · ۷ روز گذشته تا ۳۰ روز آینده" + if (dueDays.isEmpty()) " · بدون مورد" else " · " + ledgerFa(dueDays.values.sum()) + " مورد", PoolTypography.CAPTION,LEDGER_MUTED).apply {
         setPadding(0,ledgerDp(this@buildDebtClaimSection,9f),0,ledgerDp(this@buildDebtClaimSection,5f))
     })
     target.addView(LedgerRuler(this,dueDays),LinearLayout.LayoutParams(-1,ledgerDp(this,42f)))
@@ -319,6 +364,9 @@ internal fun MainActivity.buildDebtClaimSection(target: LinearLayout, isClaim: B
             layoutDirection = View.LAYOUT_DIRECTION_LTR
             gravity = if(index==0) Gravity.LEFT else if(index==1) Gravity.CENTER else Gravity.RIGHT
         },LinearLayout.LayoutParams(0,-2,1f))
+    }
+    labels.post {
+        labels.getChildAt(1)?.translationX = labels.width * (30.5f / 38f - 0.5f)
     }
     target.addView(labels,LinearLayout.LayoutParams(-1,-2).apply {
         topMargin=ledgerDp(this@buildDebtClaimSection,3f); bottomMargin=ledgerDp(this@buildDebtClaimSection,17f)
@@ -382,7 +430,36 @@ private fun MainActivity.personEntryCard(e: ExtraDb.PersonEntry, isClaim: Boolea
     amountRow.addView(ledgerMoney(if(settled) e.originalAmount else e.remainingAmount, PoolTypography.LARGE_TITLE,if(settled) LEDGER_MUTED else Color.WHITE).apply { text=(if(isClaim) "+" else "−")+String.format(Locale.US,"%,d",if(settled) e.originalAmount else e.remainingAmount) })
     amountRow.addView(ledgerText("تومان", PoolTypography.CAPTION,LEDGER_MUTED).apply { setPadding(ledgerDp(this@personEntryCard,6f),0,0,0) })
     card.addView(amountRow)
-    card.addView(LedgerTimeline(this,e.createdAt,if(settled) null else e.dueAt),LinearLayout.LayoutParams(-1,ledgerDp(this,4f)).apply { bottomMargin=ledgerDp(this@personEntryCard,10f) })
+    val settlementHistory = ExtraDb.personSettlements(this,e.id)
+    val timelineBlock = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        addView(LedgerTimeline(this@personEntryCard,e.createdAt,if(settled) null else e.dueAt,settlementHistory),
+            LinearLayout.LayoutParams(-1,ledgerDp(this@personEntryCard,14f)))
+        val timelineLabels = LinearLayout(this@personEntryCard).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+        }
+        val leftLabel = if (!settled && e.dueAt != null && ledgerDayNumber(e.dueAt) > ledgerDayNumber(System.currentTimeMillis()))
+            "سررسید · " + ledgerDate(e.dueAt)
+        else "امروز"
+        val settlementLabel = if (settlementHistory.isEmpty()) "" else
+            ledgerFa(settlementHistory.size) + if (isClaim) " دریافت" else " پرداخت"
+        timelineLabels.addView(ledgerText(leftLabel,PoolTypography.CAPTION,LEDGER_MUTED).apply {
+            gravity = Gravity.LEFT or Gravity.CENTER_VERTICAL
+        },LinearLayout.LayoutParams(0,-2,1f))
+        timelineLabels.addView(ledgerText(settlementLabel,PoolTypography.CAPTION,LEDGER_MUTED).apply {
+            gravity = Gravity.CENTER
+        },LinearLayout.LayoutParams(0,-2,1f))
+        timelineLabels.addView(ledgerText("ثبت · " + ledgerDate(e.createdAt),PoolTypography.CAPTION,LEDGER_MUTED).apply {
+            gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
+        },LinearLayout.LayoutParams(0,-2,1f))
+        addView(timelineLabels,LinearLayout.LayoutParams(-1,-2).apply {
+            topMargin = ledgerDp(this@personEntryCard,3f)
+        })
+    }
+    card.addView(timelineBlock,LinearLayout.LayoutParams(-1,-2).apply {
+        bottomMargin=ledgerDp(this@personEntryCard,10f)
+    })
     val status=when {
         settled -> "تسویه‌شده"
         e.dueAt==null -> "بدون سررسید · "+ledgerFa(ledgerDays(e.createdAt,System.currentTimeMillis()).coerceAtLeast(0))+" روز پیش"
