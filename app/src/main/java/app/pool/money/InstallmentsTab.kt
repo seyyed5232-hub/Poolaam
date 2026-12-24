@@ -324,12 +324,21 @@ private fun MainActivity.buildInstallmentsInner(c: LinearLayout) {
         val count = 5
         repeat(count) { index ->
             amountRow.addView(View(act).apply {
-                background = roundBg(
-                    if (isUrgent && index < (days ?: 0).coerceIn(0, 5))
-                        Color.parseColor("#D71921")
-                    else Color.parseColor("#2a2a2a"),
-                    0, 2
-                )
+                // Five segments show proximity over the 6–30 day window.
+                // Keep the existing red urgency treatment unchanged.
+                val segmentColor = when {
+                    isUrgent && index < (days ?: 0).coerceIn(0, 5) -> Color.parseColor("#D71921")
+                    isUrgent || days == null || days < 0 -> Color.parseColor("#2a2a2a")
+                    else -> {
+                        val lit = (6 - ((days + 4) / 5)).coerceIn(1, 5)
+                        if (index < lit) {
+                            val palette = intArrayOf(0xFF467F9C.toInt(), 0xFF5197B5.toInt(),
+                                0xFF60ADCB.toInt(), 0xFF73C0DB.toInt(), 0xFF8DD3E8.toInt())
+                            palette[index]
+                        } else Color.parseColor("#263840")
+                    }
+                }
+                background = roundBg(segmentColor, 0, 2)
             }, LinearLayout.LayoutParams(iDp(act, 9f), iDp(act, 9f)).apply { marginEnd = iDp(act, 4f) })
         }
         amountRow.addView(TextView(act).apply {
