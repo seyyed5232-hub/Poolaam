@@ -630,7 +630,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
     val accountOrderPrefs = getSharedPreferences(ACCOUNT_ORDER_PREFS, Context.MODE_PRIVATE)
     val storedAccountOrder = accountOrderPrefs.getString(ACCOUNT_ORDER_KEY, "").orEmpty()
         .split(",").mapNotNull { it.toLongOrNull() }
-    val railAccounts = orderedAccounts(rawAccounts.filterNot {
+    val railAccounts = sortAccountsBySavedOrder(rawAccounts.filterNot {
         it.name.startsWith("تست A") || it.name.startsWith("تست B")
     }, storedAccountOrder)
     val allTxs = Repo.txs(this, 400)
