@@ -67,7 +67,7 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
     }
 
     fun saveOrder(ids: List<Long>) {
-        prefs.edit().putString(MORE_ORDER_KEY, ids.joinToString(",")).apply()
+        prefs.edit().putString(ACCOUNT_ORDER_KEY, ids.joinToString(",")).apply()
     }
 
     // Account actions use the same bottom-sheet visual language as Report's account filter.
