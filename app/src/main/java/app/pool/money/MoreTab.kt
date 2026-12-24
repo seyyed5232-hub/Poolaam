@@ -136,10 +136,7 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
 
     fun reorderAccount(accountId: Long) {
         val current = Repo.accounts(act)
-        val order = current.sortedBy { a ->
-            val idx = storedOrder.indexOf(a.id)
-            if (idx < 0) Int.MAX_VALUE else idx
-        }.toMutableList()
+        val order = orderedAccounts(current, storedOrder).toMutableList()
         val selected = order.indexOfFirst { it.id == accountId }
         if (selected < 0) return
         val choices = buildList {
