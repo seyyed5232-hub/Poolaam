@@ -28,7 +28,7 @@ private fun accountSheetRoundBgTop(color: Int, radiusDp: Int): GradientDrawable 
 
 internal fun MainActivity.buildMore(c: LinearLayout) {
     val act = this
-    val prefs = getSharedPreferences(MORE_ORDER_PREFS, android.content.Context.MODE_PRIVATE)
+    val prefs = getSharedPreferences(ACCOUNT_ORDER_PREFS, android.content.Context.MODE_PRIVATE)
     val accounts = Repo.accounts(this)
     val storedOrder = prefs.getString(MORE_ORDER_KEY, "").orEmpty()
         .split(",").mapNotNull { it.toLongOrNull() }
