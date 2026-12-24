@@ -26,9 +26,6 @@ private fun accountSheetRoundBgTop(color: Int, radiusDp: Int): GradientDrawable 
     }
 }
 
-private const val MORE_ORDER_PREFS = "poolaam_me_tab"
-private const val MORE_ORDER_KEY = "account_order"
-
 internal fun MainActivity.buildMore(c: LinearLayout) {
     val act = this
     val prefs = getSharedPreferences(MORE_ORDER_PREFS, android.content.Context.MODE_PRIVATE)
