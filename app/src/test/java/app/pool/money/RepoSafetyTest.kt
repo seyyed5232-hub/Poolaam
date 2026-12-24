@@ -17,6 +17,19 @@ class RepoSafetyTest {
     ) = Tx(id, account, time, type, amount, null, 0L, group, status, "", "")
 
     @Test
+    fun account_order_is_shared_and_new_accounts_stay_at_the_end() {
+        val accounts = listOf(
+            Account(10, "اول", "BANK", ""),
+            Account(20, "دوم", "BANK", ""),
+            Account(30, "سوم", "BANK", ""),
+            Account(40, "جدید", "BANK", "")
+        )
+        assertEquals(listOf(30L, 10L, 20L, 40L), orderedAccounts(accounts, listOf(30L, 10L, 20L)).map { it.id })
+        assertEquals(listOf(10L, 20L, 30L, 40L), orderedAccounts(accounts, emptyList()).map { it.id })
+        assertEquals(listOf(20L, 30L, 10L, 40L), orderedAccounts(accounts, listOf(20L, 30L, 10L, 999L)).map { it.id })
+    }
+
+    @Test
     fun legacy_tx_meta_schema_gets_memo_column_without_readding_existing_columns() {
         assertTrue(txMetaNeedsMemoColumn(setOf("tx_id", "category", "title")))
         assertFalse(txMetaNeedsMemoColumn(setOf("tx_id", "category", "title", "memo")))
