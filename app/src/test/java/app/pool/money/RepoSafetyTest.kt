@@ -26,7 +26,7 @@ class RepoSafetyTest {
         )
         assertEquals(listOf(30L, 10L, 20L, 40L), sortAccountsBySavedOrder(accounts, listOf(30L, 10L, 20L)).map { it.id })
         assertEquals(listOf(10L, 20L, 30L, 40L), sortAccountsBySavedOrder(accounts, emptyList()).map { it.id })
-        assertEquals(listOf(20L, 30L, 10L, 40L), orderedAccounts(accounts, listOf(20L, 30L, 10L, 999L)).map { it.id })
+        assertEquals(listOf(20L, 30L, 10L, 40L), sortAccountsBySavedOrder(accounts, listOf(20L, 30L, 10L, 999L)).map { it.id })
     }
 
     @Test
