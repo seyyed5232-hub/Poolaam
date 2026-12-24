@@ -32,7 +32,7 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
     val accounts = Repo.accounts(this)
     val storedOrder = prefs.getString(ACCOUNT_ORDER_KEY, "").orEmpty()
         .split(",").mapNotNull { it.toLongOrNull() }
-    val orderedAccounts = orderedAccounts(accounts, storedOrder)
+    val orderedAccounts = sortAccountsBySavedOrder(accounts, storedOrder)
 
     fun sectionTitle(title: String) {
         c.addView(txt(title, 11f, NC.MUTED, 500).apply {
