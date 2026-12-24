@@ -30,7 +30,7 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
     val act = this
     val prefs = getSharedPreferences(ACCOUNT_ORDER_PREFS, android.content.Context.MODE_PRIVATE)
     val accounts = Repo.accounts(this)
-    val storedOrder = prefs.getString(MORE_ORDER_KEY, "").orEmpty()
+    val storedOrder = prefs.getString(ACCOUNT_ORDER_KEY, "").orEmpty()
         .split(",").mapNotNull { it.toLongOrNull() }
     val orderedAccounts = accounts.sortedBy { account ->
         val index = storedOrder.indexOf(account.id)
