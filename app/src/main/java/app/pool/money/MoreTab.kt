@@ -32,10 +32,7 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
     val accounts = Repo.accounts(this)
     val storedOrder = prefs.getString(ACCOUNT_ORDER_KEY, "").orEmpty()
         .split(",").mapNotNull { it.toLongOrNull() }
-    val orderedAccounts = accounts.sortedBy { account ->
-        val index = storedOrder.indexOf(account.id)
-        if (index < 0) Int.MAX_VALUE else index
-    }
+    val orderedAccounts = orderedAccounts(accounts, storedOrder)
 
     fun sectionTitle(title: String) {
         c.addView(txt(title, 11f, NC.MUTED, 500).apply {
