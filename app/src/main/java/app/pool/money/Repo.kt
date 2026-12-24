@@ -13,7 +13,7 @@ internal const val ACCOUNT_ORDER_PREFS = "poolaam_me_tab"
 internal const val ACCOUNT_ORDER_KEY = "account_order"
 
 /** Apply the user-defined account order while keeping newly added accounts at the end. */
-internal fun orderedAccounts(accounts: List<Account>, storedOrder: List<Long>): List<Account> =
+internal fun sortAccountsBySavedOrder(accounts: List<Account>, storedOrder: List<Long>): List<Account> =
     accounts.sortedBy { account ->
         val index = storedOrder.indexOf(account.id)
         if (index < 0) Int.MAX_VALUE else index
