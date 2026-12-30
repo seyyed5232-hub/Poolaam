@@ -40,6 +40,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
+        AutomaticBackup.ensureScheduled(this)
         DatabaseBackup.clearAbandonedPreparedRestore(this)
         ExtraDb.ensure(this)
         Notifier.ensureChannel(this)
@@ -99,6 +100,14 @@ class MainActivity : FragmentActivity() {
         if (resultCode != RESULT_OK) return
         val uri = data?.data ?: return
         when (requestCode) {
+            8104 -> {
+                try {
+                    AutomaticBackup.saveDriveFolder(applicationContext, uri, data?.flags ?: 0)
+                    toast("پوشه Google Drive متصل شد؛ پشتیبان‌گیری خودکار آغاز می‌شود")
+                } catch (_: Exception) {
+                    toast("اتصال پوشه انجام نشد؛ دوباره تلاش کن")
+                }
+            }
             8101 -> {
                 if (backupOperationRunning) {
                     toast("عملیات دیگری در حال اجراست؛ کمی بعد دوباره تلاش کن")
@@ -180,6 +189,69 @@ class MainActivity : FragmentActivity() {
                 }
             }
         }
+    }
+
+    internal fun chooseAutomaticBackupFolder() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+        startActivityForResult(intent, 8104)
+    }
+
+    internal fun restoreLatestAutomaticBackup() {
+        if (backupOperationRunning) {
+            toast("عملیات دیگری در حال اجراست")
+            return
+        }
+        val backup = AutomaticBackup.latestLocalBackup(this)
+        if (backup == null) {
+            toast("هنوز نسخه پشتیبان محلی ساخته نشده است")
+            return
+        }
+        backupOperationRunning = true
+        toast("در حال بررسی نسخه پشتیبان محلی…")
+        Thread {
+            val staged = try {
+                DatabaseBackup.stageRestore(applicationContext, Uri.fromFile(backup))
+            } catch (_: Exception) {
+                DatabaseBackup.cancelPendingRestore(applicationContext)
+                false
+            }
+            runOnUiThread {
+                backupOperationRunning = false
+                if (!staged) {
+                    toast("نسخه محلی خراب یا ناسازگار است؛ اطلاعات فعلی تغییری نکرد")
+                } else {
+                    showNothingConfirm(
+                        title = "بازیابی نسخه محلی",
+                        message = "سلامت آخرین نسخه پشتیبان محلی بررسی شد. با تأیید، اطلاعات فعلی جایگزین می‌شوند. نسخه فعلی تا پایان بررسی حفظ می‌شود.",
+                        positive = "بستن و بازیابی",
+                        negative = "انصراف",
+                        onNegative = { DatabaseBackup.cancelPendingRestore(this) },
+                        swipeDismiss = false
+                    ) {
+                        if (backupOperationRunning) return@showNothingConfirm
+                        backupOperationRunning = true
+                        Thread {
+                            val committed = try {
+                                DatabaseBackup.commitPreparedRestore(applicationContext)
+                                true
+                            } catch (_: Exception) {
+                                DatabaseBackup.cancelPendingRestore(applicationContext)
+                                false
+                            }
+                            runOnUiThread {
+                                backupOperationRunning = false
+                                if (committed) {
+                                    finishAffinity()
+                                    android.os.Process.killProcess(android.os.Process.myPid())
+                                } else toast("بازیابی کامل نشد؛ اطلاعات فعلی حفظ شدند")
+                            }
+                        }.start()
+                    }
+                }
+            }
+        }.start()
     }
 
     internal fun chooseBackupDestination() {
