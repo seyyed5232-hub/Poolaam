@@ -207,6 +207,7 @@ private class TimelineRailView(c: Context) : View(c) {
     var isFirst = false
     var isLast = false
     var filled = false
+    var fillTransaction = false
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
@@ -229,6 +230,13 @@ private class TimelineRailView(c: Context) : View(c) {
                 color = Color.parseColor("#666666")
                 style = Paint.Style.STROKE
                 strokeWidth = dpf(context, 1.5f).coerceAtLeast(2f)
+            }
+            if (fillTransaction) {
+                val center = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = ring.color
+                    style = Paint.Style.FILL
+                }
+                canvas.drawCircle(cx, cy, dpf(context, 4.5f), center)
             }
             canvas.drawCircle(cx, cy, dpf(context, 4.5f), ring)
         }
@@ -794,6 +802,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
         var lastDay = -1L
         for ((idx, pair) in rows.withIndex()) {
             val (day, tx) = pair
+            val firstTransactionOfDay = day != lastDay && tx != null
             if (day != lastDay) {
                 lastDay = day
                 val dayTitle = when (day) {
@@ -820,6 +829,7 @@ internal fun MainActivity.buildHome(c: LinearLayout) {
                 isFirst = (idx == 0)
                 isLast = (idx == rows.size - 1)
                 filled = (tx == null)
+                fillTransaction = firstTransactionOfDay
             }
             row.addView(rail, LinearLayout.LayoutParams(dp(act, 24), LinearLayout.LayoutParams.MATCH_PARENT))
 
