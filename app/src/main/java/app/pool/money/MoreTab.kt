@@ -380,8 +380,35 @@ internal fun MainActivity.buildMore(c: LinearLayout) {
             TransactionCategoryManagementSheet.show(act, if (index == 0) "out" else "in")
         }
     }
-    row("پشتیبان‌گیری و بازیابی", "database", "فایل SQLite بدون رمز از تمام اطلاعات مالی؛ قابل بررسی و بازیابی با ابزارهای استاندارد") {
-        showNothingList("پشتیبان‌گیری و بازیابی", listOf("ساخت نسخه پشتیبان بدون رمز", "بازیابی نسخه پشتیبان")) { choice ->
+    val autoBackupState = if (AutomaticBackup.isEnabled(act)) "خودکار روشن" else "خودکار خاموش"
+    val driveBackupState = if (AutomaticBackup.driveConnected(act)) "Google Drive متصل" else "Google Drive هنوز متصل نیست"
+    row("پشتیبان‌گیری خودکار", "database", "$autoBackupState · $driveBackupState\n${AutomaticBackup.status(act)}") {
+        val actions = listOf(
+            "اتصال یا تغییر پوشه Google Drive",
+            "اجرای پشتیبان‌گیری همین حالا",
+            "بازیابی آخرین نسخه محلی",
+            if (AutomaticBackup.isEnabled(act)) "خاموش‌کردن پشتیبان‌گیری خودکار" else "روشن‌کردن پشتیبان‌گیری خودکار"
+        )
+        showNothingList("پشتیبان‌گیری خودکار", actions) { choice ->
+            when (choice) {
+                0 -> chooseAutomaticBackupFolder()
+                1 -> {
+                    AutomaticBackup.runNow(act)
+                    toast("پشتیبان‌گیری در پس‌زمینه آغاز شد")
+                }
+                2 -> restoreLatestAutomaticBackup()
+                3 -> {
+                    val enabled = !AutomaticBackup.isEnabled(act)
+                    AutomaticBackup.setEnabled(act, enabled)
+                    if (enabled) toast("پشتیبان‌گیری خودکار فعال شد")
+                    else toast("پشتیبان‌گیری خودکار غیرفعال شد")
+                    refresh(true)
+                }
+            }
+        }
+    }
+    row("پشتیبان‌گیری و بازیابی دستی", "database", "ساخت فایل SQLite بدون رمز یا بازیابی از فایل انتخابی") {
+        showNothingList("پشتیبان‌گیری و بازیابی دستی", listOf("ساخت نسخه پشتیبان", "بازیابی نسخه پشتیبان")) { choice ->
             if (choice == 0) chooseBackupDestination() else chooseBackupSource()
         }
     }
