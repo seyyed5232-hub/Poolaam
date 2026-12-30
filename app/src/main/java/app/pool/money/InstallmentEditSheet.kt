@@ -417,7 +417,7 @@ internal fun MainActivity.showInstallmentEditSheet(
         gravity=Gravity.CENTER_VERTICAL
         layoutDirection=View.LAYOUT_DIRECTION_RTL
         setPadding(0,esDp(act,10),0,esDp(act,10))
-        addView(esText(act,"اولین سررسید",13f,muted),LinearLayout.LayoutParams(0,-2,1f))
+        addView(esText(act,"سررسید بعدی",13f,muted),LinearLayout.LayoutParams(0,-2,1f))
         val dateButton=LinearLayout(act).apply {
             orientation=LinearLayout.HORIZONTAL
             gravity=Gravity.CENTER
