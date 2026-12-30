@@ -69,6 +69,31 @@ internal object DatabaseBackup {
         } finally { snapshot.delete(); verify.delete() }
     }
 
+    /** Creates and verifies an automatic backup as a normal SQLite file. */
+    fun writeBackupFile(context: Context, destination: File) {
+        val app = context.applicationContext
+        ExtraDb.ensure(app)
+        TransactionCategoryRepo.ensure(app)
+        val snapshot = File(app.cacheDir, "poolaam_auto_snapshot.tmp")
+        val staged = File(destination.parentFile ?: app.filesDir, destination.name + ".tmp")
+        try {
+            createConsistentSnapshot(app, snapshot)
+            validateDatabase(snapshot)
+            staged.parentFile?.let { if (!it.exists() && !it.mkdirs()) throw IOException("Cannot create backup folder") }
+            staged.delete()
+            FileInputStream(snapshot).use { input ->
+                FileOutputStream(staged).use { output -> input.copyTo(output); output.fd.sync() }
+            }
+            validateDatabase(staged)
+            if (sha256(snapshot) != sha256(staged)) throw IOException("Automatic backup verification mismatch")
+            if (destination.exists() && !destination.delete()) throw IOException("Cannot replace automatic backup")
+            if (!staged.renameTo(destination)) throw IOException("Cannot finalize automatic backup")
+        } finally {
+            snapshot.delete()
+            staged.delete()
+        }
+    }
+
     /** Accepts a plain SQLite file; no password or proprietary encryption is involved. */
     fun stageRestore(context: Context, uri: Uri): Boolean {
         val app = context.applicationContext
